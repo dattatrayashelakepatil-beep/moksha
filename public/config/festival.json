@@ -1,0 +1,39 @@
+{
+  "edition": {
+    "roman": "X",
+    "number": 10,
+    "title": "MOKSHA X",
+    "subtitle": "THE 10TH EDITION",
+    "tagline": "A DECADE OF CULTURE. A NEW ERA RISES."
+  },
+  "dates": {
+    "isConfirmed": false,
+    "dayDisplay": "TBA",
+    "monthDisplay": "2026",
+    "yearTarget": "2026",
+    "yearPrevious": "2025",
+    "note": "Official schedule to be announced by Gymkhana & Board of Cultural Committee, NIT Agartala."
+  },
+  "links": {
+    "registerUrl": "#register-coming-soon",
+    "eventsUrl": "#arenas",
+    "officialWebsite": "https://www.nita.ac.in",
+    "instagram": "https://www.instagram.com/",
+    "youtube": "https://www.youtube.com/",
+    "facebook": "https://www.facebook.com/",
+    "contactEmail": "bcc.moksha@nita.ac.in"
+  },
+  "chairman": {
+    "isPlaceholder": true,
+    "name": "Chairman, Board of Cultural Committee",
+    "designation": "Board of Cultural Committee · NIT Agartala",
+    "photoUrl": "/assets/chairman/chairman.jpg",
+    "hasLocalPhoto": false,
+    "draftMessage": [
+      "As NIT Agartala steps into the landmark tenth edition of Moksha, we celebrate ten extraordinary chapters of artistic courage, nocturnal melodies, and the vibrant spirit of our campus.",
+      "What began as a student-led cultural dream has grown into one of Northeast India's most cherished stages — uniting artists, thinkers, alumni, and dreamers beneath a single sky.",
+      "This draft message is prepared for official review and approval by the Chairman, Board of Cultural Committee, NIT Agartala."
+    ],
+    "signatureText": "Chairman, BCC · NIT Agartala"
+  }
+}

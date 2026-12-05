@@ -1,0 +1,601 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Complete Phoenix Colour Theory System */
+    --bg-obsidian: #070912;
+    --bg-void: #070912;
+    --bg-indigo: #10142a;
+    --bg-burgundy: #421421;
+    --bg-surface: rgba(16, 20, 42, 0.84);
+    --bg-surface-elevated: rgba(16, 20, 42, 0.94);
+
+    /* Typography — Warm Ivory & Soft Parchment Hierarchy */
+    --ink-primary: #f5ebdd;
+    --ink-secondary: #d5cab9;
+    --ink-muted: #9893a3;
+    --ink-subtle: #666478;
+
+    /* Phoenix Fire & Ceremonial Accents */
+    --phoenix-crimson: #a62935;
+    --phoenix-ember: #ff6029;
+    --phoenix-gold: #ffb84a;
+    --phoenix-bronze: #a9784c;
+    --gold-pale: #fff0cf;
+    --gold-primary: #ffb84a;
+    --gold-burnished: #a9784c;
+    --ember-accent: #ff6029;
+    --cobalt-atmosphere: #2b3e86;
+
+    /* Architectural Hairline Borders */
+    --border-subtle: rgba(245, 235, 221, 0.1);
+    --border-gold: rgba(255, 184, 74, 0.24);
+    --border-gold-strong: rgba(255, 184, 74, 0.62);
+    --border-crimson: rgba(166, 41, 53, 0.36);
+
+    /* Standardised Section Rhythm */
+    --section-py: clamp(4.75rem, 9vw, 8.5rem);
+    --container-px: clamp(1.25rem, 4vw, 3.5rem);
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html {
+    background-color: var(--bg-obsidian);
+    color: var(--ink-primary);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    scroll-behavior: auto;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-obsidian);
+    color: var(--ink-primary);
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 1.5px solid var(--phoenix-gold);
+    outline-offset: 3px;
+  }
+}
+
+/* ============================================================
+   TYPOGRAPHIC SYSTEM
+   ============================================================ */
+
+.font-display {
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+}
+
+.font-editorial {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+.font-serif-body {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-script {
+  font-family: 'Great Vibes', cursive;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.gold-text-gradient {
+  background: linear-gradient(180deg, #fff5dc 0%, #ffb84a 52%, #ff6029 88%, #a62935 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ============================================================
+   LAYOUT & SAFE AREA UTILITIES
+   ============================================================ */
+
+.section-shell {
+  padding-top: var(--section-py);
+  padding-bottom: var(--section-py);
+  padding-left: var(--container-px);
+  padding-right: var(--container-px);
+}
+
+.container-editorial {
+  width: 100%;
+  max-width: 82rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================
+   SURFACE, SPECULAR SHEEN & ARCHITECTURAL BORDER SYSTEM
+   ============================================================ */
+
+/* Primary editorial panel — Obsidian + Midnight Indigo + Deep Burgundy undertone */
+.editorial-surface,
+.cosmic-card {
+  position: relative;
+  background: linear-gradient(
+    162deg,
+    rgba(16, 20, 42, 0.9) 0%,
+    rgba(12, 11, 24, 0.93) 62%,
+    rgba(36, 13, 24, 0.88) 100%
+  );
+  border: 1px solid var(--border-gold);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 240, 207, 0.09);
+  transition:
+    transform 0.35s var(--ease-editorial),
+    border-color 0.35s var(--ease-editorial),
+    box-shadow 0.4s var(--ease-editorial);
+}
+
+@media (min-width: 768px) {
+  .editorial-surface,
+  .cosmic-card {
+    background: linear-gradient(
+      162deg,
+      rgba(16, 20, 42, 0.78) 0%,
+      rgba(12, 11, 24, 0.84) 62%,
+      rgba(36, 13, 24, 0.76) 100%
+    );
+  }
+}
+
+/* Interactive 3D tilt card with subtle molten-gold pointer light sheen */
+.tilt-sheen {
+  overflow: hidden;
+  will-change: transform;
+}
+
+.tilt-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 184, 74, 0.14),
+    rgba(255, 96, 41, 0.05) 36%,
+    transparent 68%
+  );
+  transition: opacity 0.35s var(--ease-editorial);
+}
+
+.tilt-sheen:hover::after {
+  opacity: 1;
+}
+
+/* Fine metallic gold-crimson horizontal divider */
+.hairline-gold {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(166, 41, 53, 0.36) 18%,
+    rgba(255, 184, 74, 0.62) 50%,
+    rgba(166, 41, 53, 0.36) 82%,
+    transparent 100%
+  );
+}
+
+.hairline-subtle {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 235, 221, 0.14) 20%,
+    rgba(245, 235, 221, 0.14) 80%,
+    transparent 100%
+  );
+}
+
+/* Subtle architectural corner framing ticks */
+.corner-frame {
+  position: relative;
+}
+
+.corner-frame::before,
+.corner-frame::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: rgba(255, 184, 74, 0.58);
+  transition:
+    width 0.35s var(--ease-editorial),
+    height 0.35s var(--ease-editorial),
+    border-color 0.35s ease;
+}
+
+.corner-frame::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1.5px solid;
+  border-left: 1.5px solid;
+}
+
+.corner-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1.5px solid;
+  border-right: 1.5px solid;
+}
+
+.corner-frame:hover::before,
+.corner-frame:hover::after {
+  width: 22px;
+  height: 22px;
+  border-color: rgba(255, 184, 74, 0.92);
+}
+
+/* ============================================================
+   BUTTON SYSTEM (CRIMSON-BURGUNDY-MOLTEN GOLD)
+   ============================================================ */
+
+.btn-primary-gold,
+.cosmic-pill {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(
+    135deg,
+    rgba(66, 20, 33, 0.94) 0%,
+    rgba(24, 22, 48, 0.94) 55%,
+    rgba(92, 26, 28, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 184, 74, 0.56);
+  color: var(--ink-primary);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(166, 41, 53, 0.14),
+    inset 0 1px 0 rgba(255, 240, 207, 0.24);
+  transition:
+    border-color 0.28s var(--ease-editorial),
+    box-shadow 0.35s var(--ease-editorial),
+    transform 0.22s var(--ease-editorial),
+    background 0.3s var(--ease-editorial);
+}
+
+.btn-primary-gold::before,
+.cosmic-pill::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 32%,
+    rgba(255, 240, 207, 0.12) 45%,
+    rgba(255, 184, 74, 0.34) 50%,
+    rgba(255, 96, 41, 0.16) 55%,
+    transparent 68%
+  );
+  transform: translate3d(-125%, 0, 0);
+  transition: transform 0.72s var(--ease-editorial);
+}
+
+.btn-primary-gold:hover,
+.cosmic-pill:hover,
+.btn-primary-gold:focus-visible,
+.cosmic-pill:focus-visible {
+  border-color: rgba(255, 184, 74, 0.95);
+  background: linear-gradient(
+    135deg,
+    rgba(116, 29, 41, 0.96) 0%,
+    rgba(36, 22, 48, 0.96) 52%,
+    rgba(148, 46, 28, 0.94) 100%
+  );
+  box-shadow:
+    0 14px 38px rgba(255, 96, 41, 0.32),
+    0 0 38px rgba(255, 184, 74, 0.24),
+    inset 0 1px 0 rgba(255, 244, 212, 0.42);
+  transform: translateY(-1.5px);
+}
+
+.btn-primary-gold:hover::before,
+.cosmic-pill:hover::before,
+.btn-primary-gold:focus-visible::before,
+.cosmic-pill:focus-visible::before {
+  transform: translate3d(125%, 0, 0);
+}
+
+.btn-primary-gold:active,
+.cosmic-pill:active {
+  border-color: rgba(255, 212, 118, 0.98);
+  box-shadow:
+    0 4px 22px rgba(255, 96, 41, 0.42),
+    0 0 28px rgba(255, 184, 74, 0.32),
+    inset 0 1px 10px rgba(255, 184, 74, 0.22);
+  transform: translateY(0) scale(0.975);
+}
+
+.btn-secondary-editorial {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  -webkit-tap-highlight-color: transparent;
+  background: rgba(16, 20, 42, 0.8);
+  border: 1px solid rgba(245, 235, 221, 0.2);
+  color: var(--ink-secondary);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 207, 0.08);
+  transition:
+    color 0.25s ease,
+    border-color 0.28s ease,
+    background-color 0.28s ease,
+    box-shadow 0.32s var(--ease-editorial),
+    transform 0.22s var(--ease-editorial);
+}
+
+.btn-secondary-editorial::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 35%,
+    rgba(255, 184, 74, 0.2) 50%,
+    transparent 65%
+  );
+  transform: translate3d(-125%, 0, 0);
+  transition: transform 0.68s var(--ease-editorial);
+}
+
+.btn-secondary-editorial:hover,
+.btn-secondary-editorial:focus-visible {
+  color: var(--ink-primary);
+  border-color: rgba(255, 184, 74, 0.68);
+  background: rgba(66, 20, 33, 0.54);
+  box-shadow:
+    0 10px 28px rgba(166, 41, 53, 0.22),
+    0 0 22px rgba(255, 184, 74, 0.14);
+  transform: translateY(-1px);
+}
+
+.btn-secondary-editorial:hover::before,
+.btn-secondary-editorial:focus-visible::before {
+  transform: translate3d(125%, 0, 0);
+}
+
+.btn-secondary-editorial:active {
+  color: var(--ink-primary);
+  border-color: rgba(255, 184, 74, 0.88);
+  background: rgba(96, 26, 38, 0.68);
+  box-shadow: 0 0 22px rgba(255, 96, 41, 0.28);
+  transform: translateY(0) scale(0.975);
+}
+
+.link-editorial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-secondary);
+  transition: color 0.25s ease;
+}
+
+.link-editorial::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 184, 74, 0.8), rgba(255, 96, 41, 0.65));
+  transform: scaleX(0.35);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease-editorial);
+}
+
+.link-editorial:hover {
+  color: var(--gold-pale);
+}
+
+.link-editorial:hover::after {
+  transform: scaleX(1);
+}
+
+/* ============================================================
+   MARQUEE, AUDIO EQUALIZER & AMBIENT MOTION
+   ============================================================ */
+
+@keyframes ticker-scroll-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ticker-scroll-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ticker-track-left {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ticker-scroll-left var(--ticker-duration, 46s) linear infinite;
+}
+
+.ticker-track-right {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ticker-scroll-right var(--ticker-duration, 58s) linear infinite;
+}
+
+.ticker-wrapper:hover .ticker-track-left,
+.ticker-wrapper:hover .ticker-track-right {
+  animation-play-state: paused;
+}
+
+@keyframes gold-shimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.shimmer-credit {
+  background: linear-gradient(
+    90deg,
+    rgba(245, 235, 221, 0.56) 0%,
+    rgba(255, 184, 74, 0.96) 45%,
+    rgba(255, 96, 41, 0.92) 58%,
+    rgba(245, 235, 221, 0.56) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gold-shimmer 7s linear infinite;
+}
+
+@keyframes audio-bar-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.38);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.audio-bar-1 {
+  transform-origin: bottom;
+  animation: audio-bar-bounce 0.9s ease-in-out infinite;
+}
+
+.audio-bar-2 {
+  transform-origin: bottom;
+  animation: audio-bar-bounce 0.72s ease-in-out 0.18s infinite;
+}
+
+.audio-bar-3 {
+  transform-origin: bottom;
+  animation: audio-bar-bounce 1.05s ease-in-out 0.35s infinite;
+}
+
+@keyframes footer-ember-drift {
+  0% {
+    transform: translate3d(0, 12px, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(18px, -48px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes loader-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loader-ring-spin {
+  animation: loader-ring-spin 6.4s linear infinite;
+}
+
+.footer-ember {
+  animation: footer-ember-drift var(--ember-dur, 9s) ease-in-out var(--ember-delay, 0s) infinite;
+}
+
+.cinema-grain {
+  background-image: radial-gradient(rgba(255, 240, 207, 0.045) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070912;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(169, 120, 76, 0.42);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 184, 74, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track-left,
+  .ticker-track-right,
+  .shimmer-credit,
+  .audio-bar-1,
+  .audio-bar-2,
+  .audio-bar-3,
+  .loader-ring-spin,
+  .footer-ember {
+    animation: none;
+  }
+
+  .btn-primary-gold::before,
+  .cosmic-pill::before,
+  .btn-secondary-editorial::before {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

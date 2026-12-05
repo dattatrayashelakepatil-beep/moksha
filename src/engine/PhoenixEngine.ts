@@ -1,0 +1,2198 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import {
+  createCosmicDustMaterial,
+  createCosmicSkyMaterial,
+  createEmberParticlesMaterial,
+  createReactiveNebulaParticlesMaterial,
+  createStarfieldMaterial,
+} from './shaders/cosmosShaders'
+import { injectBurnDissolveIntoMaterial, SIMPLEX_NOISE_3D_GLSL } from './shaders/burnDissolveShader'
+import { PhoenixFireEffects, type FireProfileState } from './shaders/phoenixFireEffects'
+import { PhoenixParticleAssembly } from './shaders/phoenixParticleAssembly'
+import { PhoenixPortalTunnel } from './shaders/phoenixPortalTunnel'
+import { CosmicPointerDistortion } from './CosmicPointerDistortion'
+import { DevPerfMonitor } from './DevPerfMonitor'
+import {
+  FLIGHT_SPEED_MULTIPLIER,
+  PhoenixFlightController,
+  type FlightFrameOutput,
+  type FlightRigBones,
+} from './PhoenixFlightController'
+import {
+  attachPhoenixAnatomyUpgrade,
+  type PhoenixAnatomyUpgradeHandle,
+} from './phoenixAnatomyUpgrade'
+import { createProceduralPhoenix, type ProceduralPhoenixHandle } from './proceduralPhoenix'
+import { getComposition, resolveViewportTier } from './sceneCompositions'
+import type {
+  EngineLoadState,
+  PhoenixAssetConfig,
+  PhoenixEngineDiagnostics,
+  QualityTier,
+  SceneComposition,
+  SceneId,
+  ViewportTier,
+} from './types'
+
+export interface AudioTelemetryFrame {
+  fireIntensity: number
+  wingEnergy: number
+  wingBeatTrigger: number
+  ignitionTrigger: number
+  sceneId: SceneId
+  activeClip: string | null
+  isVisible: boolean
+  introProgress?: number
+  inIntroZone?: boolean
+}
+
+export function isWebGLAvailable(): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+    return !!(
+      window.WebGLRenderingContext &&
+      (canvas.getContext('webgl2') || canvas.getContext('webgl'))
+    )
+  } catch {
+    return false
+  }
+}
+
+function detectSoftwareRendererFromGl(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  try {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER
+    const gpu = String(gl.getParameter(param) || '')
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu)
+  } catch {
+    return false
+  }
+}
+
+function createMediaOverlayMaterial(lumaThreshold: number, lumaSoftness: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uMap: { value: null },
+      uDissolve: { value: 0 },
+      uTime: { value: 0 },
+      uLumaThreshold: { value: lumaThreshold },
+      uLumaSoftness: { value: lumaSoftness },
+      uHasMap: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vLocalPos;
+      void main() {
+        vUv = uv;
+        vLocalPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      varying vec2 vUv;
+      varying vec3 vLocalPos;
+
+      uniform sampler2D uMap;
+      uniform float uDissolve;
+      uniform float uTime;
+      uniform float uLumaThreshold;
+      uniform float uLumaSoftness;
+      uniform float uHasMap;
+
+      ${SIMPLEX_NOISE_3D_GLSL}
+
+      void main() {
+        if (uHasMap < 0.5) discard;
+        vec4 tex = texture2D(uMap, vUv);
+        float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+        float keyAlpha = smoothstep(uLumaThreshold, uLumaThreshold + uLumaSoftness, luma);
+        float alpha = min(tex.a, keyAlpha);
+
+        vec3 col = tex.rgb;
+        if (uDissolve > 0.002) {
+          float n = snoise3D(vec3(vUv * 4.5, uTime * 0.2)) * 0.5 + 0.5;
+          float edgeDist = length(vUv - 0.5) * 1.65;
+          float score = n * 0.6 + (1.0 - edgeDist) * 0.52;
+          float threshold = uDissolve * 1.15;
+          if (score < threshold) discard;
+          float band = threshold + 0.14 - score;
+          if (band > 0.0) {
+            col = mix(col, vec3(2.2, 0.85, 0.15), clamp(band / 0.14, 0.0, 1.0));
+          }
+        }
+
+        if (alpha < 0.02) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  })
+}
+
+interface SecondaryRigBones extends FlightRigBones {
+  root: THREE.Object3D | null
+}
+
+export interface ScrollEngineState {
+  globalProgress?: number
+  heroExitProgress?: number
+  rebirthProgress?: number
+  inRebirthZone?: boolean
+  introProgress?: number
+  inIntroZone?: boolean
+}
+
+// Module-scope scratch math objects (zero per-frame GC allocations)
+const _axisX = new THREE.Vector3(1, 0, 0)
+const _axisZ = new THREE.Vector3(0, 0, 1)
+const _qDeltaA = new THREE.Quaternion()
+const _qDeltaB = new THREE.Quaternion()
+const _projPos = new THREE.Vector3()
+const _phoenixWorldPos = new THREE.Vector3()
+
+export class PhoenixEngine {
+  private canvas: HTMLCanvasElement
+  private config: PhoenixAssetConfig
+  private renderer!: THREE.WebGLRenderer
+  private scene!: THREE.Scene
+  private camera!: THREE.PerspectiveCamera
+  private composer: EffectComposer | null = null
+  private bloomPass: UnrealBloomPass | null = null
+
+  private skyGeo: THREE.PlaneGeometry | null = null
+  private skyMat!: THREE.ShaderMaterial
+  private starGeo: THREE.BufferGeometry | null = null
+  private starMat!: THREE.ShaderMaterial
+  private dustGeo: THREE.BufferGeometry | null = null
+  private dustMat!: THREE.ShaderMaterial
+  private reactiveGeo: THREE.BufferGeometry | null = null
+  private reactiveMat!: THREE.ShaderMaterial
+  private emberGeo: THREE.BufferGeometry | null = null
+  private emberMat!: THREE.ShaderMaterial
+
+  private proceduralHandle: ProceduralPhoenixHandle | null = null
+  private anatomyHandle: PhoenixAnatomyUpgradeHandle | null = null
+  private envRenderTarget: THREE.WebGLRenderTarget | null = null
+  private gltfGroup: THREE.Group | null = null
+  private gltfModelRoot: THREE.Object3D | null = null
+  private gltfBaseOffset = new THREE.Vector3()
+  private gltfBones: SecondaryRigBones | null = null
+  private gltfMixer: THREE.AnimationMixer | null = null
+  private gltfActions = new Map<string, THREE.AnimationAction>()
+  private gltfActiveClip: string | null = null
+  private gltfClipOverride: string | null = null
+  private gltfLoadMs = 0
+  private gltfBurnUniforms = {
+    uDissolve: { value: 0 },
+    uDissolveMode: { value: 0 },
+    uAwakenGlow: { value: 1 },
+    uEntryEnergy: { value: 0 },
+    uTime: { value: 0 },
+    uFireIntensity: { value: 0.78 },
+    uWingEnergy: { value: 0 },
+    uChestCenter: { value: new THREE.Vector3(0, 0.656, 0.057) },
+  }
+
+  private fireEffects: PhoenixFireEffects | null = null
+  private particleAssembly: PhoenixParticleAssembly | null = null
+  private portalTunnel: PhoenixPortalTunnel | null = null
+  private cosmicDistortion: CosmicPointerDistortion
+  private flightController: PhoenixFlightController
+  private lastFlightFrame: FlightFrameOutput | null = null
+  private assemblyReplayTimer = -1
+  private assemblyReplayBurstFired = false
+  private introAwakenBurstFired = false
+  private activeModelUrl = ''
+  private lastFireState: FireProfileState | null = null
+  private warmFillLight: THREE.DirectionalLight | null = null
+  private coreFireLight: THREE.PointLight | null = null
+  private tmpChestWorld = new THREE.Vector3()
+
+  private mediaMesh: THREE.Mesh | null = null
+  private mediaGeo: THREE.PlaneGeometry | null = null
+  private mediaMat: THREE.ShaderMaterial | null = null
+  private videoEl: HTMLVideoElement | null = null
+  private videoTex: THREE.VideoTexture | null = null
+  private sequenceCache = new Map<number, THREE.Texture>()
+  private sequencePending = new Set<number>()
+  private sequenceLoader = new THREE.TextureLoader()
+  private lastSequenceFrame = -1
+
+  private activeSceneId: SceneId = 'hero'
+  private currentComp: SceneComposition
+  private desiredComp: SceneComposition
+  private scrollProgress = 0
+  private heroExitProgress = 0
+  private rebirthProgress = 0
+  private inRebirthZone = false
+  private introProgress = 1
+  private inIntroZone = false
+  private prevScrollProgress = 0
+  private scrollVelocity = 0
+
+  private viewportTier: ViewportTier
+  private qualityTier: QualityTier = 'high'
+  private isSoftwareGl = false
+  private prefersReducedMotion = false
+  private bloomSupported = false
+  private bloomActive = false
+  private currentDprCap = 1.5
+  private lowFpsStrikes = 0
+  private highFpsStreak = 0
+  private starMaxCount = 0
+  private dustMaxCount = 0
+  private reactiveMaxCount = 0
+  private emberMaxCount = 0
+  private resizeDebounceId = 0
+
+  private perfMonitor: DevPerfMonitor
+  private readonly audioTelemetryFrame: AudioTelemetryFrame = {
+    fireIntensity: 0,
+    wingEnergy: 0,
+    wingBeatTrigger: 0,
+    ignitionTrigger: 0,
+    sceneId: 'hero',
+    activeClip: null,
+    isVisible: true,
+    introProgress: 1,
+    inIntroZone: false,
+  }
+
+  private isPaused = false
+  private isDisposed = false
+  private rafId = 0
+  private timerId = 0
+  private clock = new THREE.Clock()
+  private elapsedTime = 0
+  private frameCounter = 0
+  private fpsWindowStart = performance.now()
+  private fpsEstimate = 60
+  private assetStatus: 'ready' | 'loading' | 'fallback' = 'loading'
+  private onFallback: () => void
+  private onDiagnostics?: (diag: PhoenixEngineDiagnostics) => void
+  private onAudioTelemetry?: (frame: AudioTelemetryFrame) => void
+  private onLoadProgress?: (state: EngineLoadState) => void
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    config: PhoenixAssetConfig,
+    onFallback: () => void,
+    onDiagnostics?: (diag: PhoenixEngineDiagnostics) => void,
+    onAudioTelemetry?: (frame: AudioTelemetryFrame) => void,
+    onLoadProgress?: (state: EngineLoadState) => void
+  ) {
+    this.canvas = canvas
+    this.config = config
+    this.onFallback = onFallback
+    this.onDiagnostics = onDiagnostics
+    this.onAudioTelemetry = onAudioTelemetry
+    this.onLoadProgress = onLoadProgress
+    this.viewportTier = resolveViewportTier(window.innerWidth, window.innerHeight)
+    this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.qualityTier = this.viewportTier === 'mobile' ? 'balanced' : 'high'
+    this.currentDprCap = this.resolveDprCap(this.qualityTier)
+    this.perfMonitor = new DevPerfMonitor()
+    this.cosmicDistortion = new CosmicPointerDistortion(
+      this.viewportTier,
+      this.prefersReducedMotion
+    )
+    this.flightController = new PhoenixFlightController(
+      this.viewportTier,
+      this.prefersReducedMotion
+    )
+
+    this.inIntroZone = !this.prefersReducedMotion && window.scrollY < 40
+    this.introProgress = this.inIntroZone ? 0 : 1
+
+    const initComp = getComposition('hero', this.viewportTier)
+    this.currentComp = this.cloneComp(initComp)
+    this.desiredComp = this.cloneComp(initComp)
+    if (this.inIntroZone) {
+      const isMob = this.viewportTier === 'mobile'
+      const isTab = this.viewportTier === 'tablet'
+      this.currentComp.phoenixPos = [0, isMob ? 0.16 : 0.04, 0]
+      this.currentComp.phoenixRot = [-0.06, 0.32, -0.06]
+      this.currentComp.phoenixScale = isMob ? 0.68 : isTab ? 0.84 : 0.96
+      this.currentComp.cameraPos = [0, 0.14, isMob ? 11.9 : isTab ? 11.4 : 11.1]
+      this.currentComp.cameraLookAt = [0, isMob ? 0.22 : 0.1, 0]
+      this.currentComp.cameraFov = isMob ? 46 : isTab ? 43 : 39
+      this.currentComp.dissolve = 1.0
+      this.currentComp.universeBrightness = 0.62
+      this.currentComp.solarIntensity = 0.16
+      this.currentComp.planetIntensity = 0.18
+      this.currentComp.emberGather = 0.78
+    }
+
+    if (!window.WebGLRenderingContext) {
+      this.assetStatus = 'fallback'
+      this.emitLoadProgress({
+        progress: 100,
+        stage: 'Entering ambient universe',
+        ready: true,
+        error: null,
+        usedFallback: true,
+      })
+      this.onFallback()
+      return
+    }
+
+    try {
+      this.emitLoadProgress({
+        progress: 6,
+        stage: 'Initializing WebGL cosmos',
+        ready: false,
+        error: null,
+      })
+      this.initRenderer()
+      this.initCosmos()
+      this.emitLoadProgress({
+        progress: 14,
+        stage: 'Summoning the MOKSHA X Phoenix',
+        ready: false,
+        error: null,
+      })
+      void this.initAssetMode()
+      this.bindEvents()
+      this.startLoop()
+    } catch (err) {
+      console.warn('[PhoenixEngine] WebGL initialization failed, activating static fallback:', err)
+      this.assetStatus = 'fallback'
+      this.emitLoadProgress({
+        progress: 100,
+        stage: 'Entering ambient universe',
+        ready: true,
+        error: null,
+        usedFallback: true,
+      })
+      this.onFallback()
+      return
+    }
+
+    if (import.meta.env.DEV) {
+      ;(window as unknown as { __MOKSHA_PHOENIX__?: PhoenixEngine }).__MOKSHA_PHOENIX__ = this
+    }
+  }
+
+  private emitLoadProgress(state: EngineLoadState): void {
+    if (this.isDisposed) return
+    this.onLoadProgress?.(state)
+  }
+
+  private cloneComp(src: SceneComposition): SceneComposition {
+    return {
+      ...src,
+      phoenixPos: [...src.phoenixPos] as [number, number, number],
+      phoenixRot: [...src.phoenixRot] as [number, number, number],
+      cameraPos: [...src.cameraPos] as [number, number, number],
+      cameraLookAt: [...src.cameraLookAt] as [number, number, number],
+    }
+  }
+
+  private get isMobile(): boolean {
+    return this.viewportTier === 'mobile'
+  }
+
+  /**
+   * Intelligent DPR ceiling: keeps Retina/HiDPI visuals crisp while preventing
+   * wasteful 4x fragment overdraw on 4K/HiDPI displays so 60 FPS stays rock-solid.
+   */
+  private resolveDprCap(tier: QualityTier): number {
+    if (this.isSoftwareGl) return 1.0
+    if (tier === 'performance') return 1.0
+    if (tier === 'balanced') {
+      return this.viewportTier === 'mobile' ? 1.15 : 1.25
+    }
+    // High tier: 1.5x on desktop (56% of 2.0x fill cost with sharp MSAA), 1.35 tablet, 1.25 mobile
+    return this.viewportTier === 'desktop' ? 1.5 : this.viewportTier === 'tablet' ? 1.35 : 1.25
+  }
+
+  private initRenderer(): void {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: !this.isMobile,
+      powerPreference: 'high-performance',
+      alpha: false,
+      stencil: false,
+    })
+
+    const gl = this.renderer.getContext()
+    this.isSoftwareGl = detectSoftwareRendererFromGl(gl)
+    if (this.isSoftwareGl) {
+      this.qualityTier = 'performance'
+    }
+    this.currentDprCap = this.resolveDprCap(this.qualityTier)
+
+    const w = window.innerWidth
+    const h = Math.max(window.innerHeight, 1)
+    const dpr = Math.min(window.devicePixelRatio || 1, this.currentDprCap)
+    this.renderer.setPixelRatio(dpr)
+    this.renderer.setSize(w, h, false)
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.08
+
+    this.scene = new THREE.Scene()
+    this.camera = new THREE.PerspectiveCamera(this.currentComp.cameraFov, w / h, 0.1, 80)
+    this.camera.position.set(...this.currentComp.cameraPos)
+    this.camera.lookAt(...this.currentComp.cameraLookAt)
+
+    // Studio IBL environment for rich crimson-copper-gold feather specular depth
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer)
+      const roomEnv = new RoomEnvironment()
+      this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04)
+      this.scene.environment = this.envRenderTarget.texture
+      this.scene.environmentIntensity = 0.78
+      roomEnv.dispose()
+      pmrem.dispose()
+    } catch (err) {
+      console.warn('[PhoenixEngine] RoomEnvironment IBL skipped:', err)
+    }
+
+    // Cinematic 6-point lighting rig calibrated for Obsidian / Burgundy / Crimson / Molten Gold contrast
+    // + dedicated soft Facial Key Catchlight so raptor skull, hooked beak & glowing eyes stay razor-crisp
+    const hemiLight = new THREE.HemisphereLight('#3b4f96', '#330f18', 0.76)
+    const keyLight = new THREE.DirectionalLight('#ffcf8c', 2.65)
+    keyLight.position.set(4.5, 5.8, 5.0)
+
+    const facialCatchlight = new THREE.DirectionalLight('#ffe8c6', 1.15)
+    facialCatchlight.position.set(1.1, 2.3, 6.4)
+
+    const rimLight = new THREE.DirectionalLight('#5c72cc', 1.7)
+    rimLight.position.set(-5.2, -1.2, -4.6)
+
+    const warmFill = new THREE.DirectionalLight('#ff6029', 1.28)
+    warmFill.position.set(0.2, -3.6, 3.8)
+    this.warmFillLight = warmFill
+
+    const coreFire = new THREE.PointLight('#ff7b29', 1.65, 9.0, 1.65)
+    coreFire.position.set(0, 0, 1.0)
+    this.coreFireLight = coreFire
+
+    this.scene.add(hemiLight, keyLight, facialCatchlight, rimLight, warmFill, coreFire)
+
+    const supportsFloatTarget = Boolean(
+      gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
+    )
+    if (!this.isSoftwareGl && supportsFloatTarget) {
+      try {
+        const composer = new EffectComposer(this.renderer)
+        composer.setPixelRatio(dpr)
+        composer.setSize(w, h)
+        composer.addPass(new RenderPass(this.scene, this.camera))
+
+        const bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2))),
+          this.isMobile ? 0.36 : 0.48,
+          0.56,
+          0.86
+        )
+        composer.addPass(bloomPass)
+        composer.addPass(new OutputPass())
+
+        this.composer = composer
+        this.bloomPass = bloomPass
+        this.bloomSupported = true
+        this.bloomActive = this.qualityTier !== 'performance'
+      } catch (err) {
+        console.warn('[PhoenixEngine] Bloom composer unavailable, using direct renderer:', err)
+        this.composer = null
+        this.bloomPass = null
+        this.bloomSupported = false
+        this.bloomActive = false
+      }
+    }
+
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost)
+  }
+
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault()
+    this.pause()
+    this.assetStatus = 'fallback'
+    this.onFallback()
+  }
+
+  private initCosmos(): void {
+    const w = window.innerWidth
+    const h = Math.max(window.innerHeight, 1)
+
+    // Layer 1 & 4: Obsidian/Indigo/Violet/Crimson/Gold Fluid Interactive Nebula + Aurora + Phoenix Scattering
+    this.skyMat = createCosmicSkyMaterial(
+      this.isMobile || this.isSoftwareGl,
+      this.cosmicDistortion.uniformTrailPos,
+      this.cosmicDistortion.uniformTrailVel
+    )
+    this.skyMat.uniforms.uResolution.value.set(w, h)
+    this.skyGeo = new THREE.PlaneGeometry(2, 2)
+    const skyMesh = new THREE.Mesh(this.skyGeo, this.skyMat)
+    skyMesh.frustumCulled = false
+    skyMesh.renderOrder = -10
+    skyMesh.matrixAutoUpdate = false
+    skyMesh.updateMatrix()
+    this.scene.add(skyMesh)
+
+    // Layer 2: Multi-Depth Twinkling Starfield (3 depth bands)
+    const starCount = this.isMobile ? 460 : this.viewportTier === 'tablet' ? 760 : 1150
+    this.starMaxCount = starCount
+    this.starGeo = new THREE.BufferGeometry()
+    const starPos = new Float32Array(starCount * 3)
+    const starSize = new Float32Array(starCount)
+    const starPhase = new Float32Array(starCount)
+    const starTint = new Float32Array(starCount)
+
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 30
+      starPos[i * 3 + 1] = (Math.random() - 0.5) * 24
+      starPos[i * 3 + 2] = -3.0 - Math.random() * 14
+      starSize[i] = 0.6 + Math.random() * 2.15
+      starPhase[i] = Math.random()
+      starTint[i] = Math.random()
+    }
+
+    this.starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
+    this.starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1))
+    this.starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1))
+    this.starGeo.setAttribute('aTint', new THREE.BufferAttribute(starTint, 1))
+
+    this.starMat = createStarfieldMaterial()
+    this.starMat.uniforms.uPixelRatio.value = this.renderer.getPixelRatio()
+    const stars = new THREE.Points(this.starGeo, this.starMat)
+    stars.frustumCulled = false
+    stars.matrixAutoUpdate = false
+    stars.updateMatrix()
+    this.scene.add(stars)
+
+    // Layer 3: Drifting 3D Cosmic Dust & Energy Fragments approaching through Z-depth
+    const dustCount = this.isMobile ? 75 : this.viewportTier === 'tablet' ? 130 : 210
+    this.dustMaxCount = dustCount
+    this.dustGeo = new THREE.BufferGeometry()
+    const dustPos = new Float32Array(dustCount * 3)
+    const dustSeed = new Float32Array(dustCount)
+    const dustSize = new Float32Array(dustCount)
+    const dustSpeed = new Float32Array(dustCount)
+
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 16
+      dustPos[i * 3 + 1] = (Math.random() - 0.5) * 11
+      dustPos[i * 3 + 2] = -12.0 + Math.random() * 16.0
+      dustSeed[i] = Math.random()
+      dustSize[i] = 1.0 + Math.random() * 2.4
+      dustSpeed[i] = 0.35 + Math.random() * 0.9
+    }
+
+    this.dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
+    this.dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dustSeed, 1))
+    this.dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dustSize, 1))
+    this.dustGeo.setAttribute('aSpeed', new THREE.BufferAttribute(dustSpeed, 1))
+
+    this.dustMat = createCosmicDustMaterial()
+    this.dustMat.uniforms.uPixelRatio.value = this.renderer.getPixelRatio()
+    const dust = new THREE.Points(this.dustGeo, this.dustMat)
+    dust.frustumCulled = false
+    dust.matrixAutoUpdate = false
+    dust.updateMatrix()
+    this.scene.add(dust)
+
+    // Layer 3B: Interactive Cosmic Swirl Energy Particles (bend, brighten & trail around cursor + Phoenix)
+    const reactiveCount = this.isMobile ? 85 : this.viewportTier === 'tablet' ? 150 : 250
+    this.reactiveMaxCount = reactiveCount
+    this.reactiveGeo = new THREE.BufferGeometry()
+    const reactPos = new Float32Array(reactiveCount * 3)
+    const reactSeed = new Float32Array(reactiveCount)
+    const reactSize = new Float32Array(reactiveCount)
+    const reactOrbitSpeed = new Float32Array(reactiveCount)
+
+    for (let i = 0; i < reactiveCount; i++) {
+      reactPos[i * 3] = (Math.random() - 0.5) * 15.5
+      reactPos[i * 3 + 1] = (Math.random() - 0.5) * 9.5
+      reactPos[i * 3 + 2] = -5.2 + Math.random() * 6.4
+      reactSeed[i] = Math.random()
+      reactSize[i] = 1.05 + Math.random() * 2.2
+      reactOrbitSpeed[i] = 0.35 + Math.random() * 0.85
+    }
+
+    this.reactiveGeo.setAttribute('position', new THREE.BufferAttribute(reactPos, 3))
+    this.reactiveGeo.setAttribute('aSeed', new THREE.BufferAttribute(reactSeed, 1))
+    this.reactiveGeo.setAttribute('aSize', new THREE.BufferAttribute(reactSize, 1))
+    this.reactiveGeo.setAttribute('aOrbitSpeed', new THREE.BufferAttribute(reactOrbitSpeed, 1))
+
+    this.reactiveMat = createReactiveNebulaParticlesMaterial()
+    this.reactiveMat.uniforms.uPixelRatio.value = this.renderer.getPixelRatio()
+    const reactivePoints = new THREE.Points(this.reactiveGeo, this.reactiveMat)
+    reactivePoints.frustumCulled = false
+    reactivePoints.matrixAutoUpdate = false
+    reactivePoints.updateMatrix()
+    this.scene.add(reactivePoints)
+
+    // Layer 5: Rising Phoenix Ember Field
+    const emberCount = this.isMobile ? 64 : this.viewportTier === 'tablet' ? 110 : 165
+    this.emberMaxCount = emberCount
+    this.emberGeo = new THREE.BufferGeometry()
+    const emberPos = new Float32Array(emberCount * 3)
+    const emberSeed = new Float32Array(emberCount)
+    const emberSize = new Float32Array(emberCount)
+    const emberSpeed = new Float32Array(emberCount)
+
+    for (let i = 0; i < emberCount; i++) {
+      emberPos[i * 3] = (Math.random() - 0.5) * 3.8
+      emberPos[i * 3 + 1] = (Math.random() - 0.5) * 2.8
+      emberPos[i * 3 + 2] = (Math.random() - 0.5) * 1.8
+      emberSeed[i] = Math.random()
+      emberSize[i] = 1.15 + Math.random() * 2.4
+      emberSpeed[i] = 0.42 + Math.random() * 0.9
+    }
+
+    this.emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3))
+    this.emberGeo.setAttribute('aSeed', new THREE.BufferAttribute(emberSeed, 1))
+    this.emberGeo.setAttribute('aSize', new THREE.BufferAttribute(emberSize, 1))
+    this.emberGeo.setAttribute('aSpeed', new THREE.BufferAttribute(emberSpeed, 1))
+
+    this.emberMat = createEmberParticlesMaterial()
+    this.emberMat.uniforms.uPixelRatio.value = this.renderer.getPixelRatio()
+    const embers = new THREE.Points(this.emberGeo, this.emberMat)
+    embers.frustumCulled = false
+    embers.matrixAutoUpdate = false
+    embers.updateMatrix()
+    this.scene.add(embers)
+
+    // Synchronize initial 3-tier quality draw ranges & shader uniforms
+    this.applyQualityTier(this.qualityTier, false)
+
+    const gl = this.renderer.getContext()
+    const ptRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null
+    const maxPt = ptRange && ptRange.length > 1 ? Math.min(ptRange[1], 116) : 96
+
+    this.fireEffects = new PhoenixFireEffects(
+      this.scene,
+      this.renderer.getPixelRatio(),
+      this.viewportTier,
+      maxPt
+    )
+    if (typeof window !== 'undefined' && window.location.search.includes('fire=0')) {
+      this.fireEffects.setEnabled(false)
+    }
+
+    // Scene 5 & 6 Fiery Energy Tunnel (zero draw-call cost outside intro passage)
+    this.portalTunnel = new PhoenixPortalTunnel()
+    this.portalTunnel.setAspect(this.camera.aspect)
+    this.scene.add(this.portalTunnel.mesh)
+  }
+
+  private async initAssetMode(): Promise<void> {
+    const mode = this.config.mode
+
+    if (mode === 'gltf') {
+      const primaryUrl = this.config.gltf.url
+      const okPrimary = await this.loadGltfPhoenix(primaryUrl, false)
+      if (okPrimary) {
+        this.assetStatus = 'ready'
+        this.emitLoadProgress({
+          progress: 100,
+          stage: 'The Phoenix rises',
+          ready: true,
+          error: null,
+        })
+        this.emitDiagnostics()
+        return
+      }
+
+      // Bulletproof fallback 1: fall back to preserved original phoenix.glb if upgraded GLB fails
+      const backupUrl = this.config.gltf.fallbackUrl
+      if (backupUrl && backupUrl !== primaryUrl && !this.isDisposed) {
+        console.warn('[PhoenixEngine] Primary Phoenix GLB unavailable, loading backup GLB:', backupUrl)
+        this.emitLoadProgress({
+          progress: 32,
+          stage: 'Restoring backup Phoenix model',
+          ready: false,
+          error: null,
+        })
+        const okBackup = await this.loadGltfPhoenix(backupUrl, true)
+        if (okBackup) {
+          this.assetStatus = 'ready'
+          this.emitLoadProgress({
+            progress: 100,
+            stage: 'The Phoenix rises',
+            ready: true,
+            error: null,
+            usedFallback: true,
+          })
+          this.emitDiagnostics()
+          return
+        }
+      }
+      console.warn('[PhoenixEngine] GLTF assets unavailable, falling back to procedural 3D phoenix.')
+    } else if (mode === 'video') {
+      const ok = await this.loadVideoPhoenix()
+      if (ok) {
+        this.assetStatus = 'ready'
+        this.emitLoadProgress({ progress: 100, stage: 'The Phoenix rises', ready: true, error: null })
+        this.emitDiagnostics()
+        return
+      }
+      console.warn('[PhoenixEngine] Video asset unavailable, falling back to procedural 3D phoenix.')
+    } else if (mode === 'sequence') {
+      const ok = await this.loadSequencePhoenix()
+      if (ok) {
+        this.assetStatus = 'ready'
+        this.emitLoadProgress({ progress: 100, stage: 'The Phoenix rises', ready: true, error: null })
+        this.emitDiagnostics()
+        return
+      }
+      console.warn('[PhoenixEngine] Sequence frames unavailable, falling back to procedural 3D phoenix.')
+    }
+
+    if (this.isDisposed) return
+    this.proceduralHandle = createProceduralPhoenix(this.isMobile)
+    this.scene.add(this.proceduralHandle.group)
+    this.assetStatus = 'ready'
+    this.emitLoadProgress({
+      progress: 100,
+      stage: 'The Phoenix rises',
+      ready: true,
+      error: null,
+      usedFallback: true,
+    })
+    this.emitDiagnostics()
+  }
+
+  private async loadGltfPhoenix(url: string, isLegacyBackup: boolean): Promise<boolean> {
+    const t0 = performance.now()
+    const manager = new THREE.LoadingManager()
+    let lastReportedPct = 14
+
+    manager.onProgress = (_itemUrl, itemsLoaded, itemsTotal) => {
+      if (itemsTotal > 0) {
+        const pct = Math.min(78, Math.round(14 + (itemsLoaded / itemsTotal) * 62))
+        if (pct > lastReportedPct) {
+          lastReportedPct = pct
+          this.emitLoadProgress({
+            progress: pct,
+            stage: pct < 48 ? 'Summoning the MOKSHA X Phoenix' : 'Decoding feather plumage & rig',
+            ready: false,
+            error: null,
+          })
+        }
+      }
+    }
+
+    const dracoLoader = new DRACOLoader(manager)
+    dracoLoader.setDecoderPath(this.config.gltf.dracoDecoderPath || '/draco/')
+    const gltfLoader = new GLTFLoader(manager)
+    gltfLoader.setDRACOLoader(dracoLoader)
+
+    try {
+      const gltf = await gltfLoader.loadAsync(url, (evt) => {
+        if (evt.lengthComputable && evt.total > 0) {
+          const ratio = Math.min(1, evt.loaded / evt.total)
+          const pct = Math.min(78, Math.round(14 + ratio * 64))
+          if (pct > lastReportedPct) {
+            lastReportedPct = pct
+            this.emitLoadProgress({
+              progress: pct,
+              stage: pct < 55 ? 'Summoning the MOKSHA X Phoenix' : 'Decoding feather plumage & rig',
+              ready: false,
+              error: null,
+            })
+          }
+        }
+      })
+      dracoLoader.dispose()
+      if (this.isDisposed) return false
+
+      this.gltfLoadMs = Math.round(performance.now() - t0)
+      this.activeModelUrl = url
+
+      const wrapper = new THREE.Group()
+      const modelRoot = gltf.scene
+      modelRoot.rotation.set(...(this.config.gltf.rotation || [0, 0, 0]))
+      modelRoot.updateMatrixWorld(true)
+
+      const chestBone = modelRoot.getObjectByName('Chest')
+      if (chestBone) {
+        const chestPos = new THREE.Vector3()
+        chestBone.getWorldPosition(chestPos)
+        this.gltfBurnUniforms.uChestCenter.value.copy(chestPos)
+        this.gltfBaseOffset.set(
+          -chestPos.x + (this.config.gltf.offset?.[0] || 0),
+          -chestPos.y + (this.config.gltf.offset?.[1] || 0),
+          -chestPos.z + (this.config.gltf.offset?.[2] || 0)
+        )
+        modelRoot.position.copy(this.gltfBaseOffset)
+      } else {
+        const box = new THREE.Box3().setFromObject(modelRoot)
+        const ctr = box.getCenter(new THREE.Vector3())
+        this.gltfBurnUniforms.uChestCenter.value.copy(ctr)
+        this.gltfBaseOffset.set(-ctr.x, -ctr.y, -ctr.z)
+        modelRoot.position.copy(this.gltfBaseOffset)
+      }
+
+      const findList = (names: string[]) =>
+        names
+          .map((n) => modelRoot.getObjectByName(n))
+          .filter((o): o is THREE.Object3D => Boolean(o))
+
+      const headBone = modelRoot.getObjectByName('Head') || null
+      const neck2Bone = modelRoot.getObjectByName('Neck2') || null
+      const neck1Bone = modelRoot.getObjectByName('Neck1') || null
+
+      this.gltfBones = {
+        root: modelRoot.getObjectByName('Root') || null,
+        chest: chestBone || null,
+        head: headBone,
+        neck2: neck2Bone,
+        neck1: neck1Bone,
+        wingArmL: modelRoot.getObjectByName('Wing_Arm_L') || null,
+        wingArmR: modelRoot.getObjectByName('Wing_Arm_R') || null,
+        primariesL: findList(['Prim1_L', 'Prim2_L', 'Prim3_L', 'Prim4_L', 'Prim5_L']),
+        primariesR: findList(['Prim1_R', 'Prim2_R', 'Prim3_R', 'Prim4_R', 'Prim5_R']),
+        tailRibbons: findList(['Tail_Ribbon_1', 'Tail_Ribbon_2', 'Tail_Ribbon_3']),
+        tailLeft: findList(['Tail_L1', 'Tail_L2', 'Tail_L3']),
+        tailRight: findList(['Tail_R1', 'Tail_R2', 'Tail_R3']),
+        chestRestQuat: chestBone ? chestBone.quaternion.clone() : new THREE.Quaternion(),
+        neck1RestQuat: neck1Bone ? neck1Bone.quaternion.clone() : new THREE.Quaternion(),
+        neck2RestQuat: neck2Bone ? neck2Bone.quaternion.clone() : new THREE.Quaternion(),
+        headRestQuat: headBone ? headBone.quaternion.clone() : new THREE.Quaternion(),
+      }
+
+      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), this.isMobile ? 4 : 8)
+      let hasBakedImperialCrest = false
+
+      modelRoot.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh
+          mesh.frustumCulled = false
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          mats.forEach((m) => {
+            if (!m) return
+            if (m.name === 'MKX_Imperial_Crest') hasBakedImperialCrest = true
+            const std = m as THREE.MeshStandardMaterial
+            if (std.map) std.map.anisotropy = maxAniso
+            if (std.normalMap) std.normalMap.anisotropy = maxAniso
+            injectBurnDissolveIntoMaterial(m, this.gltfBurnUniforms, 2.55)
+          })
+        }
+      })
+
+      // Only attach procedural crest/hackles overlay when loading the legacy backup phoenix.glb;
+      // phoenix-moksha-x.glb already contains baked & bone-skinned 3D crest, wing plumes & tail streamers.
+      if (isLegacyBackup || !hasBakedImperialCrest) {
+        this.anatomyHandle = attachPhoenixAnatomyUpgrade(
+          modelRoot,
+          this.gltfBurnUniforms,
+          this.isMobile
+        )
+      }
+
+      this.emitLoadProgress({
+        progress: 84,
+        stage: 'Forging particle constellation',
+        ready: false,
+        error: null,
+      })
+
+      // Build GPU Surface-Sampled Particle Assembly from the actual loaded Phoenix triangles
+      const gl = this.renderer.getContext()
+      const ptRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null
+      const maxPt = ptRange && ptRange.length > 1 ? Math.min(ptRange[1], 116) : 96
+      this.particleAssembly = new PhoenixParticleAssembly(
+        modelRoot,
+        this.gltfBaseOffset,
+        this.gltfBurnUniforms.uChestCenter.value,
+        this.viewportTier,
+        this.renderer.getPixelRatio(),
+        maxPt
+      )
+
+      wrapper.add(modelRoot)
+      wrapper.add(this.particleAssembly.points)
+      this.gltfModelRoot = modelRoot
+      this.gltfGroup = wrapper
+
+      if (this.config.gltf.useAnimationClip && gltf.animations.length > 0) {
+        this.gltfMixer = new THREE.AnimationMixer(modelRoot)
+        this.gltfActions.clear()
+        for (const clip of gltf.animations) {
+          const action = this.gltfMixer.clipAction(clip)
+          action.setLoop(THREE.LoopRepeat, Infinity)
+          this.gltfActions.set(clip.name, action)
+        }
+
+        // Evaluate stable Glide assembly pose once and synchronize particle surface destinations
+        // directly to the skinned pose so the particle silhouette matches the live Phoenix identically!
+        const glideAction = this.gltfActions.get('Glide')
+        if (glideAction) {
+          glideAction.reset().play()
+          this.gltfMixer.update(0.08)
+          modelRoot.updateMatrixWorld(true)
+          if (this.gltfBones?.root) {
+            const rootOffsetY = this.gltfBones.root.position.y - 0.056
+            modelRoot.position.set(
+              this.gltfBaseOffset.x,
+              this.gltfBaseOffset.y - rootOffsetY * 0.85,
+              this.gltfBaseOffset.z
+            )
+            this.particleAssembly.points.position.copy(modelRoot.position)
+          }
+          this.particleAssembly.syncToCurrentPose(modelRoot, this.gltfBurnUniforms.uChestCenter.value)
+          glideAction.stop()
+        }
+
+        const initialClip =
+          gltf.animations[this.config.gltf.clipIndex || 0]?.name ||
+          (this.gltfActions.has('Fly') ? 'Fly' : gltf.animations[0].name)
+        const desired = this.resolveTargetClipName()
+        const startName = this.gltfActions.has(desired) ? desired : initialClip
+        const startAction = this.gltfActions.get(startName)
+        if (startAction) {
+          startAction.reset().play()
+          this.gltfActiveClip = startName
+        }
+      }
+
+      this.scene.add(this.gltfGroup)
+      this.fireEffects?.bindToPhoenix(modelRoot)
+
+      this.emitLoadProgress({
+        progress: 93,
+        stage: 'Igniting feathers & shaders',
+        ready: false,
+        error: null,
+      })
+
+      // Pre-compile GPU shader programs once so first visible frame has zero stutter
+      if (!this.isSoftwareGl) {
+        try {
+          this.renderer.compile(this.scene, this.camera)
+        } catch {
+          // Safe to ignore if a driver defers compile until first draw
+        }
+      }
+
+      if (import.meta.env.DEV) {
+        console.info(
+          `[PhoenixEngine] Loaded ${url} in ${this.gltfLoadMs}ms (${gltf.animations.length} clips, ${this.particleAssembly.getParticleCount()} assembly particles)`
+        )
+      }
+
+      return true
+    } catch (err) {
+      dracoLoader.dispose()
+      console.warn(`[PhoenixEngine] GLTF load failed for ${url}:`, err)
+      return false
+    }
+  }
+
+  private resolveTargetClipName(): string {
+    if (this.gltfClipOverride && this.gltfActions.has(this.gltfClipOverride)) {
+      return this.gltfClipOverride
+    }
+    if (this.inIntroZone && this.introProgress < 0.96) {
+      // Stable poised Glide during assembly -> majestic Call/wing-open awakening -> sweeping Fly into portal
+      if (this.introProgress < 0.44) return 'Glide'
+      if (this.introProgress < 0.62) return this.gltfActions.has('Call') ? 'Call' : 'Fly'
+      return 'Fly'
+    }
+    if (this.inRebirthZone || this.activeSceneId === 'rebirth') {
+      if (this.rebirthProgress < 0.44) return 'Call'
+      return 'Fly'
+    }
+    if (this.activeSceneId === 'hero') {
+      if (this.heroExitProgress > 0.35) return 'Glide'
+      return this.lastFlightFrame?.preferredClip || 'Fly'
+    }
+    if (this.activeSceneId === 'excited' || this.activeSceneId === 'chairman') {
+      return 'Glide'
+    }
+    return 'Glide'
+  }
+
+  /**
+   * CRITICAL ANIMATION FIX:
+   * - Never mutates Euler `bone.rotation.* += ...` after `AnimationMixer.update(dt)`!
+   *   (Three.js `AnimationMixer` updates `bone.quaternion` directly via `fromArray` without firing
+   *   `_onChangeCallback`, so Euler `+=` accumulated frame-over-frame and rolled the Head upside-down
+   *   and twisted the tail fan sideways!)
+   * - Applies 100% bounded, non-accumulating relative quaternion deltas directly onto `bone.quaternion`.
+   * - Projects model-vertical UP into `Head` & `Neck2` local space so head gaze has ZERO roll/twist,
+   *   with hard mathematical angle clamping so uncontrolled rotation is impossible.
+   */
+  private syncGltfAnimation(dt: number, elapsed: number, comp: SceneComposition): void {
+    if (!this.gltfMixer || this.gltfActions.size === 0) return
+
+    const desiredName = this.resolveTargetClipName()
+    const targetName = this.gltfActions.has(desiredName)
+      ? desiredName
+      : this.gltfActions.keys().next().value
+
+    if (targetName && targetName !== this.gltfActiveClip) {
+      const nextAction = this.gltfActions.get(targetName)
+      const prevAction = this.gltfActiveClip ? this.gltfActions.get(this.gltfActiveClip) : null
+      if (nextAction) {
+        // Cleanly stop any stale inactive clips so no competing tracks linger
+        this.gltfActions.forEach((act, name) => {
+          if (name !== targetName && name !== this.gltfActiveClip) {
+            act.stop()
+          }
+        })
+        nextAction.enabled = true
+        nextAction.reset()
+        nextAction.setEffectiveWeight(1)
+        nextAction.play()
+        if (prevAction && prevAction !== nextAction) {
+          prevAction.crossFadeTo(nextAction, 0.72, true)
+        }
+        this.gltfActiveClip = targetName
+      }
+    }
+
+    const activeAction = this.gltfActiveClip ? this.gltfActions.get(this.gltfActiveClip) : null
+    if (activeAction) {
+      const motionMul = this.prefersReducedMotion ? 0.35 : 1.0
+      const scrollBoost = Math.min(0.48, this.scrollVelocity * 14.0)
+      const flightBoost = this.lastFlightFrame?.wingBeatBoost ?? 0
+      let speedScale =
+        (this.gltfActiveClip === 'Fly'
+          ? 0.8 + Math.min(0.38, comp.wingBeatSpeed * 0.13) + scrollBoost + flightBoost
+          : 0.88 + scrollBoost * 0.45) * motionMul
+
+      // During particle assembly handoff (Scene 2), ease smoothly from stable poised silhouette into living flight
+      if (this.inIntroZone && this.introProgress < 0.56) {
+        const wakeScale = THREE.MathUtils.lerp(
+          0.16,
+          1.0,
+          THREE.MathUtils.smoothstep(this.introProgress, 0.3, 0.54)
+        )
+        speedScale *= wakeScale
+      }
+      activeAction.setEffectiveTimeScale(speedScale)
+    }
+
+    this.gltfMixer.update(dt)
+
+    // Normalize Root.y across aerial (Fly/Glide ~0.38) vs Call (~0.056) clips -> zero vertical pop
+    if (this.gltfBones?.root && this.gltfModelRoot) {
+      const rootOffsetY = this.gltfBones.root.position.y - 0.056
+      this.gltfModelRoot.position.set(
+        this.gltfBaseOffset.x,
+        this.gltfBaseOffset.y - rootOffsetY * 0.85,
+        this.gltfBaseOffset.z
+      )
+      this.particleAssembly?.points.position.copy(this.gltfModelRoot.position)
+    }
+
+    // Pure quaternion-space secondary motion (NEVER touches Euler bone.rotation -> zero accumulation!)
+    if (this.gltfBones && !this.prefersReducedMotion) {
+      const b = this.gltfBones
+      const energy = this.gltfActiveClip === 'Fly' ? 1.0 : this.gltfActiveClip === 'Call' ? 0.72 : 0.55
+
+      // 1. Flowing aerodynamic sine wave along tail ribbons & side plumes (pure quaternion multiply)
+      b.tailRibbons.forEach((bone, i) => {
+        const phase = elapsed * (2.5 + energy * 1.1) - i * 0.85
+        const amp = (0.075 + i * 0.055) * (0.68 + energy * 0.45)
+        _qDeltaA.setFromAxisAngle(_axisX, Math.sin(phase) * amp)
+        _qDeltaB.setFromAxisAngle(_axisZ, Math.cos(phase * 0.75 + 0.5) * amp * 0.55)
+        bone.quaternion.multiply(_qDeltaA).multiply(_qDeltaB).normalize()
+      })
+      b.tailLeft.forEach((bone, i) => {
+        const phase = elapsed * 2.2 - i * 0.72 + 0.4
+        const amp = (0.05 + i * 0.038) * (0.65 + energy * 0.4)
+        _qDeltaA.setFromAxisAngle(_axisX, Math.sin(phase) * amp)
+        _qDeltaB.setFromAxisAngle(_axisZ, Math.cos(phase * 0.78) * amp * 0.4)
+        bone.quaternion.multiply(_qDeltaA).multiply(_qDeltaB).normalize()
+      })
+      b.tailRight.forEach((bone, i) => {
+        const phase = elapsed * 2.2 - i * 0.72 + 1.05
+        const amp = (0.05 + i * 0.038) * (0.65 + energy * 0.4)
+        _qDeltaA.setFromAxisAngle(_axisX, Math.sin(phase) * amp)
+        _qDeltaB.setFromAxisAngle(_axisZ, -Math.cos(phase * 0.78) * amp * 0.4)
+        bone.quaternion.multiply(_qDeltaA).multiply(_qDeltaB).normalize()
+      })
+
+      // 2. Subtle aerodynamic flutter on outer primary feathers during Glide/Fly
+      const flutterAmp = this.gltfActiveClip === 'Glide' ? 0.048 : 0.022
+      b.primariesL.forEach((bone, i) => {
+        const tWave = Math.sin(elapsed * 4.4 - i * 0.45) * flutterAmp * (0.4 + i * 0.16)
+        _qDeltaA.setFromAxisAngle(_axisZ, tWave)
+        bone.quaternion.multiply(_qDeltaA).normalize()
+      })
+      b.primariesR.forEach((bone, i) => {
+        const tWave = Math.sin(elapsed * 4.4 - i * 0.45 + 0.25) * flutterAmp * (0.4 + i * 0.16)
+        _qDeltaA.setFromAxisAngle(_axisZ, -tWave)
+        bone.quaternion.multiply(_qDeltaA).normalize()
+      })
+
+      // 3. Connect sceneComposition.wingSpread cleanly to shoulder posture in quaternion space
+      const spreadDelta = THREE.MathUtils.clamp((comp.wingSpread - 1.0) * 0.15, -0.09, 0.1)
+      if (b.wingArmL && Math.abs(spreadDelta) > 0.001) {
+        _qDeltaA.setFromAxisAngle(_axisZ, spreadDelta)
+        b.wingArmL.quaternion.multiply(_qDeltaA).normalize()
+      }
+      if (b.wingArmR && Math.abs(spreadDelta) > 0.001) {
+        _qDeltaA.setFromAxisAngle(_axisZ, -spreadDelta)
+        b.wingArmR.quaternion.multiply(_qDeltaA).normalize()
+      }
+
+      // 4. Living 3D Flight Kinematics (Head -> Neck2 -> Neck1 -> Chest + Wings + Tail)
+      // Strictly roll-free parent-space vertical projection + hard angle clamps -> zero head-spin glitches!
+      if (this.gltfModelRoot) {
+        this.flightController.applyToSkeleton(b, this.gltfModelRoot)
+      }
+    }
+  }
+
+  public setFireEnabled(enabled: boolean): void {
+    this.fireEffects?.setEnabled(enabled)
+    if (!enabled) {
+      this.gltfBurnUniforms.uFireIntensity.value = 0
+      this.gltfBurnUniforms.uWingEnergy.value = 0
+    }
+  }
+
+  public triggerTakeoffBurst(strength = 1.0): void {
+    this.fireEffects?.triggerTakeoffBurst(strength)
+  }
+
+  /**
+   * Plays the GPU Surface-Sampled Particle Assembly sequence on demand (e.g., from Rebirth Replay button)
+   * without disrupting scroll position or active skeletal animations.
+   */
+  public triggerParticleAssemblyReplay(): void {
+    if (!this.particleAssembly) return
+    this.assemblyReplayTimer = 0
+    this.assemblyReplayBurstFired = false
+  }
+
+  public setClipOverride(clipName: string | null): void {
+    this.gltfClipOverride = clipName
+  }
+
+  public getDiagnosticsSnapshot() {
+    return {
+      mode: this.config.mode,
+      assetStatus: this.assetStatus,
+      activeScene: this.activeSceneId,
+      activeClip: this.gltfActiveClip,
+      activeModelUrl: this.activeModelUrl,
+      assemblyParticles: this.particleAssembly?.getParticleCount() ?? 0,
+      clips: Array.from(this.gltfActions.keys()),
+      loadMs: this.gltfLoadMs,
+      fps: this.fpsEstimate,
+      qualityTier: this.qualityTier,
+      flightSpeedMultiplier: FLIGHT_SPEED_MULTIPLIER,
+      perf: { ...this.perfMonitor.snapshot },
+      renderCalls: this.renderer.info.render.calls,
+      renderTriangles: this.renderer.info.render.triangles,
+      textures: this.renderer.info.memory.textures,
+      geometries: this.renderer.info.memory.geometries,
+      isMobile: this.isMobile,
+      viewportTier: this.viewportTier,
+      bloomActive: this.bloomActive,
+      isSoftwareGl: this.isSoftwareGl,
+      scrollProgress: this.scrollProgress,
+      rebirthProgress: this.rebirthProgress,
+      fireEnabled: this.fireEffects?.isEnabled() ?? false,
+      fire: this.lastFireState,
+    }
+  }
+
+  private loadVideoPhoenix(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const videoUrl =
+        this.isMobile && this.config.video.mobileUrl
+          ? this.config.video.mobileUrl
+          : this.config.video.url
+
+      const video = document.createElement('video')
+      video.src = videoUrl
+      video.muted = true
+      video.playsInline = true
+      video.preload = 'auto'
+      video.crossOrigin = 'anonymous'
+
+      const timeout = window.setTimeout(() => resolve(false), 4500)
+
+      video.addEventListener('loadedmetadata', () => {
+        window.clearTimeout(timeout)
+        if (this.isDisposed) {
+          resolve(false)
+          return
+        }
+        this.videoEl = video
+        this.videoTex = new THREE.VideoTexture(video)
+        this.videoTex.colorSpace = THREE.SRGBColorSpace
+        this.videoTex.minFilter = THREE.LinearFilter
+        this.videoTex.magFilter = THREE.LinearFilter
+
+        const aspect = video.videoWidth / Math.max(video.videoHeight, 1)
+        this.mediaGeo = new THREE.PlaneGeometry(3.6 * aspect, 3.6)
+        this.mediaMat = createMediaOverlayMaterial(
+          this.config.video.lumaKeyThreshold ?? 0.08,
+          this.config.video.lumaKeySoftness ?? 0.14
+        )
+        this.mediaMat.uniforms.uMap.value = this.videoTex
+        this.mediaMat.uniforms.uHasMap.value = 1
+
+        this.mediaMesh = new THREE.Mesh(this.mediaGeo, this.mediaMat)
+        this.mediaMesh.scale.setScalar(this.config.video.scale || 1)
+        this.scene.add(this.mediaMesh)
+        resolve(true)
+      })
+
+      video.addEventListener('error', () => {
+        window.clearTimeout(timeout)
+        resolve(false)
+      })
+    })
+  }
+
+  private getSequenceFrameUrl(frameNum: number): string {
+    const padded = String(frameNum).padStart(this.config.sequence.padLength || 4, '0')
+    return this.config.sequence.framePattern.replace('{index}', padded)
+  }
+
+  private async loadSequencePhoenix(): Promise<boolean> {
+    const firstUrl = this.getSequenceFrameUrl(this.config.sequence.startIndex || 1)
+    try {
+      const firstTex = await new Promise<THREE.Texture>((res, rej) => {
+        this.sequenceLoader.load(firstUrl, res, undefined, rej)
+      })
+      if (this.isDisposed) {
+        firstTex.dispose()
+        return false
+      }
+      firstTex.colorSpace = THREE.SRGBColorSpace
+      this.sequenceCache.set(this.config.sequence.startIndex || 1, firstTex)
+
+      const img = firstTex.image as HTMLImageElement | undefined
+      const aspect = img && img.height ? img.width / img.height : 16 / 9
+      this.mediaGeo = new THREE.PlaneGeometry(3.6 * aspect, 3.6)
+      this.mediaMat = createMediaOverlayMaterial(
+        this.config.sequence.lumaKeyThreshold ?? 0.06,
+        0.12
+      )
+      this.mediaMat.uniforms.uMap.value = firstTex
+      this.mediaMat.uniforms.uHasMap.value = 1
+
+      this.mediaMesh = new THREE.Mesh(this.mediaGeo, this.mediaMat)
+      this.mediaMesh.scale.setScalar(this.config.sequence.scale || 1)
+      this.scene.add(this.mediaMesh)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private preloadSequenceWindow(centerFrame: number): void {
+    const start = this.config.sequence.startIndex || 1
+    const max = start + this.config.sequence.frameCount - 1
+    for (let offset = -4; offset <= 8; offset++) {
+      const f = Math.min(max, Math.max(start, centerFrame + offset))
+      if (!this.sequenceCache.has(f) && !this.sequencePending.has(f)) {
+        this.sequencePending.add(f)
+        this.sequenceLoader.load(
+          this.getSequenceFrameUrl(f),
+          (tex) => {
+            if (this.isDisposed) {
+              tex.dispose()
+              return
+            }
+            tex.colorSpace = THREE.SRGBColorSpace
+            this.sequenceCache.set(f, tex)
+            this.sequencePending.delete(f)
+            if (this.sequenceCache.size > 45) {
+              const oldest = this.sequenceCache.keys().next().value
+              if (oldest !== undefined && oldest !== this.lastSequenceFrame) {
+                this.sequenceCache.get(oldest)?.dispose()
+                this.sequenceCache.delete(oldest)
+              }
+            }
+          },
+          undefined,
+          () => this.sequencePending.delete(f)
+        )
+      }
+    }
+  }
+
+  public setScene(sceneId: SceneId): void {
+    if (this.activeSceneId === sceneId) return
+    this.activeSceneId = sceneId
+    this.emitDiagnostics()
+  }
+
+  public setScrollState(state: ScrollEngineState): void {
+    if (state.globalProgress !== undefined) {
+      const next = THREE.MathUtils.clamp(state.globalProgress, 0, 1)
+      this.scrollVelocity = Math.min(0.2, Math.abs(next - this.prevScrollProgress))
+      this.prevScrollProgress = next
+      this.scrollProgress = next
+    }
+    if (state.heroExitProgress !== undefined) {
+      this.heroExitProgress = THREE.MathUtils.clamp(state.heroExitProgress, 0, 1)
+    }
+    if (state.rebirthProgress !== undefined) {
+      this.rebirthProgress = THREE.MathUtils.clamp(state.rebirthProgress, 0, 1)
+    }
+    if (state.inRebirthZone !== undefined) {
+      this.inRebirthZone = state.inRebirthZone
+    }
+    if (state.introProgress !== undefined) {
+      this.introProgress = THREE.MathUtils.clamp(state.introProgress, 0, 1)
+      if (this.introProgress < 0.3) {
+        this.introAwakenBurstFired = false
+      }
+    }
+    if (state.inIntroZone !== undefined) {
+      this.inIntroZone = state.inIntroZone
+    }
+  }
+
+  public setScrollProgress(globalProgress: number, rebirthProgress = 0): void {
+    this.setScrollState({ globalProgress, rebirthProgress })
+  }
+
+  private computeDesiredComposition(): void {
+    const base = getComposition(this.activeSceneId, this.viewportTier)
+    const dst = this.desiredComp
+
+    for (let i = 0; i < 3; i++) {
+      dst.phoenixPos[i] = base.phoenixPos[i]
+      dst.phoenixRot[i] = base.phoenixRot[i]
+      dst.cameraPos[i] = base.cameraPos[i]
+      dst.cameraLookAt[i] = base.cameraLookAt[i]
+    }
+    dst.phoenixScale = base.phoenixScale
+    dst.cameraFov = base.cameraFov
+    dst.wingBeatAmp = base.wingBeatAmp
+    dst.wingBeatSpeed = base.wingBeatSpeed
+    dst.wingSpread = base.wingSpread
+    dst.dissolve = base.dissolve
+    dst.universeBrightness = base.universeBrightness
+    dst.solarIntensity = base.solarIntensity
+    dst.planetOffsetY = base.planetOffsetY
+    dst.planetIntensity = base.planetIntensity
+    dst.emberIntensity = base.emberIntensity
+    dst.emberGather = base.emberGather
+    dst.minHalfWidth = base.minHalfWidth
+
+    // 6-SCENE SCROLL-CONTROLLED CINEMATIC PHOENIX INTRODUCTION (0.0 -> 1.0)
+    // Physically coherent camera path: Distant Cosmos -> Particle Assembly -> Awakening ->
+    // Smooth Camera Approach -> Luminous Wing-Passage Portal Entry -> Seamless Hero Reveal!
+    if (this.inIntroZone && this.introProgress < 0.995) {
+      const hero = getComposition('hero', this.viewportTier)
+      const p = this.introProgress
+      const isMob = this.viewportTier === 'mobile'
+      const isTab = this.viewportTier === 'tablet'
+
+      const baseScale = isMob ? 0.68 : isTab ? 0.84 : 0.96
+      const farZ = isMob ? 11.9 : isTab ? 11.4 : 11.1
+      const assembleZ = isMob ? 9.1 : isTab ? 8.6 : 8.25
+      const wakeZ = isMob ? 7.6 : isTab ? 7.1 : 6.75
+      const approachZ = isMob ? 4.35 : isTab ? 3.85 : 3.45
+      const portalZ = isMob ? 2.25 : 1.75
+
+      if (p < 0.885) {
+        // Scenes 1..5: Centered majestic Phoenix with true 3D camera dolly path into the open-wing aperture
+        const t12 = THREE.MathUtils.smoothstep(p, 0.0, 0.42)
+        const t23 = THREE.MathUtils.smoothstep(p, 0.42, 0.58)
+        const t34 = THREE.MathUtils.smoothstep(p, 0.56, 0.76)
+        const t45 = THREE.MathUtils.smoothstep(p, 0.74, 0.885)
+
+        let camZ = THREE.MathUtils.lerp(farZ, assembleZ, t12)
+        camZ = THREE.MathUtils.lerp(camZ, wakeZ, t23)
+        camZ = THREE.MathUtils.lerp(camZ, approachZ, t34)
+        camZ = THREE.MathUtils.lerp(camZ, portalZ, t45)
+
+        const camX = Math.sin(p * Math.PI * 1.15) * (isMob ? 0.12 : 0.34) * (1.0 - t45)
+        const camY = THREE.MathUtils.lerp(0.14, 0.06, t12) + t34 * 0.08 - t45 * 0.14
+        const fovBase = isMob ? 46 : isTab ? 43 : 39
+        const camFov = fovBase + t34 * 7.5 + t45 * 13.5
+
+        // During Scene 5, Phoenix lifts gently & spreads wings so camera travels through the luminous chest-wing gateway
+        const phoenixY = (isMob ? 0.16 : 0.04) + t23 * 0.06 + t45 * 0.34
+        const phoenixYaw = THREE.MathUtils.lerp(0.32, 0.06, t34) * (1.0 - t45)
+        const phoenixPitch = THREE.MathUtils.lerp(-0.06, -0.14, t23) + t45 * 0.18
+        const phoenixRoll = THREE.MathUtils.lerp(-0.06, 0.0, t34)
+
+        dst.phoenixPos[0] = 0.0
+        dst.phoenixPos[1] = phoenixY
+        dst.phoenixPos[2] = 0.0
+        dst.phoenixRot[0] = phoenixPitch
+        dst.phoenixRot[1] = phoenixYaw
+        dst.phoenixRot[2] = phoenixRoll
+        dst.phoenixScale = baseScale
+        dst.cameraPos[0] = camX
+        dst.cameraPos[1] = camY
+        dst.cameraPos[2] = camZ
+        dst.cameraLookAt[0] = 0.0
+        dst.cameraLookAt[1] = phoenixY + 0.06 - t45 * 0.18
+        dst.cameraLookAt[2] = 0.0
+        dst.cameraFov = camFov
+        dst.wingBeatAmp = 0.45 + t23 * 0.38 + t45 * 0.25
+        dst.wingBeatSpeed = 1.4 + t23 * 0.8 + t45 * 0.55
+        dst.wingSpread = 0.92 + t23 * 0.24 + t45 * 0.18
+        dst.universeBrightness = 0.62 + t12 * 0.24 + t23 * 0.22 + t45 * 0.36
+        dst.solarIntensity = 0.16 + t12 * 0.26 + t23 * 0.36 + t45 * 0.52
+        dst.planetOffsetY = -1.42 + t34 * 0.26 + t45 * 0.24
+        dst.planetIntensity = 0.18 + t12 * 0.16 + t34 * 0.28 + t45 * 0.18
+        dst.emberIntensity = 0.48 + t12 * 0.32 + t23 * 0.35 + t45 * 0.65
+        dst.emberGather = (1.0 - t23) * 0.78
+        // Disable wide-pull frustum guard once camera actively dollies in during Scenes 4-5
+        dst.minHalfWidth = p < 0.56 ? (isMob ? 1.85 : isTab ? 2.45 : 3.25) : undefined
+      } else {
+        // Scene 6 (0.885 -> 1.0): Emerge seamlessly out of the fiery portal into the exact MOKSHA X Hero composition
+        const tReveal = THREE.MathUtils.smoothstep(p, 0.885, 0.992)
+        for (let i = 0; i < 3; i++) {
+          dst.phoenixPos[i] = hero.phoenixPos[i]
+          dst.phoenixRot[i] = hero.phoenixRot[i]
+          dst.cameraLookAt[i] = hero.cameraLookAt[i]
+        }
+        dst.phoenixScale = hero.phoenixScale
+        // Gentle settling forward-to-hero exhale right as portal embers part
+        dst.cameraPos[0] = hero.cameraPos[0]
+        dst.cameraPos[1] = hero.cameraPos[1]
+        dst.cameraPos[2] = THREE.MathUtils.lerp(hero.cameraPos[2] - 0.85, hero.cameraPos[2], tReveal)
+        dst.cameraFov = THREE.MathUtils.lerp(hero.cameraFov + 9.0, hero.cameraFov, tReveal)
+        dst.wingBeatAmp = hero.wingBeatAmp
+        dst.wingBeatSpeed = hero.wingBeatSpeed
+        dst.wingSpread = hero.wingSpread
+        dst.universeBrightness = THREE.MathUtils.lerp(1.24, hero.universeBrightness, tReveal)
+        dst.solarIntensity = THREE.MathUtils.lerp(1.05, hero.solarIntensity, tReveal)
+        dst.planetOffsetY = hero.planetOffsetY
+        dst.planetIntensity = hero.planetIntensity
+        dst.emberIntensity = THREE.MathUtils.lerp(1.32, hero.emberIntensity, tReveal)
+        dst.emberGather = hero.emberGather
+        dst.minHalfWidth = hero.minHalfWidth
+      }
+      return
+    }
+
+    if (this.activeSceneId === 'hero' && this.heroExitProgress > 0.15) {
+      const burnT = THREE.MathUtils.smoothstep(this.heroExitProgress, 0.18, 0.96)
+      dst.dissolve = Math.max(dst.dissolve, burnT)
+      dst.emberIntensity = base.emberIntensity + Math.sin(burnT * Math.PI) * 0.72
+      dst.solarIntensity = base.solarIntensity * (1.0 - burnT * 0.42)
+    }
+
+    if (this.activeSceneId === 'rebirth' || (this.inRebirthZone && this.activeSceneId === 'legacy')) {
+      const target = getComposition('rebirth', this.viewportTier)
+      const p = this.rebirthProgress
+      const easeOut = 1 - Math.pow(1 - p, 2.2)
+
+      dst.phoenixPos[0] = target.phoenixPos[0]
+      dst.phoenixPos[1] = target.phoenixPos[1] - (1.0 - easeOut) * 0.32
+      dst.phoenixPos[2] = target.phoenixPos[2]
+      dst.phoenixRot[0] = target.phoenixRot[0]
+      dst.phoenixRot[1] = target.phoenixRot[1]
+      dst.phoenixRot[2] = target.phoenixRot[2]
+      dst.phoenixScale = target.phoenixScale * (0.9 + 0.1 * easeOut)
+      dst.dissolve = Math.max(0, 1.0 - easeOut * 1.14)
+      dst.universeBrightness = 0.92 + easeOut * (target.universeBrightness - 0.92)
+      dst.solarIntensity = 0.36 + easeOut * (target.solarIntensity - 0.36)
+      dst.emberIntensity = 0.5 + Math.sin(p * Math.PI) * 0.9
+      dst.emberGather = Math.max(0.15, (1.0 - p) * 0.85)
+      dst.wingSpread = 0.76 + easeOut * (target.wingSpread - 0.76)
+      const startCamZ = this.isMobile ? 8.1 : this.viewportTier === 'tablet' ? 7.4 : 6.9
+      dst.cameraPos[0] = target.cameraPos[0]
+      dst.cameraPos[1] = target.cameraPos[1]
+      dst.cameraPos[2] = startCamZ - easeOut * (startCamZ - target.cameraPos[2])
+      dst.cameraLookAt[0] = target.cameraLookAt[0]
+      dst.cameraLookAt[1] = target.cameraLookAt[1]
+      dst.cameraLookAt[2] = target.cameraLookAt[2]
+      dst.cameraFov = target.cameraFov
+      dst.minHalfWidth = target.minHalfWidth
+    }
+
+    // Aspect-aware horizontal frustum guard so wingtips never clip
+    if (dst.minHalfWidth && dst.dissolve < 0.95) {
+      const aspect = this.camera.aspect
+      const tanHalfV = Math.tan(THREE.MathUtils.degToRad(dst.cameraFov * 0.5))
+      const currentDist = Math.max(1.0, dst.cameraPos[2] - dst.phoenixPos[2])
+      const visibleHalfW = currentDist * tanHalfV * aspect
+      if (visibleHalfW < dst.minHalfWidth) {
+        const neededDist = dst.minHalfWidth / Math.max(tanHalfV * aspect, 0.08)
+        const extraZ = Math.min(neededDist - currentDist, this.isMobile ? 2.6 : 1.8)
+        dst.cameraPos[2] += Math.max(0, extraZ)
+      }
+    }
+  }
+
+  private bindEvents(): void {
+    window.addEventListener('resize', this.handleResize, { passive: true })
+    window.addEventListener('orientationchange', this.handleResize, { passive: true })
+    document.addEventListener('visibilitychange', this.handleVisibilityChange)
+  }
+
+  private handleResize = (): void => {
+    window.clearTimeout(this.resizeDebounceId)
+    this.resizeDebounceId = window.setTimeout(() => {
+      if (this.isDisposed) return
+      this.applyResizeNow()
+    }, 90)
+  }
+
+  private applyResizeNow(): void {
+    const w = window.innerWidth
+    const h = Math.max(window.innerHeight, 1)
+    const nextTier = resolveViewportTier(w, h)
+    const tierChanged = nextTier !== this.viewportTier
+    this.viewportTier = nextTier
+    this.cosmicDistortion.setViewport(w, h, nextTier)
+    this.flightController.setViewportTier(nextTier)
+
+    this.currentDprCap = this.resolveDprCap(this.qualityTier)
+    const dpr = Math.min(window.devicePixelRatio || 1, this.currentDprCap)
+    this.renderer.setPixelRatio(dpr)
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+
+    if (this.composer) {
+      this.composer.setPixelRatio(dpr)
+      this.composer.setSize(w, h)
+    }
+    if (this.bloomPass) {
+      const bloomDiv = this.qualityTier === 'high' ? 2 : 3
+      this.bloomPass.resolution.set(
+        Math.max(1, Math.floor(w / bloomDiv)),
+        Math.max(1, Math.floor(h / bloomDiv))
+      )
+      this.bloomPass.strength = this.isMobile ? 0.36 : 0.48
+    }
+
+    this.skyMat.uniforms.uResolution.value.set(w, h)
+    this.starMat.uniforms.uPixelRatio.value = dpr
+    this.dustMat.uniforms.uPixelRatio.value = dpr
+    this.reactiveMat.uniforms.uPixelRatio.value = dpr
+    this.emberMat.uniforms.uPixelRatio.value = dpr
+    this.fireEffects?.setViewportTier(this.viewportTier, dpr)
+    this.particleAssembly?.setPixelRatio(dpr)
+    this.portalTunnel?.setAspect(w / h)
+
+    if (tierChanged) {
+      this.emitDiagnostics()
+    }
+  }
+
+  /**
+   * Gradual 3-Tier Adaptive Rendering Quality System (high -> balanced -> performance).
+   * Adjusts particle drawRanges (zero allocation), nebula shader octaves/slots, bloom
+   * resolution, fire spawn density, and DPR ceiling while ALWAYS preserving the full
+   * 3D Phoenix model, skeletal animation, and signature wing/tail fire effects.
+   */
+  private applyQualityTier(tier: QualityTier, updateRendererTargets = true): void {
+    this.qualityTier = tier
+    this.currentDprCap = this.resolveDprCap(tier)
+
+    const nebulaQ = tier === 'high' ? 1.0 : tier === 'balanced' ? 0.5 : 0.0
+    const starRatio = tier === 'high' ? 1.0 : tier === 'balanced' ? 0.82 : 0.62
+    const dustRatio = tier === 'high' ? 1.0 : tier === 'balanced' ? 0.78 : 0.55
+    const reactRatio = tier === 'high' ? 1.0 : tier === 'balanced' ? 0.75 : 0.5
+    const emberRatio = tier === 'high' ? 1.0 : tier === 'balanced' ? 0.85 : 0.68
+    const fireScale = tier === 'high' ? 1.0 : tier === 'balanced' ? 0.8 : 0.62
+
+    this.skyMat.uniforms.uNebulaQuality.value = nebulaQ
+    this.starGeo?.setDrawRange(0, Math.round(this.starMaxCount * starRatio))
+    this.dustGeo?.setDrawRange(0, Math.round(this.dustMaxCount * dustRatio))
+    this.reactiveGeo?.setDrawRange(0, Math.round(this.reactiveMaxCount * reactRatio))
+    this.emberGeo?.setDrawRange(0, Math.round(this.emberMaxCount * emberRatio))
+    this.fireEffects?.setQualityScale(fireScale)
+    this.particleAssembly?.setQualityScale(fireScale)
+
+    this.bloomActive = this.bloomSupported && tier !== 'performance'
+
+    if (updateRendererTargets) {
+      const w = window.innerWidth
+      const h = Math.max(window.innerHeight, 1)
+      const dpr = Math.min(window.devicePixelRatio || 1, this.currentDprCap)
+      this.renderer.setPixelRatio(dpr)
+      this.renderer.setSize(w, h, false)
+      this.composer?.setPixelRatio(dpr)
+      this.composer?.setSize(w, h)
+      if (this.bloomPass) {
+        const bloomDiv = tier === 'high' ? 2 : 3
+        this.bloomPass.resolution.set(
+          Math.max(1, Math.floor(w / bloomDiv)),
+          Math.max(1, Math.floor(h / bloomDiv))
+        )
+      }
+      this.starMat.uniforms.uPixelRatio.value = dpr
+      this.dustMat.uniforms.uPixelRatio.value = dpr
+      this.reactiveMat.uniforms.uPixelRatio.value = dpr
+      this.emberMat.uniforms.uPixelRatio.value = dpr
+      this.fireEffects?.setPixelRatio(dpr)
+      this.particleAssembly?.setPixelRatio(dpr)
+    }
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.pause()
+    } else {
+      this.resume()
+    }
+  }
+
+  public pause(): void {
+    this.isPaused = true
+  }
+
+  public resume(): void {
+    if (!this.isPaused) return
+    this.isPaused = false
+    this.clock.getDelta()
+    this.perfMonitor.resetClock()
+  }
+
+  private afterDraw(cb: () => void): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    if (typeof gl.fenceSync === 'function') {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
+      const poll = () => {
+        if (this.isDisposed) {
+          if (sync) gl.deleteSync(sync)
+          return
+        }
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS)
+        if (state === gl.UNSIGNALED) {
+          this.timerId = window.setTimeout(poll, 5)
+        } else {
+          if (sync) gl.deleteSync(sync)
+          this.timerId = window.setTimeout(cb, 80)
+        }
+      }
+      this.timerId = window.setTimeout(poll, 5)
+    } else {
+      this.timerId = window.setTimeout(cb, 100)
+    }
+  }
+
+  private adaptQualityForFps(fps: number): void {
+    if (this.isSoftwareGl || document.hidden) return
+
+    // Gradual downgrade with hysteresis so short GC/tab spikes never cause sudden quality flashes
+    if (this.qualityTier === 'high' && fps < 52) {
+      this.lowFpsStrikes++
+      this.highFpsStreak = 0
+      if (this.lowFpsStrikes >= 2) {
+        this.lowFpsStrikes = 0
+        this.applyQualityTier('balanced', true)
+      }
+    } else if (this.qualityTier === 'balanced' && fps < 44) {
+      this.lowFpsStrikes++
+      this.highFpsStreak = 0
+      if (this.lowFpsStrikes >= 2) {
+        this.lowFpsStrikes = 0
+        this.applyQualityTier('performance', true)
+      }
+    } else if (fps >= 58) {
+      this.lowFpsStrikes = 0
+      this.highFpsStreak++
+      // Gently promote back up after 4 consecutive steady 58+ FPS seconds
+      if (this.highFpsStreak >= 4) {
+        this.highFpsStreak = 0
+        if (this.qualityTier === 'performance') {
+          this.applyQualityTier('balanced', true)
+        } else if (this.qualityTier === 'balanced' && !this.isMobile) {
+          this.applyQualityTier('high', true)
+        }
+      }
+    } else {
+      this.lowFpsStrikes = Math.max(0, this.lowFpsStrikes - 1)
+      this.highFpsStreak = 0
+    }
+  }
+
+  private startLoop(): void {
+    const tick = () => {
+      if (this.isDisposed) return
+
+      if (!this.isPaused) {
+        const dt = Math.min(this.clock.getDelta(), 0.05)
+        this.elapsedTime += dt
+        const t = this.elapsedTime
+
+        this.computeDesiredComposition()
+
+        const lerpRate = this.inIntroZone && this.introProgress < 0.995 ? 7.6 : 4.6
+        const lerpAmt = 1.0 - Math.exp(-dt * lerpRate)
+
+        const c = this.currentComp
+        const dst = this.desiredComp
+        for (let i = 0; i < 3; i++) {
+          c.phoenixPos[i] = THREE.MathUtils.lerp(c.phoenixPos[i], dst.phoenixPos[i], lerpAmt)
+          c.phoenixRot[i] = THREE.MathUtils.lerp(c.phoenixRot[i], dst.phoenixRot[i], lerpAmt)
+          c.cameraPos[i] = THREE.MathUtils.lerp(c.cameraPos[i], dst.cameraPos[i], lerpAmt)
+          c.cameraLookAt[i] = THREE.MathUtils.lerp(c.cameraLookAt[i], dst.cameraLookAt[i], lerpAmt)
+        }
+        c.phoenixScale = THREE.MathUtils.lerp(c.phoenixScale, dst.phoenixScale, lerpAmt)
+        c.cameraFov = THREE.MathUtils.lerp(c.cameraFov, dst.cameraFov, lerpAmt)
+        c.wingBeatAmp = THREE.MathUtils.lerp(c.wingBeatAmp, dst.wingBeatAmp, lerpAmt)
+        c.wingBeatSpeed = THREE.MathUtils.lerp(c.wingBeatSpeed, dst.wingBeatSpeed, lerpAmt)
+        c.wingSpread = THREE.MathUtils.lerp(c.wingSpread, dst.wingSpread, lerpAmt)
+        c.dissolve = THREE.MathUtils.lerp(c.dissolve, dst.dissolve, lerpAmt)
+        c.universeBrightness = THREE.MathUtils.lerp(c.universeBrightness, dst.universeBrightness, lerpAmt)
+        c.solarIntensity = THREE.MathUtils.lerp(c.solarIntensity, dst.solarIntensity, lerpAmt)
+        c.planetOffsetY = THREE.MathUtils.lerp(c.planetOffsetY, dst.planetOffsetY, lerpAmt)
+        c.planetIntensity = THREE.MathUtils.lerp(c.planetIntensity, dst.planetIntensity, lerpAmt)
+        c.emberIntensity = THREE.MathUtils.lerp(c.emberIntensity, dst.emberIntensity, lerpAmt)
+        c.emberGather = THREE.MathUtils.lerp(c.emberGather, dst.emberGather, lerpAmt)
+
+        // Update camera first so raycasted 3D cursor flight & nebula projection use live view-projection
+        const prevPtrX = this.lastFlightFrame?.smoothPointerX ?? 0
+        const prevPtrY = this.lastFlightFrame?.smoothPointerY ?? 0
+        const parallaxScale = this.viewportTier === 'desktop' ? 1.0 : 0.45
+        const introCameraLock = this.inIntroZone && this.introProgress < 0.94
+        const camDrift = this.prefersReducedMotion ? 0 : introCameraLock ? 0.35 : 1
+        this.camera.position.set(
+          c.cameraPos[0] + prevPtrX * (introCameraLock ? 0.05 : 0.14) * parallaxScale + Math.sin(t * 0.28) * 0.09 * camDrift,
+          c.cameraPos[1] + prevPtrY * (introCameraLock ? 0.03 : 0.08) * parallaxScale + Math.cos(t * 0.22) * 0.05 * camDrift,
+          c.cameraPos[2] + Math.sin(t * 0.19) * 0.08 * camDrift
+        )
+        if (Math.abs(this.camera.fov - c.cameraFov) > 0.04) {
+          this.camera.fov = c.cameraFov
+          this.camera.updateProjectionMatrix()
+        }
+        this.camera.lookAt(c.cameraLookAt[0], c.cameraLookAt[1], c.cameraLookAt[2])
+        this.camera.updateMatrixWorld()
+
+        // 1. Advance 3D Raycast-Driven Phoenix Flight Controller (0.75x flight speed preserved!)
+        // Hands over seamlessly to live cursor flight once intro reveal passes 0.94
+        const flight = this.flightController.update(
+          dt,
+          t,
+          this.camera,
+          this.activeSceneId,
+          this.heroExitProgress,
+          c.phoenixPos,
+          c.dissolve < 0.96 && !introCameraLock
+        )
+        this.lastFlightFrame = flight
+
+        // Compute true live 3D world position of the soaring Phoenix
+        const hoverAmp = this.prefersReducedMotion ? 0.012 : 0.058
+        const hoverBob = Math.sin(t * 1.55) * hoverAmp
+        const ambientBank = Math.sin(t * 0.85) * (this.prefersReducedMotion ? 0.008 : 0.032)
+        const glideDriftX =
+          Math.cos(t * 0.62) * (this.prefersReducedMotion ? 0.0 : 0.042 * (1.0 - flight.flightThrust * 0.65))
+
+        _phoenixWorldPos.set(
+          c.phoenixPos[0] + glideDriftX + flight.posOffset.x,
+          c.phoenixPos[1] + hoverBob + flight.posOffset.y,
+          c.phoenixPos[2] + flight.posOffset.z
+        )
+
+        // 2. Advance Interactive Cosmic Nebula Fluid Distortion (cursor wake + independent Phoenix flight wake)
+        const cosmic = this.cosmicDistortion.update(
+          dt,
+          this.camera,
+          this.activeSceneId,
+          c.dissolve < 0.96 ? _phoenixWorldPos : undefined,
+          flight.speed
+        )
+
+        // Project live soaring Phoenix into NDC so cosmic nebula scatters dynamic fire light around its path
+        _projPos.copy(_phoenixWorldPos).project(this.camera)
+        this.skyMat.uniforms.uPhoenixScreenPos.value.set(_projPos.x, _projPos.y)
+        this.skyMat.uniforms.uTime.value = t
+        this.skyMat.uniforms.uMouse.value.set(flight.smoothPointerX, flight.smoothPointerY)
+        this.skyMat.uniforms.uScroll.value = this.scrollProgress
+        this.skyMat.uniforms.uUniverseBrightness.value = c.universeBrightness
+        this.skyMat.uniforms.uSolarIntensity.value = c.solarIntensity
+        this.skyMat.uniforms.uPlanetOffsetY.value = c.planetOffsetY
+        this.skyMat.uniforms.uPlanetIntensity.value = c.planetIntensity
+        this.skyMat.uniforms.uDistortIntensity.value = cosmic.sectionIntensity
+        this.skyMat.uniforms.uMaxDistortStrength.value = cosmic.maxDistortStrength
+
+        // Update reactive cosmic particle layers (Stars, 3D Cosmic Dust & Swirl Energy Particles)
+        this.starMat.uniforms.uTime.value = t
+        this.starMat.uniforms.uScroll.value = this.scrollProgress
+        this.starMat.uniforms.uBrightness.value = c.universeBrightness
+        this.starMat.uniforms.uCursorWorld.value.copy(cosmic.cursorWorld)
+        this.starMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
+        this.starMat.uniforms.uCursorEnergy.value = cosmic.energy
+
+        this.dustMat.uniforms.uTime.value = t
+        this.dustMat.uniforms.uScroll.value = this.scrollProgress
+        this.dustMat.uniforms.uBrightness.value = c.universeBrightness
+        this.dustMat.uniforms.uCursorWorld.value.copy(cosmic.cursorWorld)
+        this.dustMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
+        this.dustMat.uniforms.uCursorEnergy.value = cosmic.energy
+        this.dustMat.uniforms.uPhoenixWorld.value.copy(_phoenixWorldPos)
+        this.dustMat.uniforms.uPhoenixVel.value.copy(flight.velocity)
+
+        this.reactiveMat.uniforms.uTime.value = t
+        this.reactiveMat.uniforms.uBrightness.value = c.universeBrightness
+        this.reactiveMat.uniforms.uCursorWorld.value.copy(cosmic.cursorWorld)
+        this.reactiveMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
+        this.reactiveMat.uniforms.uCursorEnergy.value = cosmic.energy
+        this.reactiveMat.uniforms.uPhoenixWorld.value.copy(_phoenixWorldPos)
+        this.reactiveMat.uniforms.uPhoenixVel.value.copy(flight.velocity)
+
+        this.emberMat.uniforms.uTime.value = t
+        this.emberMat.uniforms.uEmberIntensity.value =
+          c.emberIntensity + flight.flightThrust * 0.28 + cosmic.energy * 0.12
+        this.emberMat.uniforms.uGatherFactor.value = c.emberGather
+        this.emberMat.uniforms.uOrigin.value.copy(_phoenixWorldPos)
+
+        if (this.proceduralHandle) {
+          const g = this.proceduralHandle.group
+          g.position.copy(_phoenixWorldPos)
+          g.rotation.set(
+            c.phoenixRot[0] + flight.bodyPitch,
+            c.phoenixRot[1] + flight.bodyYaw,
+            c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
+          )
+          g.scale.setScalar(c.phoenixScale)
+          this.proceduralHandle.update({
+            time: t,
+            wingBeatAmp: c.wingBeatAmp + flight.flightThrust * 0.16,
+            wingBeatSpeed: c.wingBeatSpeed + flight.wingBeatBoost * 2.2,
+            wingSpread: c.wingSpread,
+            dissolve: c.dissolve,
+            solarIntensity: c.solarIntensity,
+          })
+          this.skyMat.uniforms.uFireScatter.value = (1.0 - c.dissolve) * 0.72
+        } else if (this.gltfGroup) {
+          // True 3D flight position + aerodynamic steering & banking
+          this.gltfGroup.position.copy(_phoenixWorldPos)
+          this.gltfGroup.rotation.set(
+            c.phoenixRot[0] + flight.bodyPitch,
+            c.phoenixRot[1] + flight.bodyYaw,
+            c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
+          )
+          const effectiveScale = c.phoenixScale * (this.config.gltf.scale || 1)
+          this.gltfGroup.scale.setScalar(effectiveScale)
+
+          // Coordinated GPU Surface-Sampled Particle-to-Phoenix Handoff & 6-Scene Intro Orchestration
+          let effectiveDissolve = c.dissolve
+          let dissolveMode = 0.0
+          let awakenGlow = 1.0
+          let entryEnergy = 0.0
+          let assemblyProgress = 1.0
+          let assemblyVisibility = 0.0
+          let assemblyHandoff = 1.0
+          let portalIntensity = 0.0
+          let portalPhase = 0.0
+
+          if (this.inIntroZone && this.introProgress < 0.995) {
+            const p = this.introProgress
+            // Scene 1 (0.00-0.14): Distant drifting cosmic particle cloud with subtle primordial silhouette
+            // Scene 2 (0.14-0.44): Progressive surface-sampled assembly -> seamless core-outward GLB takeover
+            assemblyProgress = 0.04 + THREE.MathUtils.smoothstep(p, 0.0, 0.42) * 0.96
+            assemblyHandoff = THREE.MathUtils.smoothstep(p, 0.34, 0.54)
+            assemblyVisibility = 1.0 - THREE.MathUtils.smoothstep(p, 0.48, 0.58)
+            dissolveMode = 1.0
+
+            // Coordinated mesh emergence right inside locked particles (zero double-silhouette or pop!)
+            const emergeDissolve = 1.0 - THREE.MathUtils.smoothstep(p, 0.28, 0.46)
+            // Scene 5 (0.83-0.89): Soft luminous dissolution inside peak fire portal -> re-emerge in Hero (0.89-0.95)
+            const portalCrossFade =
+              THREE.MathUtils.smoothstep(p, 0.825, 0.885) *
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.89, 0.945))
+            effectiveDissolve = Math.max(emergeDissolve, portalCrossFade)
+
+            // Scene 3 (0.42-0.60): Phoenix awakening (eyes illuminate, crest ignites, feathers catch gold)
+            awakenGlow = THREE.MathUtils.smoothstep(p, 0.4, 0.58) * 1.15
+            if (p >= 0.46 && p < 0.64 && !this.introAwakenBurstFired) {
+              this.introAwakenBurstFired = true
+              this.fireEffects?.triggerTakeoffBurst(0.92)
+            }
+
+            // Scene 5 & 6 (0.70-0.99): Enter the Phoenix through luminous wing aperture & fiery energy tunnel
+            entryEnergy =
+              THREE.MathUtils.smoothstep(p, 0.72, 0.86) *
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.89, 0.96))
+            portalPhase = THREE.MathUtils.clamp((p - 0.7) / 0.29, 0, 1)
+            portalIntensity =
+              THREE.MathUtils.smoothstep(p, 0.71, 0.855) *
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.885, 0.99))
+          } else if (this.assemblyReplayTimer >= 0) {
+            const duration = 4.8
+            this.assemblyReplayTimer += dt
+            const u = Math.min(1, this.assemblyReplayTimer / duration)
+            assemblyProgress = THREE.MathUtils.clamp(u / 0.82, 0, 1)
+            assemblyHandoff = THREE.MathUtils.smoothstep(u, 0.58, 0.95)
+            assemblyVisibility =
+              THREE.MathUtils.smoothstep(u, 0.0, 0.1) *
+              (1.0 - THREE.MathUtils.smoothstep(u, 0.82, 0.98))
+            dissolveMode = u >= 0.42 ? 1.0 : 0.0
+
+            if (u < 0.14) {
+              effectiveDissolve = Math.max(effectiveDissolve, THREE.MathUtils.smoothstep(u, 0.0, 0.14))
+            } else if (u < 0.48) {
+              effectiveDissolve = 1.0
+            } else {
+              effectiveDissolve = Math.max(
+                effectiveDissolve,
+                1.0 - THREE.MathUtils.smoothstep(u, 0.48, 0.88)
+              )
+            }
+            awakenGlow = THREE.MathUtils.smoothstep(u, 0.58, 0.9)
+
+            if (u >= 0.62 && !this.assemblyReplayBurstFired) {
+              this.assemblyReplayBurstFired = true
+              this.fireEffects?.triggerTakeoffBurst(1.08)
+            }
+            if (this.assemblyReplayTimer >= duration) {
+              this.assemblyReplayTimer = -1
+            }
+          } else if (
+            this.activeSceneId === 'rebirth' ||
+            (this.inRebirthZone && this.activeSceneId === 'legacy')
+          ) {
+            const p = this.rebirthProgress
+            assemblyProgress = THREE.MathUtils.clamp((p - 0.02) / 0.72, 0, 1)
+            assemblyHandoff = THREE.MathUtils.smoothstep(p, 0.52, 0.92)
+            assemblyVisibility =
+              THREE.MathUtils.smoothstep(p, 0.0, 0.12) *
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.74, 0.94))
+            dissolveMode = 1.0
+            effectiveDissolve = 1.0 - THREE.MathUtils.smoothstep(p, 0.42, 0.84)
+            awakenGlow = 0.35 + THREE.MathUtils.smoothstep(p, 0.52, 0.92) * 0.75
+          }
+
+          const meshVisible = effectiveDissolve < 0.985
+          const particlesVisible = assemblyVisibility > 0.008 && assemblyHandoff < 0.995
+          const groupVisible = meshVisible || particlesVisible
+
+          this.gltfGroup.visible = groupVisible
+          if (this.gltfModelRoot) {
+            this.gltfModelRoot.visible = meshVisible
+          }
+          this.gltfBurnUniforms.uDissolve.value = effectiveDissolve
+          this.gltfBurnUniforms.uDissolveMode.value = dissolveMode
+          this.gltfBurnUniforms.uAwakenGlow.value = awakenGlow
+          this.gltfBurnUniforms.uEntryEnergy.value = entryEnergy
+          this.gltfBurnUniforms.uTime.value = t
+
+          this.particleAssembly?.update(t, assemblyProgress, assemblyVisibility, assemblyHandoff)
+          this.portalTunnel?.update(t, portalIntensity, portalPhase)
+
+          if (meshVisible) {
+            this.syncGltfAnimation(dt, t, c)
+          }
+
+          if (this.fireEffects) {
+            const fireState = this.fireEffects.update(
+              dt,
+              t,
+              this.gltfGroup,
+              this.camera,
+              this.activeSceneId,
+              this.gltfActiveClip,
+              effectiveDissolve,
+              this.inIntroZone ? this.introProgress : this.rebirthProgress,
+              flight.flightThrust + entryEnergy * 0.65,
+              flight.velocity
+            )
+            this.lastFireState = fireState
+            const introFireScale =
+              this.inIntroZone && this.introProgress < 0.94
+                ? 0.2 + THREE.MathUtils.smoothstep(this.introProgress, 0.38, 0.62) * 0.85 + entryEnergy * 0.55
+                : 1.0
+            this.gltfBurnUniforms.uFireIntensity.value = fireState.fireIntensity * introFireScale
+            this.gltfBurnUniforms.uWingEnergy.value = fireState.wingEnergy + entryEnergy * 0.45
+            this.skyMat.uniforms.uFireScatter.value = meshVisible
+              ? fireState.fireIntensity * introFireScale * (1.0 - effectiveDissolve) * 0.92 + portalIntensity * 0.6
+              : particlesVisible
+                ? 0.52 * assemblyVisibility
+                : 0.15 + portalIntensity * 0.75
+
+            if (this.warmFillLight) {
+              this.warmFillLight.intensity =
+                1.05 + fireState.fireIntensity * 0.6 + fireState.takeoffBurst * 0.85 + entryEnergy * 1.15
+            }
+            if (this.coreFireLight) {
+              if (this.gltfBones?.chest) {
+                this.gltfBones.chest.getWorldPosition(this.tmpChestWorld)
+                this.coreFireLight.position.set(
+                  this.tmpChestWorld.x,
+                  this.tmpChestWorld.y - 0.12,
+                  this.tmpChestWorld.z + 0.95
+                )
+              }
+              const flicker = 0.9 + 0.1 * Math.sin(t * 10.4)
+              this.coreFireLight.intensity = meshVisible
+                ? (1.35 + fireState.fireIntensity * 1.45 + fireState.takeoffBurst * 1.65 + entryEnergy * 2.2) *
+                  flicker *
+                  (1.0 - effectiveDissolve)
+                : particlesVisible
+                  ? 1.9 * assemblyVisibility
+                  : portalIntensity * 2.8
+            }
+
+            if (this.onAudioTelemetry) {
+              const af = this.audioTelemetryFrame
+              af.fireIntensity = fireState.fireIntensity * introFireScale + portalIntensity * 0.5
+              af.wingEnergy = fireState.wingEnergy
+              af.wingBeatTrigger = this.inIntroZone && this.introProgress < 0.44 ? 0 : fireState.wingBeatTrigger
+              af.ignitionTrigger = fireState.ignitionTrigger
+              af.sceneId = this.activeSceneId
+              af.activeClip = this.gltfActiveClip
+              af.isVisible = meshVisible || particlesVisible || portalIntensity > 0.05
+              af.introProgress = this.introProgress
+              af.inIntroZone = this.inIntroZone
+              this.onAudioTelemetry(af)
+            }
+          }
+          this.scrollVelocity *= Math.exp(-dt * 8.0)
+        } else if (this.mediaMesh && this.mediaMat) {
+          this.mediaMesh.position.set(c.phoenixPos[0], c.phoenixPos[1], c.phoenixPos[2])
+          this.mediaMesh.scale.setScalar(c.phoenixScale)
+          this.mediaMesh.visible = c.dissolve < 0.985
+          this.mediaMat.uniforms.uDissolve.value = c.dissolve
+          this.mediaMat.uniforms.uTime.value = t
+
+          if (this.videoEl && this.videoEl.duration > 0) {
+            const desired = this.scrollProgress * (this.videoEl.duration - 0.05)
+            if (Math.abs(this.videoEl.currentTime - desired) > 0.03) {
+              this.videoEl.currentTime = desired
+            }
+          } else if (this.config.mode === 'sequence') {
+            const start = this.config.sequence.startIndex || 1
+            const count = Math.max(this.config.sequence.frameCount, 1)
+            const targetFrame = start + Math.round(this.scrollProgress * (count - 1))
+            if (targetFrame !== this.lastSequenceFrame) {
+              this.lastSequenceFrame = targetFrame
+              this.preloadSequenceWindow(targetFrame)
+              const tex = this.sequenceCache.get(targetFrame)
+              if (tex) {
+                this.mediaMat.uniforms.uMap.value = tex
+              }
+            }
+          }
+        }
+
+        if (this.bloomActive && this.composer) {
+          try {
+            this.composer.render()
+          } catch (err) {
+            console.warn('[PhoenixEngine] Composer render failed, falling back to direct pass:', err)
+            this.bloomActive = false
+            this.renderer.render(this.scene, this.camera)
+          }
+        } else {
+          this.renderer.render(this.scene, this.camera)
+        }
+
+        this.frameCounter++
+        const now = performance.now()
+        this.perfMonitor.recordFrame(
+          now,
+          this.qualityTier,
+          this.renderer.getPixelRatio(),
+          this.bloomActive,
+          this.renderer.info.render.calls,
+          this.renderer.info.render.triangles,
+          flight.state,
+          flight.speed
+        )
+        if (now - this.fpsWindowStart > 1000) {
+          this.fpsEstimate = Math.round((this.frameCounter * 1000) / (now - this.fpsWindowStart))
+          this.frameCounter = 0
+          this.fpsWindowStart = now
+          this.adaptQualityForFps(this.fpsEstimate)
+        }
+      }
+
+      if (this.isSoftwareGl) {
+        this.afterDraw(tick)
+      } else {
+        this.rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    this.rafId = requestAnimationFrame(tick)
+  }
+
+  private emitDiagnostics(): void {
+    this.onDiagnostics?.({
+      mode: this.config.mode,
+      webglAvailable: true,
+      isMobile: this.isMobile,
+      viewportTier: this.viewportTier,
+      qualityTier: this.qualityTier,
+      fpsEstimate: this.fpsEstimate,
+      avgFrameTimeMs: this.perfMonitor.snapshot.avgFrameTimeMs,
+      assetStatus: this.assetStatus,
+      activeScene: this.activeSceneId,
+      activeModelUrl: this.activeModelUrl,
+      assemblyParticles: this.particleAssembly?.getParticleCount() ?? 0,
+    })
+  }
+
+  public dispose(): void {
+    this.isDisposed = true
+    cancelAnimationFrame(this.rafId)
+    window.clearTimeout(this.timerId)
+    window.clearTimeout(this.resizeDebounceId)
+    window.removeEventListener('resize', this.handleResize)
+    window.removeEventListener('orientationchange', this.handleResize)
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost)
+
+    this.perfMonitor.dispose()
+    this.cosmicDistortion.dispose()
+    this.flightController.dispose()
+    this.particleAssembly?.dispose()
+    this.portalTunnel?.dispose()
+    this.anatomyHandle?.dispose()
+    this.proceduralHandle?.dispose()
+    if (this.gltfModelRoot) {
+      this.gltfModelRoot.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh
+          m.geometry?.dispose()
+          const mats = Array.isArray(m.material) ? m.material : [m.material]
+          mats.forEach((mat) => {
+            if (mat && 'dispose' in mat) {
+              const std = mat as THREE.MeshStandardMaterial
+              std.map?.dispose()
+              std.normalMap?.dispose()
+              std.roughnessMap?.dispose()
+              std.metalnessMap?.dispose()
+              std.emissiveMap?.dispose()
+              std.dispose()
+            }
+          })
+        }
+      })
+    }
+    this.gltfMixer?.stopAllAction()
+    this.fireEffects?.dispose()
+    this.envRenderTarget?.dispose()
+    this.skyGeo?.dispose()
+    this.skyMat?.dispose()
+    this.starGeo?.dispose()
+    this.starMat?.dispose()
+    this.dustGeo?.dispose()
+    this.dustMat?.dispose()
+    this.reactiveGeo?.dispose()
+    this.reactiveMat?.dispose()
+    this.emberGeo?.dispose()
+    this.emberMat?.dispose()
+    this.mediaGeo?.dispose()
+    this.mediaMat?.dispose()
+    this.videoTex?.dispose()
+    this.sequenceCache.forEach((tex) => tex.dispose())
+    this.bloomPass?.dispose()
+    this.composer?.dispose()
+    this.renderer?.dispose()
+
+    if (import.meta.env.DEV) {
+      delete (window as unknown as { __MOKSHA_PHOENIX__?: PhoenixEngine }).__MOKSHA_PHOENIX__
+    }
+  }
+}
