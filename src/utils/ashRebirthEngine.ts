@@ -456,6 +456,56 @@ export function computeRevealRatio(grid: Float32Array, cols = 16, rows = 10): nu
   return totalWeight > 0 ? Math.min(1, weightedSum / totalWeight) : 0
 }
 
+/**
+ * Computes cleared coverage specifically within the central 3D crystal volume
+ * where the suspended artist name and performance date reside (u in [0.16..0.84], v in [0.28..0.72]).
+ */
+export function computeCentralTextRevealRatio(
+  grid: Float32Array,
+  cols = 12,
+  rows = 14
+): number {
+  const minC = Math.max(0, Math.floor(cols * 0.16))
+  const maxC = Math.min(cols - 1, Math.ceil(cols * 0.84))
+  const minR = Math.max(0, Math.floor(rows * 0.28))
+  const maxR = Math.min(rows - 1, Math.ceil(rows * 0.72))
+
+  let sum = 0
+  let count = 0
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      sum += grid[r * cols + c]
+      count++
+    }
+  }
+  return count > 0 ? Math.min(1, sum / count) : 0
+}
+
+/**
+ * Tests whether normalized local crystal coordinates (u, v) in [0..1] lie inside
+ * the natural faceted mineral silhouette of `/assets/crystal.glb`.
+ */
+export function isUvInsideCrystalSilhouette(u: number, v: number): boolean {
+  if (u < 0.03 || u > 0.97 || v < 0.02 || v > 0.98) return false
+
+  // Top pyramidal crown taper (v: 0.02 -> 0.20)
+  if (v < 0.20) {
+    const t = Math.max(0, (v - 0.02) / 0.18)
+    const halfW = 0.08 + t * 0.37
+    return Math.abs(u - 0.5) <= halfW
+  }
+
+  // Lower oblique mineral base taper (v: 0.84 -> 0.98)
+  if (v > 0.84) {
+    const t = Math.max(0, (0.98 - v) / 0.14)
+    const halfW = 0.14 + t * 0.31
+    return Math.abs(u - 0.52) <= halfW
+  }
+
+  // Main faceted vertical crystal column
+  return Math.abs(u - 0.5) <= 0.45
+}
+
 export interface SpawnParticleParams {
   x: number
   y: number

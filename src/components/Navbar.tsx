@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 import type { FestivalConfigData } from '../config/festivalData'
 import type { SceneId } from '../engine/types'
 import { CHAPTER_INDEX_ITEMS } from '../config/chapters'
+import { soundEngine } from '../engine/SoundEngine'
 
 interface NavbarProps {
   festival: FestivalConfigData
@@ -19,9 +20,141 @@ const DESKTOP_QUICK_LINKS: { id: SceneId; label: string }[] = [
   { id: 'legacy', label: 'Voices' },
 ]
 
+const ROLLING_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const ROLLING_TRANSITION = `transform 0.75s ${ROLLING_EASE}, opacity 0.75s ${ROLLING_EASE}, filter 0.75s ${ROLLING_EASE}`
+
+export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
+  const [step, setStep] = useState<{ active: number; exiting: number | null }>({
+    active: 0,
+    exiting: null,
+  })
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    if (paused) return undefined
+    const timer = window.setInterval(() => {
+      setStep((prev) => ({
+        active: (prev.active + 1) % 3,
+        exiting: prev.active,
+      }))
+    }, 3200)
+    return () => window.clearInterval(timer)
+  }, [paused])
+
+  const getLayerStyle = (index: number): CSSProperties => {
+    const isActive = step.active === index
+    const isExiting = step.exiting === index
+    if (isActive) {
+      return {
+        transform: 'translateY(0%)',
+        opacity: 1,
+        filter: 'blur(0px)',
+        transition: ROLLING_TRANSITION,
+      }
+    }
+    if (isExiting) {
+      return {
+        transform: 'translateY(-100%)',
+        opacity: 0,
+        filter: 'blur(4px)',
+        transition: ROLLING_TRANSITION,
+      }
+    }
+    return {
+      transform: 'translateY(100%)',
+      opacity: 0,
+      filter: 'blur(4px)',
+      transition: 'none',
+    }
+  }
+
+  return (
+    <span
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      data-rolling-logo="true"
+      data-active-index={step.active}
+      className="relative inline-flex items-center h-10 md:h-12 min-w-[180px] overflow-hidden text-[#e6cc93] drop-shadow-[0_0_12px_rgba(212,175,55,0.3)] select-none"
+    >
+      {/* Screen-reader accessible label */}
+      <span className="sr-only">MOKSHA {roman}</span>
+
+      {/* State 1: Regal Editorial Serif (Cinzel + italicized larger serif X) */}
+      <span
+        aria-hidden="true"
+        data-logo-state="0"
+        style={{
+          ...getLayerStyle(0),
+          fontFamily: "'Cinzel', serif",
+        }}
+        className="absolute inset-0 flex items-center gap-2 text-lg sm:text-xl font-medium uppercase tracking-[0.14em] text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
+      >
+        <span>MOKSHA</span>
+        <span
+          style={{ fontFamily: "'Cinzel', Georgia, serif" }}
+          className="italic text-[1.15em] font-semibold tracking-normal text-[#e6cc93] leading-none"
+        >
+          {roman}
+        </span>
+      </span>
+
+      {/* State 2: Modern Devanagari-Inspired Display (Yatra One + shirorekha top bar + stylized X) */}
+      <span
+        aria-hidden="true"
+        data-logo-state="1"
+        style={getLayerStyle(1)}
+        className="absolute inset-0 flex items-center gap-2 text-lg sm:text-xl text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
+      >
+        <span
+          style={{ fontFamily: "'Yatra One', system-ui, sans-serif" }}
+          className="border-t border-[#e6cc93]/80 pt-0.5 tracking-[0.06em] uppercase text-[#e6cc93] leading-none"
+        >
+          MOKSHA
+        </span>
+        <span
+          style={{ fontFamily: "'Yatra One', 'Cinzel', serif" }}
+          className="italic text-[1.12em] tracking-normal text-[#e6cc93] leading-none"
+        >
+          {roman}
+        </span>
+      </span>
+
+      {/* State 3: Modern Minimalist Hindi Devanagari (Noto Serif Devanagari मोक्ष + refined italic serif X) */}
+      <span
+        aria-hidden="true"
+        data-logo-state="2"
+        style={getLayerStyle(2)}
+        className="absolute inset-0 flex items-center gap-2.5 text-lg sm:text-xl text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
+      >
+        <span
+          style={{ fontFamily: "'Noto Serif Devanagari', serif" }}
+          className="font-normal tracking-[0.04em] text-[1.08em] text-[#e6cc93] leading-none"
+        >
+          मोक्ष
+        </span>
+        <span
+          style={{ fontFamily: "'Cinzel', Georgia, serif" }}
+          className="italic text-[1.15em] font-medium tracking-normal text-[#e6cc93] leading-none"
+        >
+          {roman}
+        </span>
+      </span>
+    </span>
+  )
+}
+
 export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState(() => soundEngine.isEnabled())
+  const [volume, setVolume] = useState(() => soundEngine.getVolume())
+
+  useEffect(() => {
+    return soundEngine.subscribe(() => {
+      setSoundEnabled(soundEngine.isEnabled())
+      setVolume(soundEngine.getVolume())
+    })
+  }, [])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36)
@@ -58,15 +191,14 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
         }`}
       >
         <div className="container-editorial px-3.5 sm:px-8 lg:px-14 flex items-center justify-between gap-2 sm:gap-8">
-          {/* Left: Clean Single-Element Brand Wordmark */}
+          {/* Left: 3-Font Rolling Brand Wordmark */}
           <button
             type="button"
             onClick={() => handleLink('hero')}
+            aria-label={`MOKSHA ${festival.edition.roman} — Return to top`}
             className="text-left shrink-0 cursor-pointer min-h-[44px] inline-flex items-center"
           >
-            <span className="font-display text-lg sm:text-xl font-medium tracking-[0.12em] text-[#FFF0D6] whitespace-nowrap leading-none">
-              MOKSHA <span className="text-gold">{festival.edition.roman}</span>
-            </span>
+            <RollingBrandLogo roman={festival.edition.roman} />
           </button>
 
           {/* Center: Single-Line Desktop Navigation (Manrope) */}
@@ -98,8 +230,54 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
             })}
           </nav>
 
-          {/* Right: Single Primary Antique Gold Action + Quiet Index Trigger */}
-          <div className="flex items-center gap-2 sm:gap-5 shrink-0">
+          {/* Right: Minimal Sound Control (Sound ON/OFF + Master Volume) + Register CTA + Index Trigger */}
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div
+              className="flex items-center gap-2 rounded-[3px] border border-[#A98743]/40 bg-[#080604]/80 px-2.5 py-0.5 transition-colors duration-150 hover:border-[#E8C98D]/75"
+              data-nav-audio-control="true"
+              data-sound-state={soundEnabled ? 'on' : 'off'}
+            >
+              <button
+                type="button"
+                onClick={() => void soundEngine.toggle()}
+                aria-pressed={soundEnabled}
+                aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Off — click to enable sound'}
+                className="inline-flex min-h-[38px] items-center justify-center gap-2 type-meta font-medium text-[#FFF0D6] hover:text-[#E8C98D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="flex h-3.5 w-3.5 items-end justify-center gap-[2px]" aria-hidden="true">
+                  <span
+                    className={`w-[2px] rounded-full transition-all duration-300 ${
+                      soundEnabled ? 'audio-bar-1 bg-[#F2A33A] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
+                    }`}
+                  />
+                  <span
+                    className={`w-[2px] rounded-full transition-all duration-300 ${
+                      soundEnabled ? 'audio-bar-2 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/50 h-[7px]'
+                    }`}
+                  />
+                  <span
+                    className={`w-[2px] rounded-full transition-all duration-300 ${
+                      soundEnabled ? 'audio-bar-3 bg-[#F2A33A] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
+                    }`}
+                  />
+                </span>
+                <span className="hidden sm:inline">{soundEnabled ? 'Sound On' : 'Sound Off'}</span>
+              </button>
+
+              {soundEnabled && (
+                <input
+                  type="range"
+                  min={0.05}
+                  max={1}
+                  step={0.05}
+                  value={volume}
+                  onChange={(e) => soundEngine.setVolume(Number(e.target.value))}
+                  aria-label="Master volume"
+                  className="h-1 w-14 sm:w-16 cursor-pointer appearance-none rounded-full bg-[#A98743]/35 accent-[#E8C98D]"
+                />
+              )}
+            </div>
+
             <a
               href={festival.links.registerUrl}
               onClick={(e) => {

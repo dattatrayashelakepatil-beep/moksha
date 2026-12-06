@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildOrganicStampLobes,
+  computeCentralTextRevealRatio,
   computeFissureHeat,
   computeRevealRatio,
   createCoverageGrid,
@@ -10,6 +11,7 @@ import {
   generateFissureNetwork,
   hashStringToSeed,
   interpolateStrokePoints,
+  isUvInsideCrystalSilhouette,
   markCoverageCells,
   resolveAshQualityBudget,
   spawnDisturbedParticles,
@@ -151,4 +153,20 @@ test('quality budgets scale down on mobile and reduced-motion devices', () => {
 
   assert.ok(desktop.maxParticles > mobile.maxParticles)
   assert.ok(mobile.maxParticles > reduced.maxParticles)
+})
+
+test('crystal silhouette UV bounds and central text reveal ratio evaluate interior rubbing', () => {
+  assert.equal(isUvInsideCrystalSilhouette(0.5, 0.5), true)
+  assert.equal(isUvInsideCrystalSilhouette(0.02, 0.02), false)
+  assert.equal(isUvInsideCrystalSilhouette(0.98, 0.95), false)
+
+  const grid = createCoverageGrid(16, 20)
+  assert.equal(computeCentralTextRevealRatio(grid, 16, 20), 0)
+  markCoverageCells(grid, 16, 20, 0.36, 0.52, 0.28, 0.2, 0.95)
+  const firstStrokeRatio = computeCentralTextRevealRatio(grid, 16, 20)
+  assert.ok(firstStrokeRatio > 0.18, `Expected partial central text reveal > 0.18, got ${firstStrokeRatio}`)
+
+  markCoverageCells(grid, 16, 20, 0.64, 0.52, 0.28, 0.2, 0.95)
+  const secondStrokeRatio = computeCentralTextRevealRatio(grid, 16, 20)
+  assert.ok(secondStrokeRatio > firstStrokeRatio + 0.15)
 })

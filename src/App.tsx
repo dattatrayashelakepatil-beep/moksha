@@ -469,7 +469,51 @@ export function App() {
         },
       })
 
-      // 7. Editorial Section Reveals (subtle, purposeful motion, bidirectional-safe, respects reduced-motion)
+      // 7. THE GOLDEN FEATHER — 3D Section Transitions at the 3 major chapter boundaries
+      const featherBridges = gsap.utils.toArray<HTMLElement>('[data-feather-bridge]')
+      featherBridges.forEach((bridgeEl) => {
+        const bridgeIdx = Number(bridgeEl.dataset.featherBridge || '0')
+        ScrollTrigger.create({
+          trigger: bridgeEl,
+          start: 'top 72%',
+          end: 'bottom 28%',
+          scrub: true,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            const p = self.isActive ? self.progress : 0
+            bridgeEl.dataset.featherProgress = p.toFixed(3)
+            const phase =
+              p <= 0.005 || p >= 0.995
+                ? 'idle'
+                : p < 0.22
+                  ? 'arrival'
+                  : p < 0.46
+                    ? 'rotation'
+                    : p < 0.64
+                      ? 'passage'
+                      : p < 0.88
+                        ? 'disintegration'
+                        : 'reveal'
+            bridgeEl.dataset.featherPhase = phase
+            engineRef.current?.setScrollState({
+              featherProgress: p,
+              featherBridgeIndex: bridgeIdx,
+            })
+          },
+          onLeave: () => {
+            bridgeEl.dataset.featherProgress = '0'
+            bridgeEl.dataset.featherPhase = 'idle'
+            engineRef.current?.setScrollState({ featherProgress: 0 })
+          },
+          onLeaveBack: () => {
+            bridgeEl.dataset.featherProgress = '0'
+            bridgeEl.dataset.featherPhase = 'idle'
+            engineRef.current?.setScrollState({ featherProgress: 0 })
+          },
+        })
+      })
+
+      // 8. Editorial Section Reveals (subtle, purposeful motion, bidirectional-safe, respects reduced-motion)
       if (!prefersReducedMotion) {
         const revealEls = gsap.utils.toArray<HTMLElement>('[data-reveal]')
         revealEls.forEach((el) => {
@@ -598,9 +642,12 @@ export function App() {
     []
   )
 
-  const handleRelicReveal = useCallback((cardId: string, ratio: number) => {
-    engineRef.current?.setRelicReveal(cardId, ratio)
-  }, [])
+  const handleRelicReveal = useCallback(
+    (cardId: string, ratio: number, stroke?: { u: number; v: number; radius: number; cleared?: boolean }) => {
+      engineRef.current?.setRelicReveal(cardId, ratio, stroke)
+    },
+    []
+  )
 
   const handleSkipJourney = useCallback(() => {
     const heroEl = document.getElementById('hero')
@@ -707,9 +754,29 @@ export function App() {
           onRegisterClick={() => scrollToSection('excited')}
         />
 
+        {/* Golden Feather Bridge 0: Phoenix Cinematic Journey / Hero -> Main Website Discovery */}
+        <div
+          id="feather-bridge-0"
+          data-feather-bridge="0"
+          data-feather-phase="idle"
+          data-feather-progress="0"
+          aria-hidden="true"
+          className="relative h-24 sm:h-32 pointer-events-none"
+        />
+
         <UniverseManifestoSection ref={manifestoRef} festival={festival} />
 
-        <SectionDivider subtle />
+        {/* Golden Feather Bridge 1: About / Decade Section -> Major Festival Discovery (Arenas) */}
+        <div
+          id="feather-bridge-1"
+          data-feather-bridge="1"
+          data-feather-phase="idle"
+          data-feather-progress="0"
+          aria-hidden="true"
+          className="relative h-24 sm:h-32 pointer-events-none"
+        >
+          <SectionDivider subtle />
+        </div>
 
         <CulturalArenasSection onRegisterClick={() => scrollToSection('excited')} />
 
@@ -724,6 +791,16 @@ export function App() {
         <SectionDivider subtle />
 
         <LegacyAndVoicesSection />
+
+        {/* Golden Feather Bridge 2: Performer Showcase & Legacy -> Festival Finale (The Phoenix Returns) */}
+        <div
+          id="feather-bridge-2"
+          data-feather-bridge="2"
+          data-feather-phase="idle"
+          data-feather-progress="0"
+          aria-hidden="true"
+          className="relative h-24 sm:h-32 pointer-events-none"
+        />
 
         <PhoenixRebirthSection ref={rebirthRef} onReplayAssembly={handleReplayAssembly} />
 

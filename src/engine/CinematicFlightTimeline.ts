@@ -1,7 +1,12 @@
 import * as THREE from 'three'
 import type { ViewportTier } from './performanceBudget'
 import { DEMO_DATA, type CrystalGeometryVariation } from '../config/demoLineupData'
-import { getComposition } from './sceneCompositions'
+import {
+  CANONICAL_COMPOSITIONS,
+  PHOENIX_3D_BOUNDS,
+  computeProjectionInvariantCameraFrame,
+  getComposition,
+} from './sceneCompositions'
 
 export type FlightChapterId =
   | 'particles'
@@ -267,7 +272,9 @@ export function clamp01(v: number): number {
 }
 
 export function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / Math.max(edge1 - edge0, 1e-5))
+  const denom = edge1 - edge0
+  if (Math.abs(denom) < 1e-6) return x >= edge1 ? 1 : 0
+  const t = clamp01((x - edge0) / denom)
   return t * t * (3 - 2 * t)
 }
 
@@ -433,14 +440,25 @@ export function resolveResponsiveCrystalPos(
 export function sampleFlightTimeline(
   progress: number,
   viewportTier: ViewportTier = 'desktop',
-  aspect = viewportTier === 'mobile' ? 0.48 : viewportTier === 'tablet' ? 0.78 : 1.77
+  aspect?: number
 ): FlightSample {
   const p = clamp01(progress)
   const chapter = getFlightChapterAt(p)
   const realmWeights = getRealmWeightsAt(p)
-  const hero = getComposition('hero', viewportTier)
-  const isPortrait = aspect < 0.85
-  const portraitTight = isPortrait ? smoothstep(0.85, 0.44, aspect) : 0
+  const effectiveAspect =
+    typeof aspect === 'number' && Number.isFinite(aspect) && aspect > 0
+      ? aspect
+      : viewportTier === 'mobile'
+        ? 0.48
+        : viewportTier === 'tablet'
+          ? 0.78
+          : PHOENIX_3D_BOUNDS.referenceAspect
+
+  const safeAspect = Math.max(0.32, Math.min(3.5, effectiveAspect))
+  const isPortrait = safeAspect < 0.85
+  const portraitTight = safeAspect < 1.25 ? smoothstep(1.25, 0.44, safeAspect) : 0
+  const refHero = CANONICAL_COMPOSITIONS.hero
+  const hero = getComposition('hero', viewportTier, safeAspect)
 
   // Synchronized 6-phase transition curves
   const finalLightProgress = smoothstep(0.78, PORTAL_THRESHOLD_T, p)
@@ -463,27 +481,23 @@ export function sampleFlightTimeline(
     const s = 1 - Math.pow(1 - eT, 2.25)
     const invS = 1 - s
 
-    // Entry point: emerging forward out of the central golden light along the camera axis
-    const startX = viewportTier === 'desktop' ? 0.28 : 0.0
-    const startY = hero.phoenixPos[1] + (viewportTier === 'desktop' ? 0.26 : 0.16)
-    const startZ = hero.phoenixPos[2] - 2.35
+    // Canonical emergence trajectory relative to canonical refHero.phoenixPos (identical across all viewports)
+    const startX = 0.0
+    const startY = refHero.phoenixPos[1] + 0.22
+    const startZ = refHero.phoenixPos[2] - 2.35
 
-    // Natural graceful banking arc control point sweeping smoothly toward Hero position
-    const ctrlX =
-      viewportTier === 'desktop'
-        ? hero.phoenixPos[0] * 0.36 + 0.14
-        : hero.phoenixPos[0] * 0.5
-    const ctrlY = hero.phoenixPos[1] + (viewportTier === 'desktop' ? 0.42 : 0.24)
-    const ctrlZ = hero.phoenixPos[2] - 0.65
+    const ctrlX = refHero.phoenixPos[0] * 0.5
+    const ctrlY = refHero.phoenixPos[1] + 0.34
+    const ctrlZ = refHero.phoenixPos[2] - 0.65
 
-    const px = invS * invS * startX + 2 * invS * s * ctrlX + s * s * hero.phoenixPos[0]
-    const py = invS * invS * startY + 2 * invS * s * ctrlY + s * s * hero.phoenixPos[1]
-    const pz = invS * invS * startZ + 2 * invS * s * ctrlZ + s * s * hero.phoenixPos[2]
+    const px = invS * invS * startX + 2 * invS * s * ctrlX + s * s * refHero.phoenixPos[0]
+    const py = invS * invS * startY + 2 * invS * s * ctrlY + s * s * refHero.phoenixPos[1]
+    const pz = invS * invS * startZ + 2 * invS * s * ctrlZ + s * s * refHero.phoenixPos[2]
 
     // Analytic Bezier derivative for smooth forward flight tangent
-    const dtx = 2 * invS * (ctrlX - startX) + 2 * s * (hero.phoenixPos[0] - ctrlX)
-    const dty = 2 * invS * (ctrlY - startY) + 2 * s * (hero.phoenixPos[1] - ctrlY)
-    const dtz = 2 * invS * (ctrlZ - startZ) + 2 * s * (hero.phoenixPos[2] - ctrlZ)
+    const dtx = 2 * invS * (ctrlX - startX) + 2 * s * (refHero.phoenixPos[0] - ctrlX)
+    const dty = 2 * invS * (ctrlY - startY) + 2 * s * (refHero.phoenixPos[1] - ctrlY)
+    const dtz = 2 * invS * (ctrlZ - startZ) + 2 * s * (refHero.phoenixPos[2] - ctrlZ)
     _tangent.set(dtx, dty, dtz)
     if (_tangent.lengthSq() < 1e-6) {
       _tangent.set(0, 0, 1)
@@ -492,20 +506,19 @@ export function sampleFlightTimeline(
     }
 
     // Orientation slerps cleanly from emergent forward-banking pose into EXACT Hero rotation
-    const emergeYaw = viewportTier === 'desktop' ? 0.14 : 0.24
-    const emergeBank = viewportTier === 'desktop' ? -0.22 : -0.08
+    const emergeYaw = 0.2
+    const emergeBank = -0.14
     _tmpEuler.set(-0.04, emergeYaw, emergeBank, 'XYZ')
     _emergeStartQuat.setFromEuler(_tmpEuler)
 
-    _tmpEuler.set(hero.phoenixRot[0], hero.phoenixRot[1], hero.phoenixRot[2], 'XYZ')
+    _tmpEuler.set(refHero.phoenixRot[0], refHero.phoenixRot[1], refHero.phoenixRot[2], 'XYZ')
     _heroQuat.setFromEuler(_tmpEuler)
 
     const rotBlend = smoothstep(0.0, 0.96, s)
     _finalQuat.copy(_emergeStartQuat).slerp(_heroQuat, rotBlend)
 
     // Subtle mid-sweep aerodynamic wing bank that settles to exact 0.0 at p = 1.0
-    const sweepBank =
-      viewportTier === 'desktop' ? -Math.sin(s * Math.PI) * 0.14 * (1 - eT) : 0
+    const sweepBank = -Math.sin(s * Math.PI) * 0.12 * (1 - eT)
     if (Math.abs(sweepBank) > 1e-4) {
       _rollQuat.setFromAxisAngle(_altUp, sweepBank)
       _finalQuat.premultiply(_rollQuat).normalize()
@@ -513,24 +526,39 @@ export function sampleFlightTimeline(
       _finalQuat.normalize()
     }
 
-    // Camera emerges smoothly behind/beside Phoenix and pulls back gracefully to EXACT Hero camera
+    // Canonical reference camera emerges smoothly behind/beside Phoenix and pulls back to EXACT refHero camera
     const camPull = smoothstep(0.0, 1.0, eT)
-    const camX = THREE.MathUtils.lerp(startX * 0.35, hero.cameraPos[0], camPull)
-    const camY = THREE.MathUtils.lerp(hero.cameraPos[1] + 0.12, hero.cameraPos[1], camPull)
-    const camZ = THREE.MathUtils.lerp(hero.cameraPos[2] - 1.55, hero.cameraPos[2], camPull)
+    const refCamX = THREE.MathUtils.lerp(startX * 0.35, refHero.cameraPos[0], camPull)
+    const refCamY = THREE.MathUtils.lerp(refHero.cameraPos[1] + 0.12, refHero.cameraPos[1], camPull)
+    const refCamZ = THREE.MathUtils.lerp(refHero.cameraPos[2] - 1.55, refHero.cameraPos[2], camPull)
 
-    const lookX = THREE.MathUtils.lerp(startX * 0.45, hero.cameraLookAt[0], camPull)
-    const lookY = THREE.MathUtils.lerp(startY - 0.05, hero.cameraLookAt[1], camPull)
-    const lookZ = THREE.MathUtils.lerp(startZ * 0.35, hero.cameraLookAt[2], camPull)
-
-    const cameraFov = THREE.MathUtils.lerp(hero.cameraFov + 7.2, hero.cameraFov, camPull)
-    const cameraRoll =
-      viewportTier === 'desktop' ? -Math.sin(camPull * Math.PI) * 0.042 : 0
-    const phoenixScale = THREE.MathUtils.lerp(
-      hero.phoenixScale * 0.92,
-      hero.phoenixScale,
+    const refLookX = THREE.MathUtils.lerp(startX * 0.45, refHero.cameraLookAt[0], camPull)
+    const refLookY = THREE.MathUtils.lerp(
+      refHero.cameraLookAt[1] + (startY - refHero.phoenixPos[1]),
+      refHero.cameraLookAt[1],
       camPull
     )
+    const refLookZ = THREE.MathUtils.lerp(startZ * 0.35, refHero.cameraLookAt[2], camPull)
+
+    const refFov = THREE.MathUtils.lerp(refHero.cameraFov + 7.2, refHero.cameraFov, camPull)
+    const refScale = THREE.MathUtils.lerp(
+      refHero.phoenixScale * 0.92,
+      refHero.phoenixScale,
+      camPull
+    )
+
+    // Apply exact 3D orthonormal camera-basis projection invariance (at eT = 1.0 matches hero 0.000 delta!)
+    const framed = computeProjectionInvariantCameraFrame(
+      [px, py, pz],
+      [refCamX, refCamY, refCamZ],
+      [refLookX, refLookY, refLookZ],
+      refFov,
+      refScale,
+      safeAspect,
+      refHero.minHalfWidth
+    )
+
+    const cameraRoll = -Math.sin(camPull * Math.PI) * 0.035 * (1 - portraitTight * 0.5)
 
     // Wings transition naturally from Fly -> controlled Glide during Phase 5–6
     const wingClip: 'Glide' | 'Call' | 'Fly' = eT < 0.22 ? 'Fly' : 'Glide'
@@ -543,9 +571,9 @@ export function sampleFlightTimeline(
       flightPhase: 'expanse',
       phoenixPos: [px, py, pz],
       phoenixQuat: [_finalQuat.x, _finalQuat.y, _finalQuat.z, _finalQuat.w],
-      phoenixScale,
+      phoenixScale: framed.phoenixScale,
       forwardTangent: [_tangent.x, _tangent.y, _tangent.z],
-      turnCurvature: viewportTier === 'desktop' ? -0.18 * Math.sin(s * Math.PI) : 0,
+      turnCurvature: -0.16 * Math.sin(s * Math.PI),
       climbSlope: _tangent.y,
       bankAngle: THREE.MathUtils.clamp(emergeBank * (1 - rotBlend) + sweepBank, -0.44, 0.44),
       speedNorm,
@@ -556,9 +584,9 @@ export function sampleFlightTimeline(
       heroEnvironmentBlend,
       portalCrossed: true,
       tunnelSpeedFactor,
-      cameraPos: [camX, camY, camZ],
-      cameraLookAt: [lookX, lookY, lookZ],
-      cameraFov,
+      cameraPos: framed.cameraPos,
+      cameraLookAt: framed.cameraLookAt,
+      cameraFov: framed.cameraFov,
       cameraRoll,
       wingClip,
       wingSpeedScale,
@@ -579,23 +607,13 @@ export function sampleFlightTimeline(
   CAMERA_SPLINE.getPoint(splineT, _cPos)
   PHOENIX_SPLINE.getTangent(splineT, _tangent).normalize()
 
-  // On narrow portrait smartphones, gently dampen lateral S-curve excursion so Phoenix wings never clip screen edges
-  if (portraitTight > 0.01) {
-    const xDamp = THREE.MathUtils.lerp(1.0, 0.62, portraitTight)
-    _pPos.x *= xDamp
-    _cPos.x *= xDamp
-  }
-
-  // During Particle Universe & Phoenix Formation (0.00..0.30), smoothly dolly camera inward
-  // from a vast wide field (z = 9.6..11.4 on portrait) to heroic portrait framing (z = 6.3..7.8).
+  // Canonical reference camera dolly during Feather-to-Phoenix Formation (0.00..0.30)
   if (p < 0.31) {
     const dolly = smoothstep(0.0, 0.3, p)
-    const startZ = THREE.MathUtils.lerp(9.6, 11.1, portraitTight)
-    const endZ = THREE.MathUtils.lerp(6.3, 7.6, portraitTight)
     _cPos.set(
-      Math.sin(dolly * Math.PI) * (isPortrait ? -0.06 : -0.18),
-      THREE.MathUtils.lerp(0.24, 0.15, dolly),
-      THREE.MathUtils.lerp(startZ, endZ, dolly)
+      Math.sin(dolly * Math.PI) * -0.14,
+      THREE.MathUtils.lerp(0.22, 0.15, dolly),
+      THREE.MathUtils.lerp(9.6, 6.35, dolly)
     )
   }
 
@@ -665,57 +683,42 @@ export function sampleFlightTimeline(
     speedNorm = 0.68
   }
 
-  // Camera LookAt stays centered on formation core (0..0.32), then leads ahead down the tunnel
+  // Canonical reference Camera LookAt centered on formation core (0..0.32), then leading ahead down the tunnel
   const leadDistance = THREE.MathUtils.lerp(0.0, 3.4, smoothstep(0.32, 0.44, p))
   _lookTarget.copy(_pPos).addScaledVector(_tangent, leadDistance)
-  _lookTarget.y += 0.12 + realmWeights.verticalAscension * 0.32 + portraitTight * 0.12
+  _lookTarget.y += 0.12 + realmWeights.verticalAscension * 0.32
 
-  // Responsive framing adjustment for portrait mobile, landscape mobile, and tablet
-  const tierZBack =
-    viewportTier === 'mobile'
-      ? isPortrait
-        ? THREE.MathUtils.lerp(2.1, 2.95, portraitTight)
-        : 1.25
-      : viewportTier === 'tablet'
-        ? isPortrait
-          ? 1.55
-          : 0.9
-        : 0.0
-  const camX = _cPos.x
-  const camY = _cPos.y + (viewportTier === 'mobile' ? (isPortrait ? 0.28 : 0.1) : 0.0)
-  const camZ = _cPos.z + tierZBack
-
-  // Dynamic cinematic FOV widening smoothly through the tunnel and final approach
-  const baseFov =
-    viewportTier === 'mobile'
-      ? isPortrait
-        ? THREE.MathUtils.lerp(51, 56, portraitTight)
-        : 45
-      : viewportTier === 'tablet'
-        ? isPortrait
-          ? 48
-          : 45
-        : 43
+  // Canonical reference FOV and Phoenix scale at reference aspect (1.60)
   const tunnelFovBoost =
     realmWeights.emberCorridor * 2.2 +
     realmWeights.spatialPassage * 4.4 +
     finalLightProgress * 5.8
-  const cameraFov = baseFov + tunnelFovBoost
+  const refFov = 43 + tunnelFovBoost
+  const refScale = 0.92 * (1.0 - tunnelExitStretch * 0.05)
+
+  // =========================================================================
+  // PROJECTION-INVARIANT ASPECT-RATIO & 3D BOUNDING-BOX CAMERA FRAMING
+  // Keeps the Phoenix's normalized screen coordinates (screenX, screenY) and
+  // unclipped wingspan invariant across desktop, tablet, and mobile viewports.
+  // =========================================================================
+  const framed = computeProjectionInvariantCameraFrame(
+    [_pPos.x, _pPos.y, _pPos.z],
+    [_cPos.x, _cPos.y, _cPos.z],
+    [_lookTarget.x, _lookTarget.y, _lookTarget.z],
+    refFov,
+    refScale,
+    safeAspect
+  )
+  const phoenixScale = framed.phoenixScale
+  const [camX, camY, camZ] = framed.cameraPos
+  const [lookX, lookY, lookZ] = framed.cameraLookAt
+  const cameraFov = framed.cameraFov
+
   const cameraRoll = THREE.MathUtils.clamp(
     -turnCurvature * (0.14 + realmWeights.spatialPassage * 0.18) * (isPortrait ? 0.55 : 1.0),
     -0.13,
     0.13
   )
-
-  const phoenixScale =
-    (viewportTier === 'mobile'
-      ? isPortrait
-        ? THREE.MathUtils.lerp(0.76, 0.66, portraitTight)
-        : 0.74
-      : viewportTier === 'tablet'
-        ? 0.86
-        : 0.94) *
-    (1.0 - tunnelExitStretch * 0.05)
 
   const cursorSecondaryWeight =
     viewportTier === 'mobile' ? 0.0 : p < 0.32 ? 0.06 : 0.12
@@ -758,7 +761,7 @@ export function sampleFlightTimeline(
     portalCrossed: false,
     tunnelSpeedFactor,
     cameraPos: [camX, camY, camZ],
-    cameraLookAt: [_lookTarget.x, _lookTarget.y, _lookTarget.z],
+    cameraLookAt: [lookX, lookY, lookZ],
     cameraFov,
     cameraRoll,
     wingClip,
@@ -806,7 +809,33 @@ export function buildCorridorSubCurve(
 }
 
 const _projWorld = new THREE.Vector3()
+const _projTop = new THREE.Vector3()
+const _projBottom = new THREE.Vector3()
 const _camSpace = new THREE.Vector3()
+
+/**
+ * Computes deterministic vertical bobbing offset for crystal `index` at elapsed `time` (seconds).
+ * Shared between 3D WebGL `AshboundEmberRelics` and camera screen projection.
+ */
+export function computeCrystalFloatY(time: number, index: number): number {
+  return Math.sin(time * 0.72 + index * 1.18) * 0.12
+}
+
+/**
+ * Computes exact world-space crystal height for `card` at `index` and viewport `aspect`.
+ * Shared between 3D WebGL `AshboundEmberRelics` and camera screen projection.
+ */
+export function computeCrystalWorldHeight(
+  card: SpatialFestivalCard,
+  index: number,
+  aspect: number
+): number {
+  const baseScale = card.variation.worldHeight * 0.96
+  const scaleVariant = baseScale * (0.94 + (index % 3) * 0.06)
+  const portraitScale =
+    aspect < 0.86 ? THREE.MathUtils.lerp(1.0, 0.82, smoothstep(0.86, 0.45, aspect)) : 1.0
+  return scaleVariant * portraitScale
+}
 
 /**
  * Projects each 3D world-space transparent amber glass crystal through the live Three.js camera.
@@ -817,7 +846,8 @@ export function projectSpatialCardsToViewport(
   viewportWidth: number,
   viewportHeight: number,
   inJourneyZone: boolean,
-  out: ProjectedSpatialCard[]
+  out: ProjectedSpatialCard[],
+  time = 0
 ): ProjectedSpatialCard[] {
   const count = SPATIAL_FESTIVAL_CARDS.length
   while (out.length < count) {
@@ -874,6 +904,7 @@ export function projectSpatialCardsToViewport(
     }
 
     resolveResponsiveCrystalPos(card, aspect, _projWorld)
+    _projWorld.y += computeCrystalFloatY(time, i)
     _camSpace.copy(_projWorld).applyMatrix4(camera.matrixWorldInverse)
 
     const distanceInFront = -_camSpace.z
@@ -885,6 +916,10 @@ export function projectSpatialCardsToViewport(
       slot.distance = Math.abs(distanceInFront)
       continue
     }
+
+    const effectiveWorldH = computeCrystalWorldHeight(card, i, aspect)
+    _projTop.set(_projWorld.x, _projWorld.y + effectiveWorldH * 0.5, _projWorld.z).project(camera)
+    _projBottom.set(_projWorld.x, _projWorld.y - effectiveWorldH * 0.5, _projWorld.z).project(camera)
 
     _projWorld.project(camera)
     const ndcX = _projWorld.x
@@ -908,19 +943,20 @@ export function projectSpatialCardsToViewport(
     const screenX = (ndcX + 1) * 0.5
     const screenY = (1 - ndcY) * 0.5
 
-    const worldHeight = card.variation.worldHeight
-    const worldWidth = card.variation.worldRadiusX * 2.02
-    const projH = (worldHeight / Math.max(2 * distanceInFront * tanHalfFov, 0.5)) * viewportHeight
-    const projW = (worldWidth / Math.max(2 * distanceInFront * tanHalfFov, 0.5)) * viewportHeight
+    // Exact projected pixel height from 3D crystal top-to-bottom bounds
+    const exactProjH = Math.abs(_projTop.y - _projBottom.y) * 0.5 * viewportHeight
+    const fallbackProjH =
+      (effectiveWorldH / Math.max(2 * distanceInFront * tanHalfFov, 0.5)) * viewportHeight
+    const projH = exactProjH > 12 ? exactProjH : fallbackProjH
+    const projW = projH * (216 / 366)
 
-    const maxAllowedW = isCompactMobile ? Math.min(220, viewportWidth * 0.68) : 248
-    const maxAllowedH = isCompactMobile ? Math.min(340, viewportHeight * 0.54) : 420
+    const maxAllowedW = isCompactMobile ? Math.min(220, viewportWidth * 0.68) : 254
+    const maxAllowedH = isCompactMobile ? Math.min(340, viewportHeight * 0.54) : 430
     const clampedH = THREE.MathUtils.clamp(projH, isCompactMobile ? 168 : 152, maxAllowedH)
-    const clampedW = THREE.MathUtils.clamp(projW, isCompactMobile ? 132 : 114, maxAllowedW)
-    const maxScale = isCompactMobile ? Math.min(0.92, (viewportWidth * 0.72) / 216) : 1.12
-    const scale = THREE.MathUtils.clamp(clampedH / 366, isCompactMobile ? 0.56 : 0.45, maxScale)
+    const clampedW = THREE.MathUtils.clamp(projW, isCompactMobile ? 110 : 100, maxAllowedW)
+    const maxScale = isCompactMobile ? Math.min(0.92, (viewportWidth * 0.72) / 216) : 1.15
+    const scale = THREE.MathUtils.clamp(clampedH / 366, isCompactMobile ? 0.52 : 0.44, maxScale)
 
-    // Gently keep interactive crystal overlay inside mobile horizontal safe margin so text never clips off-edge
     const rawPxX = screenX * viewportWidth
     const halfOverlayW = (216 * scale) * 0.52
     const safePxX = isCompactMobile

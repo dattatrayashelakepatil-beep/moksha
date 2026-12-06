@@ -147,7 +147,7 @@ function ArcPortraitMedia({
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover object-[50%_18%] select-none pointer-events-none transition-transform duration-500 group-hover:scale-[1.02]"
+          className="w-full h-full object-cover object-[50%_18%] select-none pointer-events-none transition-transform duration-500 group-hover:scale-[1.02] [filter:sepia(0.12)_contrast(1.06)_saturate(0.92)_brightness(0.97)]"
           draggable={false}
         />
       ) : (

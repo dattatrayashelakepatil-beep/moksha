@@ -4,12 +4,21 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import type { QualityTier } from './performanceBudget'
 import {
   SPATIAL_FESTIVAL_CARDS,
+  computeCrystalFloatY,
+  computeCrystalWorldHeight,
   resolveResponsiveCrystalPos,
   smoothstep,
   type SpatialFestivalCard,
 } from './CinematicFlightTimeline'
 
 const CRYSTAL_GLB_URL = '/assets/crystal.glb'
+
+export interface CrystalRevealStroke {
+  u: number
+  v: number
+  radius: number
+  cleared?: boolean
+}
 
 // ============================================================================
 // DELICATE ROTATING OUTER GEODESIC WIREFRAME CAGE
@@ -42,24 +51,41 @@ interface SharedCrystalPart {
   partIndex: number
 }
 
+interface CrystalShaderUniforms {
+  uRevealMask: { value: THREE.Texture }
+  uRevealProgress: { value: number }
+  uEnvAlpha: { value: number }
+  uTime: { value: number }
+  uPulseEnergy: { value: number }
+  uCursorUv: { value: THREE.Vector2 }
+  uCursorActive: { value: number }
+  uTunnelLight: { value: number }
+}
+
 interface CrystalClusterNode {
   id: string
   card: SpatialFestivalCard
   focusT: number
   root: THREE.Group
   modelGroup: THREE.Group
+  instanceHolder: THREE.Group | null
   cageGroup: THREE.Group
   crystalMaterials: THREE.MeshPhysicalMaterial[]
+  shaderUniforms: CrystalShaderUniforms
+  revealMaskCanvas: HTMLCanvasElement
+  revealMaskCtx: CanvasRenderingContext2D | null
+  revealMaskTex: THREE.CanvasTexture
+  coreMat: THREE.SpriteMaterial
   cageLineMat: THREE.LineBasicMaterial
   cageDotMat: THREE.PointsMaterial
   baseTilt: [number, number, number]
-  baseScale: number
   cageSpin: [number, number, number]
   phase: number
   emissiveTint: THREE.Color
   targetReveal: number
   smoothReveal: number
   pulseEnergy: number
+  cursorBoost: number
 }
 
 const _tmpResponsivePos = new THREE.Vector3()
@@ -71,10 +97,12 @@ const _tmpResponsivePos = new THREE.Vector3()
  * geometries and embedded JPEG mineral textures across all 6 floating artist crystals
  * (zero procedural prism replacement).
  *
- * Converts the model's `KHR_materials_unlit` materials into physically lit PBR mineral
- * surfaces (`MeshPhysicalMaterial`) preserving the natural crystal form, ridges, and
- * surface details while integrating warm Phoenix-orange, burnt-copper, amber, and
- * molten-gold specular/environment reflections plus subtle controlled internal amber glow.
+ * Initial state: Opaque, shiny smoky amber glass with deep burnt-orange undertones,
+ * champagne-gold reflections, polished reflective facets, and a subtle illuminated amber core.
+ *
+ * Rub-to-Reveal: Samples per-crystal `uRevealMask` (updated along the visitor's actual cursor/touch
+ * path) so the smoky amber surface progressively clears into a transparent polished amber window,
+ * illuminating internal golden veins and following the cursor with subtle golden light.
  */
 export class AshboundEmberRelics {
   public readonly group = new THREE.Group()
@@ -110,12 +138,31 @@ export class AshboundEmberRelics {
     dotTex.colorSpace = THREE.SRGBColorSpace
     this.disposables.push(dotTex)
 
+    // Shared radial amber core glow texture (placed inside the 3D crystal volume)
+    const coreCanvas = document.createElement('canvas')
+    coreCanvas.width = 128
+    coreCanvas.height = 128
+    const cctx = coreCanvas.getContext('2d')
+    if (cctx) {
+      const cg = cctx.createRadialGradient(64, 64, 0, 64, 64, 62)
+      cg.addColorStop(0, 'rgba(255, 240, 214, 0.95)')
+      cg.addColorStop(0.24, 'rgba(255, 193, 90, 0.82)')
+      cg.addColorStop(0.55, 'rgba(217, 92, 24, 0.42)')
+      cg.addColorStop(0.82, 'rgba(169, 67, 18, 0.14)')
+      cg.addColorStop(1, 'rgba(8, 6, 4, 0)')
+      cctx.fillStyle = cg
+      cctx.fillRect(0, 0, 128, 128)
+    }
+    const coreTex = new THREE.CanvasTexture(coreCanvas)
+    coreTex.colorSpace = THREE.SRGBColorSpace
+    this.disposables.push(coreTex)
+
     // Pre-create the 6 floating spatial anchor groups + rotating antique-gold geodesic cages
     const emissivePalette = [
       new THREE.Color('#D95C18'),
       new THREE.Color('#F07822'),
       new THREE.Color('#F2A33A'),
-      new THREE.Color('#C85416'),
+      new THREE.Color('#A94312'),
       new THREE.Color('#E88B28'),
       new THREE.Color('#D95C18'),
     ]
@@ -128,7 +175,7 @@ export class AshboundEmberRelics {
 
       const modelGroup = new THREE.Group()
       // Controlled orientation variation per crystal while keeping natural upright mineral silhouette
-      const yawSpread = ((idx % 2 === 0 ? 1 : -1) * 0.42) + idx * 0.38
+      const yawSpread = (idx % 2 === 0 ? 1 : -1) * 0.42 + idx * 0.38
       const baseTilt: [number, number, number] = [
         v.crystalTilt[0] * 0.65,
         yawSpread,
@@ -136,6 +183,48 @@ export class AshboundEmberRelics {
       ]
       modelGroup.rotation.set(baseTilt[0], baseTilt[1], baseTilt[2])
       root.add(modelGroup)
+
+      // Internal illuminated amber core inside the 3D crystal volume
+      const coreMat = new THREE.SpriteMaterial({
+        map: coreTex,
+        color: new THREE.Color('#F2A33A'),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+      })
+      const coreSprite = new THREE.Sprite(coreMat)
+      coreSprite.scale.set(v.worldHeight * 0.46, v.worldHeight * 0.68, 1)
+      coreSprite.renderOrder = 3
+      modelGroup.add(coreSprite)
+      this.disposables.push(coreMat)
+
+      // Per-crystal dynamic 2D UV reveal mask texture (128x192)
+      const revealMaskCanvas = document.createElement('canvas')
+      revealMaskCanvas.width = 128
+      revealMaskCanvas.height = 192
+      const revealMaskCtx = revealMaskCanvas.getContext('2d')
+      if (revealMaskCtx) {
+        revealMaskCtx.fillStyle = '#000000'
+        revealMaskCtx.fillRect(0, 0, 128, 192)
+      }
+      const revealMaskTex = new THREE.CanvasTexture(revealMaskCanvas)
+      revealMaskTex.minFilter = THREE.LinearFilter
+      revealMaskTex.magFilter = THREE.LinearFilter
+      revealMaskTex.needsUpdate = true
+      this.disposables.push(revealMaskTex)
+
+      const shaderUniforms: CrystalShaderUniforms = {
+        uRevealMask: { value: revealMaskTex },
+        uRevealProgress: { value: 0 },
+        uEnvAlpha: { value: 0 },
+        uTime: { value: 0 },
+        uPulseEnergy: { value: 0 },
+        uCursorUv: { value: new THREE.Vector2(0.5, 0.5) },
+        uCursorActive: { value: 0 },
+        uTunnelLight: { value: 0.45 },
+      }
 
       // Delicate rotating outer antique-gold geodesic wireframe cage proportioned to crystal height
       const cageGroup = new THREE.Group()
@@ -181,23 +270,151 @@ export class AshboundEmberRelics {
         focusT: card.focusT,
         root,
         modelGroup,
+        instanceHolder: null,
         cageGroup,
         crystalMaterials: [],
+        shaderUniforms,
+        revealMaskCanvas,
+        revealMaskCtx,
+        revealMaskTex,
+        coreMat,
         cageLineMat,
         cageDotMat,
         baseTilt,
-        baseScale: v.worldHeight * 0.96,
         cageSpin: v.cageSpin,
         phase: idx * 1.18,
         emissiveTint: emissivePalette[idx % emissivePalette.length],
         targetReveal: 0,
         smoothReveal: 0,
         pulseEnergy: 0,
+        cursorBoost: 0,
       })
     })
 
     // Load authoritative `/assets/crystal.glb` ONCE and instantiate across all 6 nodes
     void this.loadSharedCrystalAsset()
+  }
+
+  private attachSmokyAmberRevealShader(
+    mat: THREE.MeshPhysicalMaterial,
+    uniforms: CrystalShaderUniforms,
+    localMatrix: THREE.Matrix4
+  ): void {
+    const localMatUniform = { value: localMatrix.clone() }
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uRevealMask = uniforms.uRevealMask
+      shader.uniforms.uRevealProgress = uniforms.uRevealProgress
+      shader.uniforms.uEnvAlpha = uniforms.uEnvAlpha
+      shader.uniforms.uTime = uniforms.uTime
+      shader.uniforms.uPulseEnergy = uniforms.uPulseEnergy
+      shader.uniforms.uCursorUv = uniforms.uCursorUv
+      shader.uniforms.uCursorActive = uniforms.uCursorActive
+      shader.uniforms.uTunnelLight = uniforms.uTunnelLight
+      shader.uniforms.uPartMatrix = localMatUniform
+
+      shader.vertexShader =
+        `
+        uniform mat4 uPartMatrix;
+        varying vec3 vCrystalNormPos;
+        varying vec3 vCrystalWorldPos;
+        varying vec3 vCrystalWorldNormal;
+      ` +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          vec4 normLocal = uPartMatrix * vec4(position, 1.0);
+          vCrystalNormPos = normLocal.xyz;
+          vCrystalWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+          vCrystalWorldNormal = normalize(mat3(modelMatrix) * normal);
+        `
+        )
+
+      shader.fragmentShader =
+        `
+        uniform sampler2D uRevealMask;
+        uniform float uRevealProgress;
+        uniform float uEnvAlpha;
+        uniform float uTime;
+        uniform float uPulseEnergy;
+        uniform vec2 uCursorUv;
+        uniform float uCursorActive;
+        uniform float uTunnelLight;
+        varying vec3 vCrystalNormPos;
+        varying vec3 vCrystalWorldPos;
+        varying vec3 vCrystalWorldNormal;
+      ` +
+        shader.fragmentShader
+          .replace(
+            '#include <color_fragment>',
+            `
+            #include <color_fragment>
+            // Map normalized crystal coordinates [-0.32..0.32, -0.5..0.5] into screen-aligned crystal UV [0..1]
+            vec2 crystalUv = vec2(
+              clamp(vCrystalNormPos.x / 0.56 + 0.5, 0.0, 1.0),
+              clamp(0.5 - vCrystalNormPos.y / 0.96, 0.0, 1.0)
+            );
+            float revealMask = texture2D(uRevealMask, crystalUv).r;
+            float effectiveReveal = clamp(max(revealMask, uRevealProgress * 0.85), 0.0, 1.0);
+
+            // Preserve natural mineral texture relief while remapping into rich Smoky Amber Glass
+            // with deep burnt-orange undertones (#A94312 -> #D95C18 -> #F2A33A) and champagne-gold facets (#E8C98D)
+            float texLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            vec3 deepObsidianAmber = vec3(0.11, 0.04, 0.015);
+            vec3 burntOrange = vec3(0.663, 0.263, 0.071);   // #A94312
+            vec3 phoenixOrange = vec3(0.851, 0.361, 0.094); // #D95C18
+            vec3 warmAmber = vec3(0.949, 0.639, 0.227);     // #F2A33A
+            vec3 champagneGold = vec3(0.910, 0.788, 0.553); // #E8C98D
+
+            vec3 smokyAmber = mix(deepObsidianAmber, burntOrange, smoothstep(0.08, 0.52, texLuma));
+            smokyAmber = mix(smokyAmber, phoenixOrange, smoothstep(0.38, 0.78, texLuma));
+            smokyAmber = mix(smokyAmber, champagneGold, smoothstep(0.68, 0.98, texLuma) * 0.72);
+
+            // Subtle illuminated amber core radiating from the center of the 3D crystal volume
+            float radialCore = 1.0 - smoothstep(0.0, 0.48, length(vec2(vCrystalNormPos.x * 1.45, vCrystalNormPos.y * 0.92)));
+            vec3 coreRadiance = mix( phoenixOrange, warmAmber, radialCore ) * (0.28 + 0.36 * effectiveReveal) * radialCore;
+
+            diffuseColor.rgb = smokyAmber + coreRadiance;
+          `
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            `
+            #include <emissivemap_fragment>
+            vec2 eCrystalUv = vec2(
+              clamp(vCrystalNormPos.x / 0.56 + 0.5, 0.0, 1.0),
+              clamp(0.5 - vCrystalNormPos.y / 0.96, 0.0, 1.0)
+            );
+            float eRevealMask = texture2D(uRevealMask, eCrystalUv).r;
+            float eReveal = clamp(max(eRevealMask, uRevealProgress * 0.85), 0.0, 1.0);
+
+            // Fresnel champagne-gold facet rim reflection so polished facets always gleam
+            vec3 viewDirW = normalize(cameraPosition - vCrystalWorldPos);
+            float fresnelRim = pow(1.0 - abs(dot(viewDirW, normalize(vCrystalWorldNormal))), 2.35);
+            vec3 champagneFacetRim = vec3(0.910, 0.788, 0.553) * fresnelRim * (0.58 + uTunnelLight * 0.35);
+
+            // Internal golden veins that illuminate along the rub-to-reveal boundary & inside cleared amber
+            float veinPattern = sin(vCrystalNormPos.y * 28.0 + vCrystalNormPos.x * 19.0) *
+                                cos(vCrystalNormPos.y * 17.0 - vCrystalNormPos.z * 23.0);
+            float veinLine = smoothstep(0.76, 0.96, abs(veinPattern));
+            float revealEdge = smoothstep(0.04, 0.45, eReveal) * (1.0 - smoothstep(0.65, 0.98, eReveal) * 0.45);
+            vec3 goldenVeins = vec3(1.0, 0.757, 0.353) * veinLine * (0.12 + revealEdge * 0.95 + uPulseEnergy * 0.65);
+
+            // Subtle golden cursor light following the visitor's rub trajectory
+            float cursorDist = distance(eCrystalUv, uCursorUv);
+            float cursorLight = exp(-cursorDist * cursorDist * 28.0) * uCursorActive;
+            vec3 cursorGlow = vec3(1.0, 0.88, 0.64) * cursorLight * 0.75;
+
+            totalEmissiveRadiance += champagneFacetRim + goldenVeins + cursorGlow;
+
+            // Opaque smoky amber glass initially (0.96 alpha) -> clears smoothly along the rubbed mask
+            // to a transparent amber window (~0.24 center alpha) while keeping reflective facet edges!
+            float centerWindowAlpha = mix(0.96, 0.22, smoothstep(0.08, 0.82, eReveal));
+            float facetEdgeKeep = fresnelRim * 0.46;
+            diffuseColor.a = uEnvAlpha * clamp(max(centerWindowAlpha, facetEdgeKeep), 0.0, 0.97);
+          `
+          )
+    }
   }
 
   private async loadSharedCrystalAsset(): Promise<void> {
@@ -282,42 +499,44 @@ export class AshboundEmberRelics {
       // Mount shared crystal.glb geometry + textures into all 6 spatial crystal nodes
       for (let nodeIdx = 0; nodeIdx < this.nodes.length; nodeIdx++) {
         const node = this.nodes[nodeIdx]
-        // Controlled subtle scale diversity per crystal instance (0.94..1.08)
-        const scaleVariant = node.baseScale * (0.94 + (nodeIdx % 3) * 0.06)
+        const initialScale = computeCrystalWorldHeight(node.card, nodeIdx, 1.77)
 
         const instanceHolder = new THREE.Group()
-        instanceHolder.scale.setScalar(scaleVariant)
+        instanceHolder.scale.setScalar(initialScale)
+        node.instanceHolder = instanceHolder
 
         for (const part of parts) {
-          // Convert KHR_materials_unlit to physically lit mineral PBR surface preserving original texture
-          // while warmly harmonizing into MOKSHA X's Orange, Amber & Molten Gold universe (ZERO green/cyan!)
-          const warmAlbedos = ['#F5D7AE', '#EBC48D', '#E6B778']
+          // Smoky amber glass PBR surface with deep burnt-orange undertones & champagne-gold reflections
+          const warmAlbedos = ['#F0C27B', '#E8B268', '#DF9E52']
           const pbrMat = new THREE.MeshPhysicalMaterial({
             map: part.baseMap,
             bumpMap: part.baseMap,
-            bumpScale: 0.014,
+            bumpScale: 0.018,
             color: new THREE.Color(warmAlbedos[part.partIndex % warmAlbedos.length]),
-            roughness: this.isSoftwareGl ? 0.34 : 0.24,
-            metalness: 0.14,
-            clearcoat: 0.78,
-            clearcoatRoughness: 0.16,
-            reflectivity: 0.92,
-            specularIntensity: 1.0,
-            specularColor: new THREE.Color('#FFC15A'),
-            envMapIntensity: this.isSoftwareGl ? 1.55 : 1.45,
+            roughness: this.isSoftwareGl ? 0.24 : 0.16,
+            metalness: 0.18,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.12,
+            reflectivity: 0.96,
+            ior: 1.62,
+            specularIntensity: 1.15,
+            specularColor: new THREE.Color('#E8C98D'),
+            envMapIntensity: this.isSoftwareGl ? 1.65 : 1.58,
             emissive: node.emissiveTint.clone(),
             emissiveMap: part.baseMap,
-            emissiveIntensity: 0.22,
+            emissiveIntensity: 0.28,
             transparent: true,
-            opacity: 0,
+            opacity: 0.96,
             depthWrite: true,
             side: THREE.FrontSide,
           })
 
+          this.attachSmokyAmberRevealShader(pbrMat, node.shaderUniforms, part.localMatrix)
+
           const subMesh = new THREE.Mesh(part.geometry, pbrMat)
           subMesh.matrixAutoUpdate = false
           subMesh.matrix.copy(part.localMatrix)
-          subMesh.renderOrder = 4
+          subMesh.renderOrder = 5
           instanceHolder.add(subMesh)
 
           node.crystalMaterials.push(pbrMat)
@@ -366,17 +585,56 @@ export class AshboundEmberRelics {
     return this.loadFailed
   }
 
-  public setRelicReveal(cardId: string, ratio: number): void {
+  public setRelicReveal(cardId: string, ratio: number, stroke?: CrystalRevealStroke): void {
     const clamped = THREE.MathUtils.clamp(ratio, 0, 1)
     for (let i = 0; i < this.nodes.length; i++) {
       const node = this.nodes[i]
-      if (node.id === cardId) {
-        if (clamped > node.targetReveal + 0.01) {
-          node.pulseEnergy = Math.min(1.0, node.pulseEnergy + 0.55)
-        }
-        node.targetReveal = clamped
-        break
+      if (node.id !== cardId) continue
+
+      if (clamped > node.targetReveal + 0.005 || stroke) {
+        node.pulseEnergy = Math.min(1.0, node.pulseEnergy + 0.48)
       }
+      node.targetReveal = clamped
+
+      const ctx = node.revealMaskCtx
+      if (ctx) {
+        const w = node.revealMaskCanvas.width
+        const h = node.revealMaskCanvas.height
+        if (clamped === 0 && stroke?.cleared === false) {
+          ctx.globalCompositeOperation = 'source-over'
+          ctx.fillStyle = '#000000'
+          ctx.fillRect(0, 0, w, h)
+          node.revealMaskTex.needsUpdate = true
+        } else if (stroke?.cleared || clamped >= 0.99) {
+          // Smoothly clear the central crystal volume window while keeping natural rim
+          const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 4, w * 0.5, h * 0.5, w * 0.72)
+          g.addColorStop(0, 'rgba(255, 255, 255, 1)')
+          g.addColorStop(0.75, 'rgba(255, 255, 255, 0.94)')
+          g.addColorStop(1, 'rgba(255, 255, 255, 0.35)')
+          ctx.globalCompositeOperation = 'lighter'
+          ctx.fillStyle = g
+          ctx.fillRect(0, 0, w, h)
+          node.revealMaskTex.needsUpdate = true
+        } else if (stroke) {
+          const cx = THREE.MathUtils.clamp(stroke.u, 0, 1) * w
+          const cy = THREE.MathUtils.clamp(stroke.v, 0, 1) * h
+          const r = Math.max(10, stroke.radius * w * 1.18)
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+          g.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
+          g.addColorStop(0.58, 'rgba(255, 255, 255, 0.65)')
+          g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+          ctx.globalCompositeOperation = 'lighter'
+          ctx.fillStyle = g
+          ctx.beginPath()
+          ctx.arc(cx, cy, r, 0, Math.PI * 2)
+          ctx.fill()
+          node.revealMaskTex.needsUpdate = true
+
+          node.shaderUniforms.uCursorUv.value.set(stroke.u, stroke.v)
+          node.cursorBoost = 1.0
+        }
+      }
+      break
     }
   }
 
@@ -394,9 +652,9 @@ export class AshboundEmberRelics {
     }
     this.group.visible = true
 
-    const revealLerp = 1 - Math.exp(-dt * 6.5)
-    const pulseDecay = Math.exp(-dt * 2.4)
-    const portraitScale = aspect < 0.86 ? THREE.MathUtils.lerp(1.0, 0.82, smoothstep(0.86, 0.45, aspect)) : 1.0
+    const revealLerp = 1 - Math.exp(-dt * 7.5)
+    const pulseDecay = Math.exp(-dt * 2.6)
+    const cursorDecay = Math.exp(-dt * 4.2)
 
     for (let i = 0; i < this.nodes.length; i++) {
       const node = this.nodes[i]
@@ -415,12 +673,17 @@ export class AshboundEmberRelics {
       node.root.visible = true
       node.smoothReveal = THREE.MathUtils.lerp(node.smoothReveal, node.targetReveal, revealLerp)
       node.pulseEnergy *= pulseDecay
+      node.cursorBoost *= cursorDecay
 
-      // Synchronized responsive placement (exact match with SpatialFestivalCards screen projection!)
+      // Synchronized responsive placement & world height (pixel-for-pixel match with projectSpatialCardsToViewport!)
       resolveResponsiveCrystalPos(node.card, aspect, _tmpResponsivePos)
-      const floatY = Math.sin(time * 0.72 + node.phase) * 0.12
+      const floatY = computeCrystalFloatY(time, i)
       node.root.position.set(_tmpResponsivePos.x, _tmpResponsivePos.y + floatY, _tmpResponsivePos.z)
-      node.root.scale.setScalar(portraitScale)
+      node.root.scale.setScalar(1.0)
+      if (node.instanceHolder) {
+        const exactWorldHeight = computeCrystalWorldHeight(node.card, i, aspect)
+        node.instanceHolder.scale.setScalar(exactWorldHeight)
+      }
 
       // Gentle slow multi-axis mineral rotation so natural crystal facets catch shifting orange & gold light
       node.modelGroup.rotation.set(
@@ -438,22 +701,33 @@ export class AshboundEmberRelics {
 
       const reveal = node.smoothReveal
       const pulse = node.pulseEnergy
-      const breathe = 0.90 + 0.10 * Math.sin(time * 1.45 + node.phase)
+      const breathe = 0.92 + 0.08 * Math.sin(time * 1.45 + node.phase)
 
-      // Update physically lit mineral crystal materials (controlled internal amber illumination, zero neon/green!)
+      // Update per-crystal shader uniforms
+      node.shaderUniforms.uRevealProgress.value = reveal
+      node.shaderUniforms.uEnvAlpha.value = env
+      node.shaderUniforms.uTime.value = time
+      node.shaderUniforms.uPulseEnergy.value = pulse
+      node.shaderUniforms.uCursorActive.value = node.cursorBoost
+      node.shaderUniforms.uTunnelLight.value = tunnelLight
+
+      // Subtle internal amber core sprite inside the 3D crystal volume
+      node.coreMat.opacity = env * (0.34 + reveal * 0.42 + pulse * 0.24) * breathe
+
       const emissivePower =
-        (0.18 + reveal * 0.44 + pulse * 0.46 + tunnelLight * 0.18) * breathe
-      const roughnessVal = THREE.MathUtils.lerp(this.isSoftwareGl ? 0.36 : 0.28, 0.16, reveal)
+        (0.24 + reveal * 0.38 + pulse * 0.44 + tunnelLight * 0.18) * breathe
+      const roughnessVal = THREE.MathUtils.lerp(this.isSoftwareGl ? 0.24 : 0.16, 0.09, reveal)
       for (let m = 0; m < node.crystalMaterials.length; m++) {
         const mat = node.crystalMaterials[m]
-        mat.opacity = env
-        mat.depthWrite = env > 0.42
+        mat.opacity = env * 0.96
+        // Once surface begins clearing, disable depthWrite so interior core & suspended lettering remain crisp
+        mat.depthWrite = env > 0.42 && reveal < 0.18
         mat.roughness = roughnessVal
         mat.emissiveIntensity = emissivePower
       }
 
-      node.cageLineMat.opacity = env * (0.36 + 0.28 * reveal)
-      node.cageDotMat.opacity = env * (0.58 + 0.34 * reveal)
+      node.cageLineMat.opacity = env * (0.34 + 0.28 * reveal)
+      node.cageDotMat.opacity = env * (0.56 + 0.34 * reveal)
     }
   }
 

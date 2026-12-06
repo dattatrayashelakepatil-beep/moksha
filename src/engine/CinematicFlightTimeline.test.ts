@@ -12,7 +12,13 @@ import {
   projectSpatialCardsToViewport,
   sampleFlightTimeline,
 } from './CinematicFlightTimeline'
-import { getComposition } from './sceneCompositions'
+import {
+  CANONICAL_COMPOSITIONS,
+  PHOENIX_3D_BOUNDS,
+  computeResponsivePhoenixCameraFraming,
+  getComposition,
+  resolveViewportTier,
+} from './sceneCompositions'
 import { DEMO_DATA } from '../config/demoLineupData'
 
 test('timeline sampling is 100% deterministic forward and backward (zero drift)', () => {
@@ -231,6 +237,150 @@ test('mobile portrait and landscape viewports keep Phoenix, particle formation, 
     const halfW = (216 * card0.scale) * 0.5
     assert.ok(card0.pxX - halfW >= 0, `Crystal overlay left edge must not clip at ${w}x${h}`)
     assert.ok(card0.pxX + halfW <= w + 1, `Crystal overlay right edge must not clip at ${w}x${h}`)
+  }
+})
+
+test('Phoenix occupies the exact same relative screen position and unclipped 3D bounding box across mobile, tablet, laptop, and desktop viewports', () => {
+  const viewports = [
+    [320, 568],
+    [360, 800],
+    [375, 812],
+    [390, 844],
+    [412, 915],
+    [430, 932],
+    [768, 1024],
+    [1024, 768],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+  ] as const
+
+  function projectPhoenixScreenAnchorAndBounds(
+    phoenixPos: [number, number, number],
+    phoenixScale: number,
+    cameraPos: [number, number, number],
+    cameraLookAt: [number, number, number],
+    cameraFov: number,
+    aspect: number
+  ) {
+    const cam = new THREE.PerspectiveCamera(cameraFov, aspect, 0.1, 260)
+    cam.position.set(...cameraPos)
+    cam.lookAt(...cameraLookAt)
+    cam.updateMatrixWorld()
+
+    const cm = new THREE.Vector3(
+      phoenixPos[0] + PHOENIX_3D_BOUNDS.visualCenterOffset[0],
+      phoenixPos[1] + PHOENIX_3D_BOUNDS.visualCenterOffset[1],
+      phoenixPos[2] + PHOENIX_3D_BOUNDS.visualCenterOffset[2]
+    )
+    const leftWing = cm
+      .clone()
+      .add(new THREE.Vector3(-PHOENIX_3D_BOUNDS.wingspanHalfWidth * phoenixScale, 0, 0))
+    const rightWing = cm
+      .clone()
+      .add(new THREE.Vector3(PHOENIX_3D_BOUNDS.wingspanHalfWidth * phoenixScale, 0, 0))
+    const topCrest = cm
+      .clone()
+      .add(new THREE.Vector3(0, PHOENIX_3D_BOUNDS.verticalHalfHeight * phoenixScale, 0))
+    const bottomTail = cm
+      .clone()
+      .add(new THREE.Vector3(0, -PHOENIX_3D_BOUNDS.verticalHalfHeight * phoenixScale, 0))
+
+    cm.project(cam)
+    leftWing.project(cam)
+    rightWing.project(cam)
+    topCrest.project(cam)
+    bottomTail.project(cam)
+
+    return {
+      screenX: (cm.x + 1) * 0.5,
+      screenY: (1 - cm.y) * 0.5,
+      leftEdge: (leftWing.x + 1) * 0.5,
+      rightEdge: (rightWing.x + 1) * 0.5,
+      topEdge: (1 - topCrest.y) * 0.5,
+      bottomEdge: (1 - bottomTail.y) * 0.5,
+    }
+  }
+
+  // 1. Verify Scene Compositions (Hero, Rebirth, Excited) maintain invariant normalized screen position across all viewports
+  for (const sceneId of ['hero', 'rebirth', 'excited'] as const) {
+    const refComp = computeResponsivePhoenixCameraFraming(CANONICAL_COMPOSITIONS[sceneId], 1440 / 900)
+    const refProj = projectPhoenixScreenAnchorAndBounds(
+      refComp.phoenixPos,
+      refComp.phoenixScale,
+      refComp.cameraPos,
+      refComp.cameraLookAt,
+      refComp.cameraFov,
+      1440 / 900
+    )
+
+    for (const [w, h] of viewports) {
+      const aspect = w / h
+      const tier = resolveViewportTier(w, h)
+      const comp = getComposition(sceneId, tier, aspect)
+      const proj = projectPhoenixScreenAnchorAndBounds(
+        comp.phoenixPos,
+        comp.phoenixScale,
+        comp.cameraPos,
+        comp.cameraLookAt,
+        comp.cameraFov,
+        aspect
+      )
+
+      assert.ok(
+        Math.abs(proj.screenX - refProj.screenX) < 0.015,
+        `[${sceneId} @ ${w}x${h}] screenX (${proj.screenX.toFixed(3)}) must match 1440x900 reference (${refProj.screenX.toFixed(3)})`
+      )
+      assert.ok(
+        Math.abs(proj.screenY - refProj.screenY) < 0.015,
+        `[${sceneId} @ ${w}x${h}] screenY (${proj.screenY.toFixed(3)}) must match 1440x900 reference (${refProj.screenY.toFixed(3)})`
+      )
+      assert.ok(
+        proj.leftEdge >= 0.03 && proj.rightEdge <= 0.97,
+        `[${sceneId} @ ${w}x${h}] full wingspan must remain unclipped inside viewport: [${proj.leftEdge.toFixed(3)}, ${proj.rightEdge.toFixed(3)}]`
+      )
+      assert.ok(
+        proj.topEdge >= 0.03 && proj.bottomEdge <= 0.97,
+        `[${sceneId} @ ${w}x${h}] full head-to-tail envelope must remain unclipped: [${proj.topEdge.toFixed(3)}, ${proj.bottomEdge.toFixed(3)}]`
+      )
+    }
+  }
+
+  // 2. Verify Flight Timeline stages (Formation, Feather-to-Phoenix, Awakening, Takeoff, Tunnel, Final Reveal)
+  const timelineCheckpoints = [0.0, 0.15, 0.28, 0.35, 0.63, 0.96, 1.0]
+  for (const p of timelineCheckpoints) {
+    const refSample = sampleFlightTimeline(p, 'desktop', 1440 / 900)
+    const refProj = projectPhoenixScreenAnchorAndBounds(
+      refSample.phoenixPos,
+      refSample.phoenixScale,
+      refSample.cameraPos,
+      refSample.cameraLookAt,
+      refSample.cameraFov,
+      1440 / 900
+    )
+
+    for (const [w, h] of viewports) {
+      const aspect = w / h
+      const tier = resolveViewportTier(w, h)
+      const sample = sampleFlightTimeline(p, tier, aspect)
+      const proj = projectPhoenixScreenAnchorAndBounds(
+        sample.phoenixPos,
+        sample.phoenixScale,
+        sample.cameraPos,
+        sample.cameraLookAt,
+        sample.cameraFov,
+        aspect
+      )
+
+      assert.ok(
+        Math.abs(proj.screenX - refProj.screenX) < 0.018,
+        `[Flight p=${p} @ ${w}x${h}] screenX (${proj.screenX.toFixed(3)}) must match reference (${refProj.screenX.toFixed(3)})`
+      )
+      assert.ok(
+        Math.abs(proj.screenY - refProj.screenY) < 0.018,
+        `[Flight p=${p} @ ${w}x${h}] screenY (${proj.screenY.toFixed(3)}) must match reference (${refProj.screenY.toFixed(3)})`
+      )
+    }
   }
 })
 

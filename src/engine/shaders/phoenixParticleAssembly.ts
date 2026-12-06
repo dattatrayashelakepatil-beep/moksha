@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { ViewportTier } from '../types'
+import { sampleFeatherSurfaceOrigin } from '../GoldenFeatherTransition'
 
 interface TriangleRecord {
   ax: number
@@ -19,6 +20,61 @@ interface TriangleRecord {
   b: number
 }
 
+export interface PhoenixFormationSample {
+  /** Normalized formation progress [0..1] */
+  progress: number
+  /** GPU particle convergence progress (0.04 scattered cosmos -> 1.0 locked on Phoenix surface) */
+  assemblyProgress: number
+  /** Particle-to-mesh handoff (0.0 pure particles -> 1.0 mesh fully revealed & residual embers released) */
+  assemblyHandoff: number
+  /** Particle cloud visibility (1.0 during scattered & forming stages -> 0.0 after mesh solidifies) */
+  assemblyVisibility: number
+  /** 3D Phoenix model burn-dissolve threshold (1.0 completely unformed/hidden -> 0.0 completely solid) */
+  effectiveDissolve: number
+  /** 1.0 = core/wings crystallization mode */
+  dissolveMode: number
+  /** Emissive awakening glow on Phoenix feathers, crest, and eyes */
+  awakenGlow: number
+}
+
+/**
+ * Deterministic Particle-to-Phoenix transformation evaluator used by the
+ * MOKSHA X Homepage Opening sequence (`CinematicFlightStage` Chapters I–II, `uFeatherMode = 0.0`):
+ *
+ * Progression across `rawProgress` in [0..1]:
+ * - Initial State (0.00): Thousands of individual orange, amber, and gold particles are distributed
+ *   throughout the dark atmospheric environment and move subtly; the 3D Phoenix is completely unformed
+ *   (`effectiveDissolve = 1.0`, `assemblyVisibility = 1.0`, `assemblyProgress = 0.04`).
+ * - Wing Formation (0.05..0.42): Existing particles begin converging along curved vortex paths and
+ *   gradually form the Phoenix's sweeping wings first (low `aOrder`).
+ * - Body, Head & Tail Emergence (0.34..0.72): Particles converge into the torso, head, crown crest,
+ *   and flowing tail streamers.
+ * - Complete Phoenix & Mesh Integration (0.46..0.95): The actual 3D Phoenix model (`phoenix_v2.glb`)
+ *   crystallizes smoothly from inside the particle silhouette (`effectiveDissolve: 1.0 -> 0.0`) while
+ *   surface-locked particles integrate naturally into the plumage (`assemblyHandoff: 0.0 -> 1.0`).
+ */
+export function evaluatePhoenixReturnsFormation(rawProgress: number): PhoenixFormationSample {
+  const u = THREE.MathUtils.clamp(rawProgress, 0, 1)
+  const assemblyProgress = 0.04 + THREE.MathUtils.smoothstep(u, 0.0, 0.72) * 0.96
+  const assemblyHandoff = THREE.MathUtils.smoothstep(u, 0.54, 0.88)
+  const assemblyVisibility = 1.0 - THREE.MathUtils.smoothstep(u, 0.80, 0.96)
+  const effectiveDissolve = 1.0 - THREE.MathUtils.smoothstep(u, 0.46, 0.82)
+  const dissolveMode = 1.0
+  const awakenGlow = 0.35 + THREE.MathUtils.smoothstep(u, 0.38, 0.92) * 0.85
+
+  return {
+    progress: u,
+    assemblyProgress,
+    assemblyHandoff,
+    assemblyVisibility,
+    effectiveDissolve,
+    dissolveMode,
+    awakenGlow,
+  }
+}
+
+export const evaluateHomepageParticleFormation = evaluatePhoenixReturnsFormation
+
 /**
  * Deterministic PRNG so the Phoenix Particle Assembly reconstruction silhouette is crisp,
  * repeatable, and never flickers across sessions.
@@ -36,8 +92,10 @@ function mulberry32(seed: number): () => number {
 
 /**
  * Maps each Phoenix GLB material zone to its rich feather/anatomy target color
- * so particles seamlessly morph from incandescent cosmic embers into the exact
- * feather pigments right as the real Phoenix mesh materializes underneath.
+ * and progressive formation order:
+ * 1. Wings form first as particles begin converging (RW_Feather, MKX_Wing_Plumes, RW_Feather_Fire: orderBias ~0.12..0.24)
+ * 2. Body and chest emerge next (RW_Plumage, MKX_Phoenix_V2_Plumage: orderBias ~0.34..0.44)
+ * 3. Head, neck, crest, and tail emerge to complete the Phoenix (RW_Face_Plumage, RW_Beak, RW_Eye_Orange, MKX_Imperial_Crest, MKX_Tail_Streamers: orderBias ~0.52..0.68)
  */
 function resolveMaterialSamplingMeta(matName: string): {
   orderBias: number
@@ -46,45 +104,42 @@ function resolveMaterialSamplingMeta(matName: string): {
   rgb: [number, number, number]
 } {
   switch (matName) {
-    case 'RW_Eye_Orange':
-      return { orderBias: 0.12, heatBias: 1.0, importance: 3.4, rgb: [1.45, 0.95, 0.24] }
-    case 'RW_Beak':
-      return { orderBias: 0.16, heatBias: 0.72, importance: 2.8, rgb: [0.78, 0.46, 0.2] }
-    case 'RW_Face_Plumage':
-      return { orderBias: 0.14, heatBias: 0.76, importance: 2.6, rgb: [0.74, 0.16, 0.16] }
-    case 'MKX_Imperial_Crest':
-      return { orderBias: 0.22, heatBias: 0.94, importance: 2.5, rgb: [1.18, 0.56, 0.18] }
-    case 'RW_Plumage':
-      return { orderBias: 0.08, heatBias: 0.8, importance: 1.15, rgb: [0.62, 0.13, 0.15] }
     case 'RW_Feather':
     case 'MKX_Wing_Plumes':
-      return { orderBias: 0.48, heatBias: 0.68, importance: 1.25, rgb: [0.88, 0.28, 0.14] }
+      return { orderBias: 0.14, heatBias: 0.78, importance: 1.5, rgb: [0.92, 0.34, 0.14] }
     case 'RW_Feather_Fire':
-      return { orderBias: 0.64, heatBias: 0.88, importance: 1.35, rgb: [1.18, 0.48, 0.14] }
+      return { orderBias: 0.22, heatBias: 0.92, importance: 1.55, rgb: [1.18, 0.52, 0.16] }
+    case 'RW_Plumage':
+      return { orderBias: 0.36, heatBias: 0.82, importance: 1.25, rgb: [0.76, 0.24, 0.14] }
     case 'MKX_Phoenix_V2_Plumage':
-      return { orderBias: 0.28, heatBias: 0.82, importance: 1.35, rgb: [1.08, 0.42, 0.15] }
+      return { orderBias: 0.40, heatBias: 0.86, importance: 1.4, rgb: [1.08, 0.44, 0.15] }
+    case 'RW_Face_Plumage':
+      return { orderBias: 0.52, heatBias: 0.84, importance: 2.5, rgb: [0.86, 0.28, 0.15] }
+    case 'RW_Beak':
+      return { orderBias: 0.56, heatBias: 0.78, importance: 2.7, rgb: [0.91, 0.62, 0.28] }
+    case 'RW_Eye_Orange':
+      return { orderBias: 0.58, heatBias: 1.0, importance: 3.4, rgb: [1.45, 0.95, 0.24] }
+    case 'MKX_Imperial_Crest':
+      return { orderBias: 0.62, heatBias: 0.95, importance: 2.5, rgb: [1.22, 0.64, 0.22] }
     case 'MKX_Tail_Streamers':
-      return { orderBias: 0.72, heatBias: 0.92, importance: 1.85, rgb: [1.26, 0.62, 0.18] }
+      return { orderBias: 0.66, heatBias: 0.94, importance: 1.95, rgb: [1.26, 0.64, 0.20] }
     default:
-      return { orderBias: 0.34, heatBias: 0.58, importance: 1.0, rgb: [0.68, 0.22, 0.14] }
+      return { orderBias: 0.34, heatBias: 0.74, importance: 1.1, rgb: [0.82, 0.32, 0.14] }
   }
 }
 
 /**
- * Pose-Accurate GPU Surface-Sampled Particle-to-Phoenix Transformation System.
+ * Dual-Mode GPU Surface-Sampled Phoenix Transformation System:
  *
- * Samples thousands of luminous particles directly from the actual loaded Phoenix GLB
- * mesh surface (supporting SkinnedMesh bone evaluation in the exact initial assembly pose
- * so the particle silhouette matches the live Phoenix to the millimeter).
+ * - Mode 0 (`uFeatherMode = 0.0` — MOKSHA X HOMEPAGE: PARTICLES TO PHOENIX):
+ *   Thousands of independent particles distributed across the dark atmospheric environment (`aScatter`)
+ *   converge along spiral vortex trajectories onto the exact surface triangles of the 3D Phoenix model
+ *   (`phoenix_v2.glb`), forming wings first, then body, head, and tail, with zero feather animation.
  *
- * Coordinated 7-Stage Handoff:
- * 1. Cosmic cloud drifts gently in deep space
- * 2. Progressive attraction builds Head/Beak/Eyes -> Neck & Chest -> Wings -> Individual Feathers -> Tail
- * 3. Precision deceleration damps particle motion smoothly as points lock onto surface coordinates
- * 4. Particle brightness & colour transition smoothly into exact feather material pigments
- * 5. Real Phoenix mesh materializes core-outward via synchronized shader dissolve
- * 6. Settled particles softly shrink into surface plumage & release delicate residual micro-embers
- * 7. Zero popping, zero double silhouettes, zero abrupt switch
+ * - Mode 1 (`uFeatherMode = 1.0` — PHOENIX RETURNS PAGE (`#rebirth` & Replay): FEATHER TO PHOENIX):
+ *   Particles detach progressively from the 3D Golden Feather (`aFeatherOrigin` transformed by
+ *   `uFeatherToPhoenixMatrix`) in tip-to-shaft order (`aFeatherOrder`) and flow along curved
+ *   vortex trajectories into the Phoenix silhouette, wings, body, head, neck, and tail (`position`).
  */
 export class PhoenixParticleAssembly {
   public readonly points: THREE.Points
@@ -92,6 +147,9 @@ export class PhoenixParticleAssembly {
   private material: THREE.ShaderMaterial
   private maxParticleCount: number
   private baseOffset: THREE.Vector3
+  private invPointsWorldMat = new THREE.Matrix4()
+  private featherToPhoenixMat = new THREE.Matrix4()
+  private localMomentum = new THREE.Vector3(0.82, -0.28, 0.18)
 
   constructor(
     modelRoot: THREE.Object3D,
@@ -118,11 +176,17 @@ export class PhoenixParticleAssembly {
         uProgress: { value: 0 },
         uVisibility: { value: 0 },
         uHandoff: { value: 0 },
+        uFeatherMode: { value: 0 },
+        uFeatherToPhoenixMatrix: { value: new THREE.Matrix4() },
+        uFeatherMomentum: { value: new THREE.Vector3(0.82, -0.28, 0.18) },
         uPixelRatio: { value: pixelRatio },
         uMaxPointSize: { value: Math.min(maxPointSize, 38) },
+        uMobileBoost: { value: viewportTier === 'mobile' ? 1.18 : 1.0 },
       },
       vertexShader: /* glsl */ `
         attribute vec3 aScatter;
+        attribute vec3 aFeatherOrigin;
+        attribute float aFeatherOrder;
         attribute vec3 aTargetColor;
         attribute float aOrder;
         attribute float aHeat;
@@ -133,6 +197,9 @@ export class PhoenixParticleAssembly {
         uniform float uProgress;
         uniform float uVisibility;
         uniform float uHandoff;
+        uniform float uFeatherMode;
+        uniform mat4 uFeatherToPhoenixMatrix;
+        uniform vec3 uFeatherMomentum;
         uniform float uPixelRatio;
         uniform float uMaxPointSize;
         uniform float uMobileBoost;
@@ -144,49 +211,63 @@ export class PhoenixParticleAssembly {
         varying float vLockFlash;
 
         void main() {
-          // Progressive anatomical assembly:
-          // Core & Head/Beak/Eyes crystallize first (aOrder ~0.08..0.24),
-          // then Neck/Chest, then Broad Wings, Individual Feathers, and Flowing Tail (aOrder ~0.48..0.85)
-          float localStart = aOrder * 0.44;
-          float localEnd = min(0.96, localStart + 0.48);
-          float tRaw = clamp((uProgress - localStart) / max(localEnd - localStart, 0.001), 0.0, 1.0);
+          // ============================================================================
+          // MODE A (uFeatherMode = 0.0): HOMEPAGE PARTICLES-TO-PHOENIX
+          // ============================================================================
+          float scatterStart = aOrder * 0.44;
+          float scatterEnd = min(0.98, scatterStart + 0.54);
+          float tScatterRaw = clamp((uProgress - scatterStart) / max(scatterEnd - scatterStart, 0.001), 0.0, 1.0);
+          float invScatterRaw = 1.0 - tScatterRaw;
+          float easeScatter = clamp(1.0 - invScatterRaw * invScatterRaw * invScatterRaw * (1.0 + 0.35 * invScatterRaw), 0.0, 1.0);
+          float invScatter = 1.0 - easeScatter;
 
-          // Quintic precision arrival damping: glides fast from space, slows cleanly onto exact surface point
-          float invRaw = 1.0 - tRaw;
-          float ease = 1.0 - invRaw * invRaw * invRaw * (1.0 + 0.35 * invRaw);
-          ease = clamp(ease, 0.0, 1.0);
-          float inv = 1.0 - ease;
-
-          // Organic swirling cosmic vortex trajectory that resolves smoothly into the Phoenix mesh
-          float swirlAngle = inv * (2.3 + aSeed * 2.1) + uTime * (0.36 + aSeed * 0.28) * inv;
+          float swirlAngle = invScatter * (2.15 + aSeed * 1.85) + uTime * (0.36 + aSeed * 0.22) * invScatter;
           float cs = cos(swirlAngle);
           float sn = sin(swirlAngle);
           vec3 rotatedScatter = vec3(
-            aScatter.x * cs - aScatter.z * sn,
-            aScatter.y + sin(uTime * 1.15 + aSeed * 12.56) * 0.38 * inv,
+            aScatter.x * cs - aScatter.z * sn + cos(uTime * 0.85 + aSeed * 9.42) * 0.18 * invScatter,
+            aScatter.y + sin(uTime * 1.12 + aSeed * 12.56) * 0.36 * invScatter,
             aScatter.x * sn + aScatter.z * cs
           );
+          vec3 homepageScatterPos = position + rotatedScatter * pow(max(invScatter, 0.0001), 1.42);
 
-          // Subtle gentle upward buoyancy when cosmic particles drift idle (uProgress near 0)
-          vec3 driftOffset = vec3(
-            sin(uTime * 0.55 + aSeed * 19.0) * 0.22,
-            cos(uTime * 0.48 + aSeed * 14.0) * 0.18,
-            sin(uTime * 0.42 + aSeed * 11.0) * 0.16
-          ) * inv;
+          // ============================================================================
+          // MODE B (uFeatherMode = 1.0): PHOENIX RETURNS FEATHER-TO-PHOENIX
+          // ============================================================================
+          // Particles detach in strict tip-to-shaft order (aFeatherOrder) and arrive
+          // in anatomical formation order (aOrder: silhouette -> wings -> body -> head, neck & tail)
+          float detachStart = aFeatherOrder * 0.38;
+          float arriveEnd = clamp(0.36 + aOrder * 0.58 + aFeatherOrder * 0.12, detachStart + 0.32, 0.99);
+          float tFeatherRaw = clamp((uProgress - detachStart) / max(arriveEnd - detachStart, 0.001), 0.0, 1.0);
+          float invFeatherRaw = 1.0 - tFeatherRaw;
+          float easeFeather = clamp(1.0 - invFeatherRaw * invFeatherRaw * invFeatherRaw * (1.0 + 0.40 * invFeatherRaw), 0.0, 1.0);
 
-          // Graceful parabolic glide arc into feather tips
-          vec3 arcOffset = vec3(0.0, sin(tRaw * 3.14159265) * 0.32 * (0.35 + aSeed * 0.65), 0.0) * inv;
+          vec3 featherStartLocal = (uFeatherToPhoenixMatrix * vec4(aFeatherOrigin, 1.0)).xyz;
+          float flightArc = sin(easeFeather * 3.14159265);
+          float vScale = 0.78 + aSeed * 0.48;
+          float vortexPhase = (1.0 - easeFeather) * (3.1 + aSeed * 2.2) + uTime * (1.05 + aSeed * 0.45);
+          vec3 curvedFlowOffset = vec3(
+            uFeatherMomentum.x * 0.65 * flightArc * vScale + cos(vortexPhase) * 0.42 * flightArc,
+            uFeatherMomentum.y * 0.52 * flightArc + sin(vortexPhase * 1.15) * 0.34 * flightArc + 0.22 * flightArc,
+            uFeatherMomentum.z * 0.48 * flightArc + sin(vortexPhase) * 0.38 * flightArc
+          );
+          vec3 featherFlowPos = mix(featherStartLocal, position, easeFeather) + curvedFlowOffset;
 
-          // Final 18% of particles softly detach as delicate atmospheric embers during handoff
-          float isResidualEmber = step(0.82, aSeed);
-          float releaseT = smoothstep(0.35, 1.0, uHandoff) * isResidualEmber;
+          // Select active mode cleanly (0.0 = Homepage Particles-to-Phoenix, 1.0 = Phoenix Returns Feather-to-Phoenix)
+          float tRaw = mix(tScatterRaw, tFeatherRaw, uFeatherMode);
+          float ease = mix(easeScatter, easeFeather, uFeatherMode);
+          vec3 baseFlowPos = mix(homepageScatterPos, featherFlowPos, uFeatherMode);
+
+          // Final 16% of particles softly release as delicate residual golden embers during mesh solidification
+          float isResidualEmber = step(0.84, aSeed);
+          float releaseT = smoothstep(0.38, 1.0, uHandoff) * isResidualEmber;
           vec3 releaseDrift = vec3(
-            (aSeed - 0.91) * 3.4,
-            0.48 + (aSeed - 0.82) * 3.2,
-            -0.35 * releaseT
+            (aSeed - 0.91) * 2.8,
+            0.42 + (aSeed - 0.84) * 2.6,
+            -0.30 * releaseT
           ) * releaseT * releaseT;
 
-          vec3 assembledPos = position + rotatedScatter * pow(max(inv, 0.0001), 1.42) + driftOffset + arcOffset + releaseDrift;
+          vec3 assembledPos = baseFlowPos + releaseDrift;
 
           // Gentle golden lock shimmer as each particle settles onto the exact mesh surface
           float lockDelta = (tRaw - 0.88) * 7.2;
@@ -196,27 +277,29 @@ export class PhoenixParticleAssembly {
           vHeat = clamp(aHeat + lockFlash * 0.28, 0.0, 1.0);
           vSettle = smoothstep(0.62, 0.98, tRaw);
 
-          // Coordinated dissolve: surface-locked particles dissolve smoothly into the emerging GLB
-          // right after their zone solidifies, while residual micro-embers linger briefly into the cosmos
+          // Coordinated dissolve: surface-locked particles integrate smoothly into the emerging 3D Phoenix GLB
           float zoneFadeStart = clamp(aOrder * 0.36 + 0.08, 0.0, 0.55);
           float surfaceDissolve = 1.0 - smoothstep(zoneFadeStart, zoneFadeStart + 0.52, uHandoff);
-          float emberDissolve = 1.0 - smoothstep(0.55, 1.0, uHandoff);
+          float emberDissolve = 1.0 - smoothstep(0.58, 1.0, uHandoff);
           float handoffAlpha = mix(surfaceDissolve, emberDissolve * 0.72, isResidualEmber);
 
-          // Richly visible thousands of distinct drifting 3D particles from scroll = 0;
-          // gently attenuate additive density as points lock together so plumage stays sculpted copper & gold (zero whiteout!)
-          float basePresence = mix(0.82, 0.96, smoothstep(0.0, 0.22, uProgress));
-          float settleDamp = mix(1.0, 0.36, vSettle);
-          vAlpha = uVisibility * basePresence * handoffAlpha * settleDamp * (0.68 + 0.32 * tRaw + lockFlash * 0.22);
+          // In Feather-to-Phoenix mode, particles emerge progressively as their barb/rachis segment detaches
+          float featherDetachGate = smoothstep(0.0, 0.08, tFeatherRaw);
+          float modePresence = mix(
+            mix(0.84, 0.96, smoothstep(0.0, 0.22, uProgress)),
+            featherDetachGate * 0.96,
+            uFeatherMode
+          );
+          float settleDamp = mix(0.88, 0.32, vSettle);
+          vAlpha = uVisibility * modePresence * handoffAlpha * settleDamp * (0.72 + 0.28 * tRaw + lockFlash * 0.20);
 
           vec4 mvPosition = modelViewMatrix * vec4(assembledPos, 1.0);
           gl_Position = projectionMatrix * mvPosition;
 
           float dist = max(-mvPosition.z, 0.45);
-          // Particles tighten seamlessly from soft cosmic sparks to fine feather-scale glints as they lock
-          float settledScale = mix(1.30, 0.50, ease) * (1.0 - 0.28 * uHandoff * (1.0 - isResidualEmber));
-          float basePt = aSize * settledScale * uMobileBoost * (1.0 + lockFlash * 0.35);
-          gl_PointSize = clamp((basePt * uPixelRatio * 42.0) / dist, 1.35, uMaxPointSize);
+          float settledScale = mix(1.24, 0.46, ease) * (1.0 - 0.28 * uHandoff * (1.0 - isResidualEmber));
+          float basePt = aSize * settledScale * uMobileBoost * (1.0 + lockFlash * 0.30);
+          gl_PointSize = clamp((basePt * uPixelRatio * 32.0) / dist, 1.3, uMaxPointSize * 0.82);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -232,23 +315,26 @@ export class PhoenixParticleAssembly {
           float d = length(uv);
           if (d > 0.5) discard;
 
-          float core = exp(-d * d * 26.0);
-          float halo = exp(-d * d * 6.8) * 0.48;
+          float core = exp(-d * d * 32.0);
+          float halo = exp(-d * d * 8.2) * 0.36;
           float shape = core + halo;
 
-          // Opening particle universe palette calibrated strictly to MOKSHA X:
-          // Burnt Orange (#A94312), Phoenix Orange (#D95C18), Bright Amber (#F2A33A), Molten Gold (#FFC15A), Warm White (#FFF0D6)
-          vec3 burntOrange = vec3(0.76, 0.28, 0.08);
-          vec3 phoenixOrange = vec3(0.96, 0.44, 0.12);
-          vec3 moltenAmber = vec3(1.18, 0.78, 0.34);
-          vec3 warmWhiteHot = vec3(1.85, 1.66, 1.32);
+          // Established MOKSHA X orange, amber, and champagne-gold particle palette:
+          // Burnt Orange (#A94312), Phoenix Orange (#D95C18), Bright Amber (#F2A33A),
+          // Molten Gold (#FFC15A), Champagne Gold (#E8C98D), Warm Ivory (#FFF0D6)
+          vec3 burntOrange   = vec3(0.72, 0.28, 0.08);
+          vec3 phoenixOrange = vec3(0.90, 0.42, 0.11);
+          vec3 moltenAmber   = vec3(1.04, 0.68, 0.25);
+          vec3 champagneGold = vec3(0.98, 0.82, 0.56);
+          vec3 warmWhiteHot  = vec3(1.28, 1.12, 0.88);
 
-          vec3 flightCol = mix(burntOrange, phoenixOrange, smoothstep(0.10, 0.52, vHeat));
-          flightCol = mix(flightCol, moltenAmber, smoothstep(0.48, 0.92, vHeat));
+          vec3 flightCol = mix(burntOrange, phoenixOrange, smoothstep(0.08, 0.48, vHeat));
+          flightCol = mix(flightCol, moltenAmber, smoothstep(0.42, 0.82, vHeat));
+          flightCol = mix(flightCol, champagneGold, smoothstep(0.76, 1.0, vHeat));
 
-          // Smoothly transition into the actual Phoenix feather material colors as particles lock onto the surface!
-          vec3 col = mix(flightCol, vTargetColor * 1.24, vSettle * 0.82);
-          col = mix(col, warmWhiteHot, clamp(core * 0.48 * (1.0 - vSettle * 0.54) + vLockFlash * 0.36, 0.0, 1.0));
+          // Smoothly transition into the actual Phoenix feather material colors as particles lock onto the surface
+          vec3 col = mix(flightCol, vTargetColor * 1.10, vSettle * 0.82);
+          col = mix(col, warmWhiteHot, clamp(core * 0.30 * (1.0 - vSettle * 0.58) + vLockFlash * 0.24, 0.0, 1.0));
 
           gl_FragColor = vec4(col, shape * vAlpha);
         }
@@ -271,16 +357,44 @@ export class PhoenixParticleAssembly {
     this.populateFromModelPose(modelRoot, chestCenter)
   }
 
+  /**
+   * Synchronizes the 3D Golden Feather pivot transform into `this.points` local space
+   * for Phoenix Returns (`#rebirth`) Feather-to-Phoenix mode.
+   */
+  public syncFeatherTransform(
+    featherPivotMatrixWorld: THREE.Matrix4,
+    featherWorldMomentum: THREE.Vector3
+  ): void {
+    this.points.updateMatrixWorld(true)
+    this.invPointsWorldMat.copy(this.points.matrixWorld).invert()
+    this.featherToPhoenixMat.multiplyMatrices(this.invPointsWorldMat, featherPivotMatrixWorld)
+    this.material.uniforms.uFeatherToPhoenixMatrix.value.copy(this.featherToPhoenixMat)
+
+    this.localMomentum
+      .copy(featherWorldMomentum)
+      .transformDirection(this.invPointsWorldMat)
+      .normalize()
+    this.material.uniforms.uFeatherMomentum.value.copy(this.localMomentum)
+  }
+
   private populateFromModelPose(modelRoot: THREE.Object3D, chestCenter: THREE.Vector3): void {
     const triangles = this.collectSurfaceTriangles(modelRoot, chestCenter)
-    const { positions, scatters, targetColors, orders, heats, sizes, seeds } = this.sampleParticles(
-      triangles,
-      this.maxParticleCount,
-      chestCenter
-    )
+    const {
+      positions,
+      scatters,
+      featherOrigins,
+      featherOrders,
+      targetColors,
+      orders,
+      heats,
+      sizes,
+      seeds,
+    } = this.sampleParticles(triangles, this.maxParticleCount, chestCenter)
 
     this.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     this.geometry.setAttribute('aScatter', new THREE.BufferAttribute(scatters, 3))
+    this.geometry.setAttribute('aFeatherOrigin', new THREE.BufferAttribute(featherOrigins, 3))
+    this.geometry.setAttribute('aFeatherOrder', new THREE.BufferAttribute(featherOrders, 1))
     this.geometry.setAttribute('aTargetColor', new THREE.BufferAttribute(targetColors, 3))
     this.geometry.setAttribute('aOrder', new THREE.BufferAttribute(orders, 1))
     this.geometry.setAttribute('aHeat', new THREE.BufferAttribute(heats, 1))
@@ -359,8 +473,24 @@ export class PhoenixParticleAssembly {
         const mx = (a.x + b.x + c.x) / 3
         const my = (a.y + b.y + c.y) / 3
         const mz = (a.z + b.z + c.z) / 3
-        const rad = Math.hypot(mx - chestCenter.x, (my - chestCenter.y) * 0.72, mz - chestCenter.z)
+        const dx = mx - chestCenter.x
+        const dy = my - chestCenter.y
+        const dz = mz - chestCenter.z
+        const rad = Math.hypot(dx, dy * 0.72, dz)
         const radialOrder = THREE.MathUtils.clamp(rad / 3.05, 0, 1)
+
+        // Progressive Anatomical Formation Order:
+        // 1. Wings converge first (lateral span |dx| > 0.32 -> low orderBias 0.08..0.28)
+        // 2. Body & chest emerge next (0.30..0.52)
+        // 3. Head, crown crest & tail streamers complete the Phoenix (0.50..0.78)
+        const lateralWingFactor = THREE.MathUtils.clamp((Math.abs(dx) - 0.28) / 1.45, 0, 1)
+        const wingFirstBias =
+          lateralWingFactor > 0.12 ? 0.10 + (1.0 - lateralWingFactor) * 0.16 : meta.orderBias
+        const combinedOrder = THREE.MathUtils.clamp(
+          meta.orderBias * 0.62 + wingFirstBias * 0.26 + radialOrder * 0.12,
+          0.03,
+          0.90
+        )
 
         records.push({
           ax: a.x,
@@ -373,8 +503,8 @@ export class PhoenixParticleAssembly {
           cy: c.y,
           cz: c.z,
           area: area * meta.importance,
-          orderBias: THREE.MathUtils.clamp(meta.orderBias * 0.58 + radialOrder * 0.42, 0, 1),
-          heatBias: THREE.MathUtils.clamp(meta.heatBias * 0.65 + (1 - radialOrder) * 0.35, 0, 1),
+          orderBias: combinedOrder,
+          heatBias: THREE.MathUtils.clamp(meta.heatBias * 0.68 + (1 - radialOrder) * 0.32, 0, 1),
           r: meta.rgb[0],
           g: meta.rgb[1],
           b: meta.rgb[2],
@@ -392,6 +522,8 @@ export class PhoenixParticleAssembly {
   ) {
     const positions = new Float32Array(count * 3)
     const scatters = new Float32Array(count * 3)
+    const featherOrigins = new Float32Array(count * 3)
+    const featherOrders = new Float32Array(count)
     const targetColors = new Float32Array(count * 3)
     const orders = new Float32Array(count)
     const heats = new Float32Array(count)
@@ -399,7 +531,17 @@ export class PhoenixParticleAssembly {
     const seeds = new Float32Array(count)
 
     if (triangles.length === 0) {
-      return { positions, scatters, targetColors, orders, heats, sizes, seeds }
+      return {
+        positions,
+        scatters,
+        featherOrigins,
+        featherOrders,
+        targetColors,
+        orders,
+        heats,
+        sizes,
+        seeds,
+      }
     }
 
     const cdf = new Float32Array(triangles.length)
@@ -437,34 +579,52 @@ export class PhoenixParticleAssembly {
       positions[i * 3 + 1] = py
       positions[i * 3 + 2] = pz
 
-      // Expansive cosmic cloud distribution surrounding the Phoenix in deep space
+      // Mode 0 (Homepage): Expansive 3D atmospheric particle cloud distribution across the dark environment
       const theta = rand() * Math.PI * 2
       const phi = Math.acos(2 * rand() - 1)
-      const radius = 2.4 + Math.pow(rand(), 0.72) * 5.8
+      const radius = 2.6 + Math.pow(rand(), 0.70) * 6.2
       const dirX = px - chestCenter.x
       const dirY = py - chestCenter.y
       const dirZ = pz - chestCenter.z
       const dLen = Math.hypot(dirX, dirY, dirZ) || 1
 
       scatters[i * 3] =
-        Math.sin(phi) * Math.cos(theta) * radius * 0.74 + (dirX / dLen) * radius * 0.48
+        (Math.sin(phi) * Math.cos(theta) * radius * 0.78 + (dirX / dLen) * radius * 0.46) * 1.14
       scatters[i * 3 + 1] =
-        Math.cos(phi) * radius * 0.56 + (dirY / dLen) * radius * 0.28 + (rand() - 0.35) * 1.45
+        Math.cos(phi) * radius * 0.58 + (dirY / dLen) * radius * 0.28 + (rand() - 0.38) * 1.45
       scatters[i * 3 + 2] =
         Math.sin(phi) * Math.sin(theta) * radius * 0.68 + (dirZ / dLen) * radius * 0.38
+
+      // Mode 1 (Phoenix Returns): Exact 3D surface point on Golden Feather barbs & rachis shaft
+      const featherSample = sampleFeatherSurfaceOrigin(i, count)
+      featherOrigins[i * 3] = featherSample.position[0]
+      featherOrigins[i * 3 + 1] = featherSample.position[1]
+      featherOrigins[i * 3 + 2] = featherSample.position[2]
+      featherOrders[i] = featherSample.tipToShaftOrder
+
+      orders[i] = THREE.MathUtils.clamp(tri.orderBias + (rand() - 0.5) * 0.10, 0, 1)
 
       const colorJitter = 0.92 + rand() * 0.16
       targetColors[i * 3] = tri.r * colorJitter
       targetColors[i * 3 + 1] = tri.g * colorJitter
       targetColors[i * 3 + 2] = tri.b * colorJitter
 
-      orders[i] = THREE.MathUtils.clamp(tri.orderBias + (rand() - 0.5) * 0.12, 0, 1)
       heats[i] = THREE.MathUtils.clamp(tri.heatBias + (rand() - 0.5) * 0.18, 0, 1)
       sizes[i] = 0.68 + Math.pow(rand(), 1.65) * 1.75
       seeds[i] = rand()
     }
 
-    return { positions, scatters, targetColors, orders, heats, sizes, seeds }
+    return {
+      positions,
+      scatters,
+      featherOrigins,
+      featherOrders,
+      targetColors,
+      orders,
+      heats,
+      sizes,
+      seeds,
+    }
   }
 
   public setPixelRatio(dpr: number): void {
@@ -479,11 +639,18 @@ export class PhoenixParticleAssembly {
   /**
    * Updates GPU assembly progress & seamless mesh handoff.
    * @param time Elapsed seconds
-   * @param progress 0.0 (scattered cosmic embers) -> 1.0 (locked exact Phoenix surface)
+   * @param progress 0.04 -> 1.0
    * @param visibility 0.0 (hidden) -> 1.0 (active)
    * @param handoff 0.0 (pure particles) -> 1.0 (solid mesh fully revealed & residual embers dispersed)
+   * @param featherMode 0.0 for Homepage Particles-to-Phoenix, 1.0 for Phoenix Returns Feather-to-Phoenix
    */
-  public update(time: number, progress: number, visibility: number, handoff = 0): void {
+  public update(
+    time: number,
+    progress: number,
+    visibility: number,
+    handoff = 0,
+    featherMode = 0
+  ): void {
     const active = visibility > 0.008 && handoff < 0.995
     this.points.visible = active
     if (!active) return
@@ -491,6 +658,7 @@ export class PhoenixParticleAssembly {
     this.material.uniforms.uProgress.value = THREE.MathUtils.clamp(progress, 0, 1)
     this.material.uniforms.uVisibility.value = THREE.MathUtils.clamp(visibility, 0, 1)
     this.material.uniforms.uHandoff.value = THREE.MathUtils.clamp(handoff, 0, 1)
+    this.material.uniforms.uFeatherMode.value = THREE.MathUtils.clamp(featherMode, 0, 1)
   }
 
   public getParticleCount(): number {

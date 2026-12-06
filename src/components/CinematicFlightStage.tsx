@@ -10,8 +10,11 @@ import {
   smoothstep,
 } from '../engine/CinematicFlightTimeline'
 import { SpatialFestivalCards } from './SpatialFestivalCards'
+import { RollingBrandLogo } from './Navbar'
 import { soundEngine } from '../engine/SoundEngine'
 import { markProgrammaticScroll } from '../config/scrollCalibration'
+
+import type { CrystalRevealStroke } from '../engine/AshboundEmberRelics'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -20,7 +23,7 @@ interface CinematicFlightStageProps {
   onSkip: () => void
   onNavigate: (targetId: string) => void
   onJumpToY: (targetY: number) => void
-  onRelicReveal?: (cardId: string, ratio: number) => void
+  onRelicReveal?: (cardId: string, ratio: number, stroke?: CrystalRevealStroke) => void
 }
 
 function getIsCompactMode(): boolean {
@@ -173,14 +176,9 @@ export function CinematicFlightStage({
       onProgressRef.current(0, true)
     }
 
-    const computeScrollDistance = () => {
-      const w = window.innerWidth
-      if (w >= 1280) return 6400
-      if (w >= 1024) return 5400
-      if (w >= 768) return 4400
-      if (w >= 480) return 3500
-      return 3000
-    }
+    const computeScrollDistance = () => 4800
+
+    let lastKnownProgress = window.scrollY < 80 ? 0 : -1
 
     const st = ScrollTrigger.create({
       id: 'moksha-flight-journey',
@@ -192,25 +190,49 @@ export function CinematicFlightStage({
       scrub: 0.65,
       anticipatePin: 1,
       invalidateOnRefresh: true,
-      onEnter: () => {
-        applyHudFrame(0, true)
-        onProgressRef.current(0, true)
+      onRefreshInit: (self) => {
+        if (self.progress > 0.001) {
+          lastKnownProgress = clamp01(self.progress)
+        }
+      },
+      onRefresh: (self) => {
+        if (lastKnownProgress > 0.001 && lastKnownProgress < 0.999 && Math.abs(self.progress - lastKnownProgress) > 0.02) {
+          const targetY = self.start + (self.end - self.start) * lastKnownProgress
+          window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior })
+          self.update()
+        }
+        const p = clamp01(self.progress)
+        const active = self.isActive && p < 0.996
+        applyHudFrame(p, active)
+        onProgressRef.current(p, active)
+      },
+      onEnter: (self) => {
+        const p = clamp01(self.progress)
+        lastKnownProgress = p
+        applyHudFrame(p, true)
+        onProgressRef.current(p, true)
       },
       onLeave: () => {
+        lastKnownProgress = 1
         applyHudFrame(1, false)
         onProgressRef.current(1, false)
       },
-      onEnterBack: () => {
-        applyHudFrame(0.99, true)
-        onProgressRef.current(0.99, true)
+      onEnterBack: (self) => {
+        const p = clamp01(self.progress || 0.99)
+        lastKnownProgress = p
+        applyHudFrame(p, true)
+        onProgressRef.current(p, true)
       },
       onLeaveBack: () => {
+        lastKnownProgress = 0
         applyHudFrame(0, true)
         onProgressRef.current(0, true)
       },
       onUpdate: (self) => {
-        const p = clamp01(self.progress)
-        const active = self.isActive && p < 0.996
+        const pastEnd = typeof window !== 'undefined' && window.scrollY > self.end + 4
+        const p = pastEnd ? 1 : clamp01(self.progress)
+        lastKnownProgress = p
+        const active = !pastEnd && self.isActive && p < 0.996
         applyHudFrame(p, active)
         onProgressRef.current(p, active)
       },
@@ -328,9 +350,9 @@ export function CinematicFlightStage({
         ref={flightTopBarRef}
         className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-4 sm:px-10 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-7 transition-opacity duration-200"
       >
-        <span className="font-display text-base sm:text-xl font-medium tracking-[0.12em] text-[#FFF0D6] whitespace-nowrap">
-          MOKSHA <span className="text-gold">X</span>
-        </span>
+        <div className="pointer-events-auto inline-flex items-center">
+          <RollingBrandLogo roman="X" />
+        </div>
 
         <button
           type="button"
