@@ -1,5 +1,4 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
-import { Sparkles } from 'lucide-react'
 
 export interface PhoenixRebirthHandle {
   setProgress: (progress: number) => void
@@ -27,10 +26,10 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
         if (stageRef.current) {
           stageRef.current.textContent =
             p < 0.34
-              ? 'Phase I — Cosmic Embers Gather Into Constellation'
+              ? 'Phase I — Embers Gather Into Constellation'
               : p < 0.68
-                ? 'Phase II — Silhouette Locks From A Decade of Ashes'
-                : 'Phase III — Wings Unfold, The Phoenix Returns'
+                ? 'Phase II — Silhouette Forms From Ashes'
+                : 'Phase III — The Phoenix Returns'
         }
         if (barRef.current) {
           barRef.current.style.transform = `scaleX(${p.toFixed(4)})`
@@ -45,60 +44,56 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
       <section
         id="rebirth"
         data-scene="rebirth"
-        className="relative min-h-[155vh] flex flex-col justify-between py-16 sm:py-20 px-5 sm:px-8 lg:px-14"
+        className="relative min-h-[122svh] sm:min-h-[138svh] lg:min-h-[155svh] flex flex-col justify-between py-16 sm:py-20 px-5 sm:px-8 lg:px-14"
       >
         {/* Top-pinned minimalist cinema title card — leaves center 72%+ open for the soaring 3D Phoenix */}
         <div className="sticky top-20 sm:top-24 z-10 max-w-3xl mx-auto w-full text-center pointer-events-none">
-          <div className="inline-flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.34em] uppercase text-amber-200/85 mb-3 tabular-nums">
-            <span className="font-editorial text-amber-300">VII</span>
-            <span className="w-6 h-px bg-amber-300/40" aria-hidden="true" />
+          <div className="inline-flex items-center gap-3 font-mono-meta text-[11px] tracking-[0.2em] uppercase text-[#BEB08F] mb-3 tabular-nums">
+            <span className="text-[#B68D45] font-semibold">07</span>
             <span>Phoenix Rebirth</span>
-            <span className="text-white/25">·</span>
-            <span ref={pctRef} className="text-[#fff3cf]">
+            <span className="text-[#80643B]/65">·</span>
+            <span ref={pctRef} className="text-[#E4CC96] font-semibold">
               0%
             </span>
           </div>
 
           <h2
             ref={headingRef}
-            className="font-display text-[clamp(2rem,5.4vw,4rem)] font-bold leading-[1.04] tracking-[0.05em] text-[#f5efe6] text-balance drop-shadow-[0_10px_28px_rgba(2,3,11,0.75)]"
+            className="font-display text-[clamp(2.6rem,5.8vw,4.95rem)] font-semibold leading-[1.0] tracking-[-0.012em] text-[#E4CC96] text-balance"
             style={{ opacity: 0.4 }}
           >
-            THE PHOENIX <span className="gold-text-gradient">RETURNS.</span>
+            The Phoenix{' '}
+            <span className="italic font-medium gold-foil-text">returns.</span>
           </h2>
 
           <p
             ref={stageRef}
-            className="mt-3 font-serif-body italic text-base sm:text-xl text-amber-100/85 tracking-wide"
+            className="mt-3 font-body font-medium text-sm sm:text-base text-[#BEB08F]"
           >
-            Phase I — Cosmic Embers Gather Into Constellation
+            Phase I — Embers Gather Into Constellation
           </p>
 
-          {/* Center-expanding gold hairline progress beam */}
-          <div className="mt-4 max-w-[260px] mx-auto h-[1.5px] bg-white/12 rounded-full overflow-hidden">
+          {/* Clean Antique Gold hairline progress rule */}
+          <div className="mt-4 max-w-[220px] mx-auto h-px bg-[#80643B]/35 overflow-hidden">
             <div
               ref={barRef}
-              className="h-full w-full origin-center bg-gradient-to-r from-orange-500 via-[#fff3cf] to-orange-500 will-change-transform"
+              className="h-full w-full origin-center bg-[#B68D45] will-change-transform"
               style={{ transform: 'scaleX(0)' }}
             />
           </div>
         </div>
 
-        {/* Quiet bottom chapter transition cue + interactive GPU Particle Assembly Replay */}
-        <div className="relative z-10 max-w-xl mx-auto text-center pb-6 flex flex-col items-center gap-4">
+        {/* Interactive GPU Particle Assembly Replay */}
+        <div className="relative z-10 max-w-xl mx-auto text-center pb-6">
           {onReplayAssembly && (
             <button
               type="button"
               onClick={onReplayAssembly}
-              className="btn-secondary-editorial pointer-events-auto rounded-full px-5 py-2.5 min-h-[44px] text-[10px] sm:text-[11px] tracking-[0.24em] uppercase text-[#F5EBDD] cursor-pointer"
+              className="btn-secondary-editorial pointer-events-auto rounded-[3px] px-5 py-2.5 min-h-[44px] text-xs font-semibold tracking-[0.06em] uppercase cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#FFB84A]" aria-hidden="true" />
               <span>Replay Particle Assembly</span>
             </button>
           )}
-          <p className="text-[10px] sm:text-[11px] tracking-[0.3em] uppercase text-[#c9c5bc]/75">
-            Reborn from ten editions of fire and memory
-          </p>
         </div>
       </section>
     )

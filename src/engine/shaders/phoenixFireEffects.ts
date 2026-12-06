@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { SceneId, ViewportTier } from '../types'
+import { shouldFireSystemSleep, shouldResetRibbonStream } from '../performanceBudget'
 
 export interface FireProfileState {
   fireIntensity: number
@@ -51,7 +52,6 @@ const RIBBON_VERTEX = /* glsl */ `
 `
 
 const RIBBON_FRAGMENT = /* glsl */ `
-  precision highp float;
   varying vec2 vUv;
   varying float vSeed;
   varying float vIntensity;
@@ -98,27 +98,26 @@ const RIBBON_FRAGMENT = /* glsl */ `
     float n2 = noise2(vec2(along * 9.5 - uTime * 6.4, vUv.y * 5.0 - vSeed * 13.0));
     float turb = n1 * 0.68 + n2 * 0.32;
 
-    // Sculpted flickering flame width envelope: tight at attachment -> full fiery belly -> wispy ember tail
-    float headFade = smoothstep(0.0, 0.07, along);
-    float tailFade = pow(max(0.0, 1.0 - along), 1.35);
-    float ribbonProfile = max(0.0, 1.0 - across - (turb - 0.42) * (0.28 + along * 0.65));
-    float core = pow(ribbonProfile, 1.45) * headFade * tailFade;
+    // Sculpted flickering flame width envelope: tight at attachment -> delicate ember tail
+    float headFade = smoothstep(0.0, 0.09, along);
+    float tailFade = pow(max(0.0001, 1.0 - along), 1.65);
+    float ribbonProfile = max(0.0, 1.0 - across - (turb - 0.44) * (0.34 + along * 0.62));
+    float core = pow(max(0.0001, ribbonProfile), 1.95) * headFade * tailFade;
 
     if (core <= 0.01) discard;
 
-    // True 3-temperature multi-layer fire spectrum:
-    // Inner incandescent yellow-white core -> Middle molten Ember Orange (#FF6029) -> Outer Crimson (#A62935)
-    vec3 outerCrimson = vec3(0.72, 0.12, 0.14);
-    vec3 moltenOrange = vec3(1.18, 0.38, 0.08);
-    vec3 moltenGold = vec3(1.55, 0.96, 0.34);
-    vec3 whiteHotCore = vec3(2.05, 1.72, 1.08);
+    // Refined MOKSHA X ember spectrum: Deep Copper -> Phoenix Orange (#F36B2B) -> Warm Amber-Ivory
+    vec3 outerCopper = vec3(0.58, 0.11, 0.05);
+    vec3 phoenixOrange = vec3(1.04, 0.34, 0.07);
+    vec3 brightEmber = vec3(1.38, 0.62, 0.18);
+    vec3 warmIvoryCore = vec3(1.62, 1.12, 0.56);
 
-    float temp = clamp(core * (1.35 - along * 0.62) + (1.0 - across) * 0.35 * (1.0 - along), 0.0, 1.0);
-    vec3 col = mix(outerCrimson, moltenOrange, smoothstep(0.12, 0.46, temp));
-    col = mix(col, moltenGold, smoothstep(0.45, 0.78, temp));
-    col = mix(col, whiteHotCore, smoothstep(0.76, 0.98, temp) * (1.0 - along * 0.65));
+    float temp = clamp(core * (1.25 - along * 0.68) + (1.0 - across) * 0.28 * (1.0 - along), 0.0, 1.0);
+    vec3 col = mix(outerCopper, phoenixOrange, smoothstep(0.14, 0.48, temp));
+    col = mix(col, brightEmber, smoothstep(0.48, 0.80, temp));
+    col = mix(col, warmIvoryCore, smoothstep(0.82, 0.99, temp) * (1.0 - along * 0.72));
 
-    float alpha = clamp(core * vIntensity * 0.78, 0.0, 0.92);
+    float alpha = clamp(core * vIntensity * 0.48, 0.0, 0.54);
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -152,7 +151,6 @@ const WISP_VERTEX = /* glsl */ `
 `
 
 const WISP_FRAGMENT = /* glsl */ `
-  precision highp float;
   varying float vSeed;
   varying float vIntensity;
   varying vec2 vDir;
@@ -176,17 +174,17 @@ const WISP_FRAGMENT = /* glsl */ `
     if (dist > 1.0) discard;
 
     float wave = 0.68 + 0.32 * sin(uTime * 19.0 - along * 15.0 + vSeed * 29.0);
-    float flame = pow(max(0.0, 1.0 - dist), 1.65) * wave;
+    float flame = pow(max(0.0001, 1.0 - dist), 1.65) * wave;
 
-    // 3-layer flame tongue: Crimson outer -> Ember Orange mid -> Yellow-White incandescent core
-    vec3 deepCrimson = vec3(0.84, 0.14, 0.12);
-    vec3 emberOrange = vec3(1.22, 0.42, 0.09);
-    vec3 moltenCore = vec3(1.85, 1.38, 0.68);
+    // 3-layer flame tongue calibrated to Phoenix Orange without green/yellow blowout
+    vec3 deepCopper = vec3(0.66, 0.12, 0.06);
+    vec3 emberOrange = vec3(1.06, 0.34, 0.07);
+    vec3 moltenCore = vec3(1.48, 0.84, 0.32);
 
-    vec3 col = mix(deepCrimson, emberOrange, smoothstep(0.12, 0.52, flame));
-    col = mix(col, moltenCore, smoothstep(0.58, 0.94, flame));
+    vec3 col = mix(deepCopper, emberOrange, smoothstep(0.14, 0.54, flame));
+    col = mix(col, moltenCore, smoothstep(0.62, 0.95, flame));
 
-    float alpha = flame * clamp(vIntensity, 0.0, 1.4) * 0.48;
+    float alpha = flame * clamp(vIntensity, 0.0, 1.25) * 0.36;
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -229,7 +227,6 @@ const TRAIL_VERTEX = /* glsl */ `
 `
 
 const TRAIL_FRAGMENT = /* glsl */ `
-  precision highp float;
   varying float vLifeNorm;
   varying float vSeed;
   varying float vHeat;
@@ -298,7 +295,6 @@ const SHIMMER_VERTEX = /* glsl */ `
 `
 
 const SHIMMER_FRAGMENT = /* glsl */ `
-  precision highp float;
   varying float vSeed;
   varying float vAlpha;
 
@@ -310,10 +306,10 @@ const SHIMMER_FRAGMENT = /* glsl */ `
     float r = length(uv);
     if (r > 0.5) discard;
 
-    float ripple = 0.76 + 0.24 * sin(uv.y * 28.0 + uTime * 10.5 + sin(uv.x * 16.0 + vSeed * 20.0));
-    float aura = pow(max(0.0, 1.0 - r * 2.0), 2.35) * ripple;
+    float ripple = 0.82 + 0.18 * sin(uv.y * 24.0 + uTime * 9.5 + sin(uv.x * 14.0 + vSeed * 20.0));
+    float aura = pow(max(0.0001, 1.0 - r * 2.0), 3.1) * ripple;
 
-    vec3 haloCol = mix(vec3(0.75, 0.16, 0.14), vec3(1.18, 0.58, 0.18), aura);
+    vec3 haloCol = mix(vec3(0.58, 0.12, 0.05), vec3(0.96, 0.34, 0.08), aura);
     gl_FragColor = vec4(haloCol, aura * vAlpha);
   }
 `
@@ -327,7 +323,6 @@ const SHOCKWAVE_VERTEX = /* glsl */ `
 `
 
 const SHOCKWAVE_FRAGMENT = /* glsl */ `
-  precision highp float;
   varying vec2 vUv;
   uniform float uProgress;
   uniform float uStrength;
@@ -336,32 +331,33 @@ const SHOCKWAVE_FRAGMENT = /* glsl */ `
     if (uStrength <= 0.005) discard;
     vec2 p = (vUv - 0.5) * 2.0;
     float r = length(p);
-    float ringRadius = mix(0.14, 0.94, uProgress);
-    float ringWidth = mix(0.13, 0.045, uProgress);
-    float ring = exp(-pow((r - ringRadius) / max(ringWidth, 0.01), 2.0));
-    float fade = (1.0 - uProgress) * smoothstep(0.0, 0.14, uProgress);
+    float ringRadius = mix(0.18, 0.96, uProgress);
+    float ringWidth = mix(0.08, 0.035, uProgress);
+    float ringDelta = (r - ringRadius) / max(ringWidth, 0.01);
+    float ring = exp(-(ringDelta * ringDelta));
+    float fade = (1.0 - uProgress) * smoothstep(0.0, 0.16, uProgress);
 
-    vec3 col = mix(vec3(1.15, 0.34, 0.09), vec3(1.65, 1.08, 0.44), ring);
-    float alpha = ring * fade * uStrength * 0.52;
+    vec3 col = mix(vec3(0.86, 0.24, 0.06), vec3(1.24, 0.54, 0.14), ring);
+    float alpha = ring * fade * uStrength * 0.32;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(col, alpha);
   }
 `
 
 const RIBBON_SPECS_DESKTOP = [
-  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.26, width: 0.145 },
-  { bone: 'Prim3_L', kind: 'wing' as const, tipExtend: 0.2, width: 0.11 },
-  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.26, width: 0.145 },
-  { bone: 'Prim3_R', kind: 'wing' as const, tipExtend: 0.2, width: 0.11 },
-  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.42, width: 0.19 },
-  { bone: 'Tail_L3', kind: 'tail' as const, tipExtend: 0.26, width: 0.125 },
-  { bone: 'Tail_R3', kind: 'tail' as const, tipExtend: 0.26, width: 0.125 },
+  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.22, width: 0.082 },
+  { bone: 'Prim3_L', kind: 'wing' as const, tipExtend: 0.16, width: 0.064 },
+  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.22, width: 0.082 },
+  { bone: 'Prim3_R', kind: 'wing' as const, tipExtend: 0.16, width: 0.064 },
+  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.34, width: 0.106 },
+  { bone: 'Tail_L3', kind: 'tail' as const, tipExtend: 0.22, width: 0.072 },
+  { bone: 'Tail_R3', kind: 'tail' as const, tipExtend: 0.22, width: 0.072 },
 ]
 
 const RIBBON_SPECS_MOBILE = [
-  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.24, width: 0.135 },
-  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.24, width: 0.135 },
-  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.38, width: 0.175 },
+  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.2, width: 0.074 },
+  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.2, width: 0.074 },
+  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.3, width: 0.095 },
 ]
 
 const WING_ANCHORS_DESKTOP = [
@@ -517,6 +513,8 @@ export class PhoenixFireEffects {
   private lastSceneId: SceneId = 'hero'
   private fireEnabled = true
   private qualityScale = 1.0
+  private activeTrailCount = 0
+  private buffersZeroed = false
   private readonly fireOutput: FireProfileState = {
     fireIntensity: 0,
     wingFireScale: 0,
@@ -606,6 +604,7 @@ export class PhoenixFireEffects {
     this.ribbonGeo.setIndex(new THREE.BufferAttribute(indices, 1))
 
     this.ribbonMat = new THREE.ShaderMaterial({
+      name: 'MokshaFireRibbon',
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -642,6 +641,7 @@ export class PhoenixFireEffects {
     this.wispGeo.setAttribute('aDir', wispDirAttr)
 
     this.wispMat = new THREE.ShaderMaterial({
+      name: 'MokshaFireWisp',
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -687,6 +687,7 @@ export class PhoenixFireEffects {
     this.trailGeo.setAttribute('aKind', new THREE.BufferAttribute(this.trailKind, 1))
 
     this.trailMat = new THREE.ShaderMaterial({
+      name: 'MokshaFireTrail',
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -719,6 +720,7 @@ export class PhoenixFireEffects {
     this.shimmerGeo.setAttribute('aAlpha', new THREE.BufferAttribute(this.shimmerAlphas, 1).setUsage(THREE.DynamicDrawUsage))
 
     this.shimmerMat = new THREE.ShaderMaterial({
+      name: 'MokshaFireShimmer',
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -740,6 +742,7 @@ export class PhoenixFireEffects {
   private initShockwave(): void {
     this.shockwaveGeo = new THREE.PlaneGeometry(4.8, 4.8)
     this.shockwaveMat = new THREE.ShaderMaterial({
+      name: 'MokshaFireShockwave',
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -869,6 +872,11 @@ export class PhoenixFireEffects {
     return this.fireEnabled
   }
 
+  /** Copies the cached chest world position computed during update() to avoid redundant matrix traversals */
+  public getChestWorldPosition(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.tmpChest)
+  }
+
   public triggerTakeoffBurst(strength = 1.0): void {
     const clamped = THREE.MathUtils.clamp(strength, 0, 1.4)
     this.takeoffBurst = Math.max(this.takeoffBurst, clamped)
@@ -926,11 +934,15 @@ export class PhoenixFireEffects {
 
       this.tmpAnchorPos.addScaledVector(this.tmpDirOut, stream.tipExtend * scale)
 
-      if (!stream.initialized) {
+      const headJumpDistSq = stream.initialized
+        ? stream.points[0].distanceToSquared(this.tmpAnchorPos)
+        : 0
+
+      if (!stream.initialized || shouldResetRibbonStream(headJumpDistSq, scale)) {
         for (let s = 0; s < RIBBON_SEGMENTS; s++) {
           stream.points[s]
             .copy(this.tmpAnchorPos)
-            .addScaledVector(this.tmpForward, -s * 0.065 * scale)
+            .addScaledVector(this.tmpForward, -s * 0.055 * scale)
         }
         stream.initialized = true
       } else {
@@ -943,10 +955,10 @@ export class PhoenixFireEffects {
           const cur = stream.points[s]
           cur.lerp(prev, followRate)
           const tFrac = s / (RIBBON_SEGMENTS - 1)
-          const wakeMul = (0.38 + tFrac * 0.58) * (0.55 + thrustFactor * 0.65)
-          const swirlX = Math.sin(elapsed * 6.2 - s * 0.55 + stream.seed * 18.0) * 0.22 * tFrac * scale
+          const wakeMul = (0.34 + tFrac * 0.52) * (0.52 + thrustFactor * 0.58)
+          const swirlX = Math.sin(elapsed * 5.8 - s * 0.52 + stream.seed * 18.0) * 0.16 * tFrac * scale
           const swirlY =
-            (0.32 + Math.cos(elapsed * 5.0 - s * 0.48 + stream.seed * 11.0) * 0.16) * tFrac * scale
+            (0.24 + Math.cos(elapsed * 4.8 - s * 0.45 + stream.seed * 11.0) * 0.12) * tFrac * scale
           cur.x += (-this.tmpForward.x * trailAdvect - fvx * wakeMul + swirlX) * dt
           cur.y += (-this.tmpForward.y * trailAdvect - fvy * wakeMul + swirlY) * dt
           cur.z += (-this.tmpForward.z * trailAdvect - fvz * wakeMul) * dt
@@ -955,8 +967,8 @@ export class PhoenixFireEffects {
 
       const kindIntensity =
         (stream.kind === 'wing' ? this.smoothWingFireScale : this.smoothTailFireScale) *
-        (isGlide ? 1.16 : 1.05) *
-        (1.0 + thrustFactor * 0.22)
+        (isGlide ? 1.08 : 0.96) *
+        (1.0 + thrustFactor * 0.18)
 
       for (let s = 0; s < RIBBON_SEGMENTS; s++) {
         const pt = stream.points[s]
@@ -1031,25 +1043,52 @@ export class PhoenixFireEffects {
       return this.fireOutput
     }
 
-    const visibleNow = dissolve < 0.985
-    this.group.visible = visibleNow
+    const visibleNow = dissolve < 0.92
     this.wingBeatCooldown = Math.max(0, this.wingBeatCooldown - dt)
 
     if (sceneId !== this.lastSceneId) {
       if (sceneId === 'rebirth' || sceneId === 'excited') {
-        this.triggerTakeoffBurst(0.9)
+        this.triggerTakeoffBurst(0.78)
       }
       this.lastSceneId = sceneId
     }
     if (activeClip !== this.lastClipName) {
       if (activeClip === 'Fly' && (this.lastClipName === 'Call' || this.lastClipName === 'Glide')) {
-        this.triggerTakeoffBurst(1.15)
-      } else if (activeClip === 'Call' && sceneId === 'rebirth') {
         this.triggerTakeoffBurst(0.85)
+      } else if (activeClip === 'Call' && sceneId === 'rebirth') {
+        this.triggerTakeoffBurst(0.75)
       }
       this.lastClipName = activeClip
     }
-    this.takeoffBurst = Math.max(0, this.takeoffBurst - dt * 0.58)
+    this.takeoffBurst = Math.max(0, this.takeoffBurst - dt * 0.72)
+
+    const sleepState = shouldFireSystemSleep(visibleNow, this.activeTrailCount, this.buffersZeroed)
+    if (sleepState.skipDynamicUpdates) {
+      this.group.visible = false
+      this.shockwaveMesh.visible = false
+      this.smoothFireIntensity = 0
+      this.smoothWingFireScale = 0
+      this.smoothTailFireScale = 0
+      this.smoothTrailRate = 0
+      this.smoothShimmer = 0
+      this.fireOutput.fireIntensity = 0
+      this.fireOutput.wingFireScale = 0
+      this.fireOutput.tailFireScale = 0
+      this.fireOutput.trailRate = 0
+      this.fireOutput.shimmerAlpha = 0
+      this.fireOutput.takeoffBurst = 0
+      this.fireOutput.wingEnergy = 0
+      this.fireOutput.wingBeatTrigger = 0
+      this.fireOutput.ignitionTrigger = 0
+      return this.fireOutput
+    }
+
+    this.group.visible = visibleNow || this.activeTrailCount > 0
+    if (visibleNow) {
+      this.buffersZeroed = false
+    } else if (sleepState.needsFinalZeroPass) {
+      this.buffersZeroed = true
+    }
 
     // Only update dirty matrices along phoenixGroup (avoids redundant full-tree traversal after AnimationMixer)
     phoenixGroup.updateMatrixWorld(false)
@@ -1138,34 +1177,35 @@ export class PhoenixFireEffects {
       tgtShimmer = 0.58 + this.smoothWingEnergy * 0.28
     }
 
-    const visFade = 1.0 - THREE.MathUtils.smoothstep(dissolve, 0.45, 0.98)
-    const burst = this.takeoffBurst + wingBeatTrigger * 0.32
-    const thrustBoost = THREE.MathUtils.clamp(flightThrust, 0, 1) * 0.34
-    const damp = 1.0 - Math.exp(-dt * 5.8)
+    const visFadeRaw = 1.0 - THREE.MathUtils.smoothstep(dissolve, 0.35, 0.90)
+    const visFade = visFadeRaw * visFadeRaw
+    const burst = this.takeoffBurst + wingBeatTrigger * 0.28
+    const thrustBoost = THREE.MathUtils.clamp(flightThrust, 0, 1) * 0.30
+    const damp = 1.0 - Math.exp(-dt * 6.4)
 
     this.smoothFireIntensity = THREE.MathUtils.lerp(
       this.smoothFireIntensity,
-      (tgtFire + burst * 0.52 + thrustBoost * 0.72) * visFade,
+      (tgtFire + burst * 0.42 + thrustBoost * 0.58) * visFade,
       damp
     )
     this.smoothWingFireScale = THREE.MathUtils.lerp(
       this.smoothWingFireScale,
-      (tgtWing + burst * 0.62 + thrustBoost * 0.95) * visFade,
+      (tgtWing + burst * 0.46 + thrustBoost * 0.72) * visFade,
       damp
     )
     this.smoothTailFireScale = THREE.MathUtils.lerp(
       this.smoothTailFireScale,
-      (tgtTail + burst * 0.52 + thrustBoost * 0.78) * visFade,
+      (tgtTail + burst * 0.42 + thrustBoost * 0.64) * visFade,
       damp
     )
     this.smoothTrailRate = THREE.MathUtils.lerp(
       this.smoothTrailRate,
-      (tgtTrail + burst * 1.15 + thrustBoost * 1.05) * visFade,
+      (tgtTrail + burst * 0.92 + thrustBoost * 0.85) * visFade,
       damp
     )
     this.smoothShimmer = THREE.MathUtils.lerp(
       this.smoothShimmer,
-      (tgtShimmer + burst * 0.4 + thrustBoost * 0.45) * visFade,
+      (tgtShimmer + burst * 0.3 + thrustBoost * 0.35) * visFade,
       damp
     )
 
@@ -1236,6 +1276,11 @@ export class PhoenixFireEffects {
     this.wispMat.uniforms.uTime.value = elapsed
 
     // Layer 3: World-Space Recycled Embers, Sparks & Tumbling Burning Feather Fragments
+    // Hoist exponential drag factors outside loop (3 Math.exp calls instead of 840 per frame!)
+    const dragHeavy = Math.exp(-dt * 1.85)
+    const dragLight = Math.exp(-dt * 1.45)
+    const dragY = Math.exp(-dt * 1.3)
+    let liveTrails = 0
     for (let i = 0; i < this.maxTrails; i++) {
       let age = this.trailAge[i]
       const life = this.trailLifetime[i]
@@ -1244,12 +1289,13 @@ export class PhoenixFireEffects {
         this.trailAge[i] = age
         const norm = Math.min(1, age / life)
         this.trailLifeNorm[i] = norm
+        if (norm < 1.0) liveTrails++
 
         const idx3 = i * 3
-        const drag = this.trailKind[i] > 0.5 ? 1.85 : 1.45
-        this.trailVel[idx3] *= Math.exp(-dt * drag)
-        this.trailVel[idx3 + 1] = this.trailVel[idx3 + 1] * Math.exp(-dt * 1.3) + dt * 0.42
-        this.trailVel[idx3 + 2] *= Math.exp(-dt * drag)
+        const drag = this.trailKind[i] > 0.5 ? dragHeavy : dragLight
+        this.trailVel[idx3] *= drag
+        this.trailVel[idx3 + 1] = this.trailVel[idx3 + 1] * dragY + dt * 0.42
+        this.trailVel[idx3 + 2] *= drag
 
         const swirl = Math.sin(elapsed * 5.2 + this.trailSeeds[i] * 30.0) * 0.2
         this.trailPos[idx3] += (this.trailVel[idx3] + swirl) * dt
@@ -1314,8 +1360,10 @@ export class PhoenixFireEffects {
           0,
           1
         )
+        liveTrails++
       }
     }
+    this.activeTrailCount = liveTrails
 
     this.trailGeo.attributes.position.needsUpdate = true
     this.trailGeo.attributes.aLifeNorm.needsUpdate = true
@@ -1323,7 +1371,7 @@ export class PhoenixFireEffects {
     this.trailGeo.attributes.aHeat.needsUpdate = true
     this.trailMat.uniforms.uTime.value = elapsed
 
-    // Layer 4: Localized Heat Shimmer & Corona
+    // Layer 4: Subtle Localized Heat Shimmer (restrained Phoenix Orange aura — zero chest disk washout)
     const maxS = this.shimmerSizes.length
     const sCount = Math.min(this.shimmerAnchors.length, maxS)
     for (let i = 0; i < maxS; i++) {
@@ -1336,8 +1384,8 @@ export class PhoenixFireEffects {
       this.shimmerPos[i * 3] = this.tmpAnchorPos.x
       this.shimmerPos[i * 3 + 1] = this.tmpAnchorPos.y
       this.shimmerPos[i * 3 + 2] = this.tmpAnchorPos.z
-      this.shimmerSizes[i] = (i === 0 ? 1.62 : 0.98) * scale
-      this.shimmerAlphas[i] = (i === 0 ? 0.11 : 0.085) * this.smoothShimmer
+      this.shimmerSizes[i] = (i === 0 ? 1.05 : 0.72) * scale
+      this.shimmerAlphas[i] = (i === 0 ? 0.052 : 0.042) * this.smoothShimmer
     }
 
     this.shimmerGeo.attributes.position.needsUpdate = true

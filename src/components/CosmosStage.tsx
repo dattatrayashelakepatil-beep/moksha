@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { PhoenixEngine } from '../engine/PhoenixEngine'
 import { soundEngine } from '../engine/SoundEngine'
+import type { ProjectedSpatialCard } from '../engine/CinematicFlightTimeline'
 import type {
   EngineLoadState,
   PhoenixAssetConfig,
@@ -15,6 +16,11 @@ interface CosmosStageProps {
   reloadNonce?: number
   onDiagnostics?: (diag: PhoenixEngineDiagnostics) => void
   onLoadProgress?: (state: EngineLoadState) => void
+  onSpatialCardsUpdate?: (
+    cards: readonly ProjectedSpatialCard[],
+    journeyProgress: number,
+    inJourneyZone: boolean
+  ) => void
 }
 
 export const CosmosStage = memo(function CosmosStage({
@@ -24,10 +30,12 @@ export const CosmosStage = memo(function CosmosStage({
   reloadNonce = 0,
   onDiagnostics,
   onLoadProgress,
+  onSpatialCardsUpdate,
 }: CosmosStageProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const canvasHostRef = useRef<HTMLDivElement | null>(null)
   const onDiagnosticsRef = useRef(onDiagnostics)
   const onLoadProgressRef = useRef(onLoadProgress)
+  const onSpatialCardsUpdateRef = useRef(onSpatialCardsUpdate)
   const [useStaticFallback, setUseStaticFallback] = useState(false)
 
   useEffect(() => {
@@ -38,13 +46,22 @@ export const CosmosStage = memo(function CosmosStage({
     onLoadProgressRef.current = onLoadProgress
   }, [onLoadProgress])
 
+  useEffect(() => {
+    onSpatialCardsUpdateRef.current = onSpatialCardsUpdate
+  }, [onSpatialCardsUpdate])
+
   // Initialize PhoenixEngine once per stable asset key so runtime JSON hydration never double-loads the GLB
   const assetKey = `${assetConfig.mode}|${assetConfig.gltf.url}|${assetConfig.video.url}|${assetConfig.sequence.framePattern}`
 
   useEffect(() => {
     setUseStaticFallback(false)
-    const canvas = canvasRef.current
-    if (!canvas) return
+    const host = canvasHostRef.current
+    if (!host) return
+
+    const canvas = document.createElement('canvas')
+    canvas.className = 'block w-full h-full'
+    canvas.dataset.engine = 'three.js'
+    host.replaceChildren(canvas)
 
     let engine: PhoenixEngine | null = null
     try {
@@ -54,7 +71,9 @@ export const CosmosStage = memo(function CosmosStage({
         () => setUseStaticFallback(true),
         (diag) => onDiagnosticsRef.current?.(diag),
         (telemetry) => soundEngine.syncTelemetry(telemetry),
-        (loadState) => onLoadProgressRef.current?.(loadState)
+        (loadState) => onLoadProgressRef.current?.(loadState),
+        (cards, progress, inJourney) =>
+          onSpatialCardsUpdateRef.current?.(cards, progress, inJourney)
       )
       engineRef.current = engine
     } catch (err) {
@@ -72,6 +91,9 @@ export const CosmosStage = memo(function CosmosStage({
     return () => {
       engine?.dispose()
       engineRef.current = null
+      if (canvas.parentNode === host) {
+        host.removeChild(canvas)
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assetKey, reloadNonce, engineRef])
@@ -86,13 +108,14 @@ export const CosmosStage = memo(function CosmosStage({
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#070912]"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#080706]"
       aria-hidden="true"
     >
-      {/* Persistent WebGL Canvas */}
-      {!useStaticFallback && (
-        <canvas ref={canvasRef} className="block w-full h-full" data-engine="three.js" />
-      )}
+      {/* Persistent WebGL Canvas Mount */}
+      <div
+        ref={canvasHostRef}
+        className={useStaticFallback ? 'hidden' : 'w-full h-full'}
+      />
 
       {/* Clean Static Fallback Universe (activates only if WebGL is unavailable) */}
       {useStaticFallback && (
@@ -101,14 +124,14 @@ export const CosmosStage = memo(function CosmosStage({
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 50% 34%, rgba(66, 20, 33, 0.42), rgba(16, 20, 42, 0.72) 44%, #070912 76%)',
+                'radial-gradient(circle at 50% 34%, rgba(182, 141, 69, 0.14), rgba(21, 18, 13, 0.8) 46%, #080706 78%)',
             }}
           />
           <div
-            className="absolute left-1/2 -translate-x-1/2 bottom-[-55vw] w-[140vw] h-[140vw] rounded-full border border-[#FFB84A]/20"
+            className="absolute left-1/2 -translate-x-1/2 bottom-[-55vw] w-[140vw] h-[140vw] rounded-full border border-[#80643B]/35"
             style={{
-              boxShadow: '0 0 80px rgba(255, 96, 41, 0.2), inset 0 0 80px rgba(7, 9, 18, 0.96)',
-              background: 'radial-gradient(circle at 50% 10%, rgba(16, 20, 42, 0.45), #070912 62%)',
+              boxShadow: '0 0 80px rgba(182, 141, 69, 0.12), inset 0 0 80px rgba(8, 7, 6, 0.96)',
+              background: 'radial-gradient(circle at 50% 10%, rgba(29, 24, 17, 0.55), #080706 62%)',
             }}
           />
           <div
@@ -117,7 +140,7 @@ export const CosmosStage = memo(function CosmosStage({
             }`}
             style={{
               background:
-                'radial-gradient(circle, rgba(255,184,74,0.45) 0%, rgba(255,96,41,0.24) 38%, rgba(166,41,53,0.12) 56%, transparent 74%)',
+                'radial-gradient(circle, rgba(255,161,107,0.34) 0%, rgba(243,107,43,0.18) 38%, rgba(182,141,69,0.08) 58%, transparent 74%)',
             }}
           />
         </div>
@@ -127,7 +150,7 @@ export const CosmosStage = memo(function CosmosStage({
       <div
         className="absolute inset-x-0 top-0 h-28"
         style={{
-          background: 'linear-gradient(to bottom, rgba(7,9,18,0.82), transparent)',
+          background: 'linear-gradient(to bottom, rgba(8,7,6,0.86), transparent)',
         }}
       />
     </div>

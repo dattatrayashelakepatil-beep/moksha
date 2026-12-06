@@ -227,15 +227,20 @@ export class PhoenixFlightController {
     sceneId: SceneId,
     heroExitProgress: number,
     homePos: readonly [number, number, number],
-    isPhoenixVisible: boolean
+    isPhoenixVisible: boolean,
+    journeySecondaryWeight = 0
   ): FlightFrameOutput {
     const safeDt = Math.max(0.001, Math.min(dt, 0.05))
     const now = performance.now()
     const idleSec = (now - this.lastInputMs) * 0.001
     this.clipHoldTimer = Math.max(0, this.clipHoldTimer - safeDt)
 
-    // Determine whether full 3D cursor flight is active (Hero section before scroll burn-out)
-    const inHeroFlightZone = isPhoenixVisible && sceneId === 'hero' && heroExitProgress < 0.28
+    // Priority system: during the scroll-driven 3D flight journey, scroll owns the primary
+    // spline trajectory while cursor provides bounded secondary gaze & subtle hover sway.
+    // Outside the journey (Hero section), full 3D raycast cursor flight remains 100% intact.
+    const inJourney = journeySecondaryWeight > 0.001
+    const inHeroFlightZone =
+      !inJourney && isPhoenixVisible && sceneId === 'hero' && heroExitProgress < 0.28
     const inputFresh =
       (this.pointerActive && idleSec < 2.85) ||
       (this.touchActive && idleSec < 1.85) ||
@@ -245,11 +250,13 @@ export class PhoenixFlightController {
 
     const sceneWeight = !isPhoenixVisible
       ? 0.0
-      : inHeroFlightZone
-        ? 1.0
-        : sceneId === 'rebirth' || sceneId === 'excited'
-          ? 0.72
-          : 0.3
+      : inJourney
+        ? Math.min(0.45, journeySecondaryWeight * 2.1)
+        : inHeroFlightZone
+          ? 1.0
+          : sceneId === 'rebirth' || sceneId === 'excited'
+            ? 0.72
+            : 0.3
 
     const targetEngagement = inputFresh ? sceneWeight : 0.0
     const engageRate = targetEngagement > this.engagement ? 4.2 : 1.5

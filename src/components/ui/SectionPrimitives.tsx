@@ -13,8 +13,10 @@ interface ChapterHeaderProps {
 }
 
 /**
- * Standardised editorial chapter header used across MOKSHA X sections
- * to establish unmistakable typographic consistency while allowing bespoke section layouts.
+ * Standardised editorial chapter header built on the MOKSHA X Black & Gold identity:
+ * - Metadata index & kicker: IBM Plex Mono (#B68D45 Antique Gold index + #BEB08F Warm Sand label)
+ * - Section heading: Cormorant Garamond (#E4CC96 Champagne Gold)
+ * - Subtitle & aside: Manrope (#BEB08F Warm Sand)
  */
 export function ChapterHeader({
   index,
@@ -28,16 +30,14 @@ export function ChapterHeader({
   if (align === 'center') {
     return (
       <header className={`text-center max-w-3xl mx-auto ${className}`} data-reveal="up">
-        <div className="inline-flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.34em] uppercase text-amber-200/80 mb-4">
-          <span className="font-editorial text-amber-300/90">{index}</span>
-          <span className="w-6 h-px bg-amber-300/40" aria-hidden="true" />
+        <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-4">
+          <span className="text-[#B68D45] font-semibold tabular-nums">{index}</span>
+          <span className="w-6 h-px bg-[#80643B]/75" aria-hidden="true" />
           <span>{kicker}</span>
         </div>
-        <h2 className="font-editorial text-[clamp(1.85rem,4.4vw,3.45rem)] font-semibold leading-[1.1] tracking-[0.04em] text-[#f5efe6] text-balance">
-          {title}
-        </h2>
+        <h2 className="type-section text-[#E4CC96] text-balance">{title}</h2>
         {subtitle && (
-          <p className="mt-4 font-serif-body italic text-lg sm:text-2xl text-amber-100/80 leading-relaxed">
+          <p className="mt-4 type-body text-[#BEB08F] font-medium max-w-2xl mx-auto">
             {subtitle}
           </p>
         )}
@@ -48,18 +48,14 @@ export function ChapterHeader({
   if (align === 'left') {
     return (
       <header className={`max-w-3xl ${className}`} data-reveal="up">
-        <div className="inline-flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.34em] uppercase text-amber-200/80 mb-3.5">
-          <span className="font-editorial text-amber-300/90">{index}</span>
-          <span className="w-6 h-px bg-amber-300/40" aria-hidden="true" />
+        <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-3.5">
+          <span className="text-[#B68D45] font-semibold tabular-nums">{index}</span>
+          <span className="w-6 h-px bg-[#80643B]/75" aria-hidden="true" />
           <span>{kicker}</span>
         </div>
-        <h2 className="font-editorial text-[clamp(1.8rem,4.1vw,3.25rem)] font-semibold leading-[1.1] tracking-[0.04em] text-[#f5efe6] text-balance">
-          {title}
-        </h2>
+        <h2 className="type-section text-[#E4CC96] text-balance">{title}</h2>
         {subtitle && (
-          <p className="mt-3 text-xs sm:text-sm tracking-[0.24em] uppercase text-indigo-200/80">
-            {subtitle}
-          </p>
+          <p className="mt-3 type-meta text-[#9A8C70]">{subtitle}</p>
         )}
       </header>
     )
@@ -71,26 +67,22 @@ export function ChapterHeader({
       data-reveal="up"
     >
       <div className="lg:col-span-7 xl:col-span-8">
-        <div className="inline-flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.34em] uppercase text-amber-200/80 mb-3.5">
-          <span className="font-editorial text-amber-300/90">{index}</span>
-          <span className="w-7 h-px bg-amber-300/40" aria-hidden="true" />
+        <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-3.5">
+          <span className="text-[#B68D45] font-semibold tabular-nums">{index}</span>
+          <span className="w-7 h-px bg-[#80643B]/75" aria-hidden="true" />
           <span>{kicker}</span>
         </div>
-        <h2 className="font-editorial text-[clamp(1.85rem,4.3vw,3.4rem)] font-semibold leading-[1.09] tracking-[0.04em] text-[#f5efe6] text-balance">
-          {title}
-        </h2>
+        <h2 className="type-section text-[#E4CC96] text-balance">{title}</h2>
         {subtitle && (
-          <p className="mt-3 font-serif-body italic text-lg sm:text-xl text-amber-100/80">
-            {subtitle}
-          </p>
+          <p className="mt-3 type-body text-[#BEB08F] font-medium">{subtitle}</p>
         )}
       </div>
 
       {aside && (
         <div className="lg:col-span-5 xl:col-span-4 lg:pb-1">
-          <div className="border-l border-amber-300/25 pl-4 sm:pl-5 text-sm text-[#c9c5bc]/85 leading-relaxed">
+          <p className="text-sm sm:text-[15px] text-[#BEB08F] leading-[1.7] max-w-[42ch]">
             {aside}
-          </div>
+          </p>
         </div>
       )}
     </header>
@@ -111,8 +103,8 @@ interface ChapterRailProps {
 }
 
 /**
- * Refined desktop-only vertical editorial chapter rail (xl+ screens)
- * giving instant spatial orientation across the 9-chapter festival experience.
+ * Desktop vertical chapter progress rail using Warm Sand defaults, Muted Bronze hairlines,
+ * and Antique Gold active states.
  */
 export function ChapterRail({ activeScene, onNavigate }: ChapterRailProps) {
   return (
@@ -132,27 +124,27 @@ export function ChapterRail({ activeScene, onNavigate }: ChapterRailProps) {
             className="group flex items-center gap-2.5 py-1 cursor-pointer focus-visible:outline-none"
           >
             <span
-              className={`text-[9px] tracking-[0.24em] uppercase transition-all duration-300 ${
+              className={`font-mono-meta text-[10px] tracking-[0.16em] uppercase transition-all duration-300 ${
                 isActive
-                  ? 'opacity-100 translate-x-0 text-amber-200'
-                  : 'opacity-0 translate-x-1.5 text-slate-400 group-hover:opacity-100 group-hover:translate-x-0'
+                  ? 'opacity-100 translate-x-0 text-[#E4CC96]'
+                  : 'opacity-0 translate-x-1.5 text-[#9A8C70] group-hover:opacity-100 group-hover:translate-x-0'
               }`}
             >
               {item.shortLabel}
             </span>
             <span
-              className={`font-editorial text-[9px] tracking-[0.14em] transition-colors ${
-                isActive ? 'text-amber-300' : 'text-slate-500 group-hover:text-slate-300'
+              className={`font-mono-meta text-[10px] tracking-[0.12em] transition-colors ${
+                isActive ? 'text-[#B68D45] font-semibold' : 'text-[#9A8C70] group-hover:text-[#E4CC96]'
               }`}
             >
               {item.roman}
             </span>
             <span
               aria-hidden="true"
-              className={`h-px transition-all duration-300 ${
+              className={`h-[1.5px] transition-all duration-300 ${
                 isActive
-                  ? 'w-7 bg-gradient-to-r from-amber-400 to-amber-100'
-                  : 'w-2.5 bg-white/25 group-hover:w-5 group-hover:bg-amber-300/60'
+                  ? 'w-7 bg-[#B68D45]'
+                  : 'w-2.5 bg-[#80643B]/45 group-hover:w-5 group-hover:bg-[#B68D45]/80'
               }`}
             />
           </button>

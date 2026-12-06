@@ -1,5 +1,8 @@
 {
   "name": "MOKSHA X · The 10th Edition | NIT Agartala",
   "description": "MOKSHA X — The 10th Edition of the Annual Socio-Cultural Festival of NIT Agartala. A Decade of Culture. A New Era Rises.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

@@ -40,7 +40,7 @@ export const OdometerReel = forwardRef<OdometerReelHandle, DigitReelProps>(
 
     return (
       <span
-        className={`relative inline-block overflow-hidden align-top leading-none select-none tabular-nums ${className}`}
+        className={`relative inline-block overflow-hidden align-top leading-none select-none lining-nums tabular-nums ${className}`}
         style={{ height: '1.12em' }}
       >
         <span
@@ -108,80 +108,86 @@ export const EditionDateOdometer = forwardRef<EditionDateOdometerHandle, Edition
     }))
 
     return (
-      <div className="relative py-8 sm:py-10 lg:py-12 border-y border-amber-300/22 bg-[#040614]/65 px-5 sm:px-8 lg:px-10 rounded-2xl">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+      <div className="relative py-10 sm:py-12 border-y border-[#80643B]/32">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
           {/* Left: Scroll-Controlled Edition Counter -> X */}
           <div className="lg:col-span-6 flex flex-col gap-3">
-            <div className="flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.32em] uppercase text-amber-200/80">
-              <span className="font-editorial text-amber-300">02</span>
-              <span className="w-6 h-px bg-amber-300/40" aria-hidden="true" />
+            <div className="flex items-center gap-3 type-meta text-[#BEB08F]">
+              <span className="text-[#B68D45] font-semibold">01</span>
               <span>Edition Counter · I to X</span>
             </div>
 
             <div className="flex items-baseline gap-3 sm:gap-5 flex-wrap pt-1">
-              <div className="font-editorial text-[clamp(2.6rem,6.8vw,4.85rem)] font-semibold tracking-wider text-[#f5efe6] flex items-center">
+              <div className="font-display text-[clamp(3.25rem,7.6vw,5.75rem)] font-semibold tracking-[-0.015em] text-[#E4CC96] flex items-center">
                 <OdometerReel
                   ref={d0Ref}
                   chars={['0', '0', '0', '1']}
-                  className="min-w-[0.72em]"
+                  className="min-w-[0.68em]"
                 />
                 <OdometerReel
                   ref={d1Ref}
                   chars={['1', '5', '8', '9', '0']}
-                  className="min-w-[0.72em]"
-                  glyphClassName="text-[#fff3cf]"
+                  className="min-w-[0.68em]"
+                  glyphClassName="text-[#E4CC96]"
                 />
               </div>
 
-              <span className="text-white/25 font-serif-body italic text-3xl sm:text-5xl select-none">
+              <span className="text-[#80643B]/55 font-display font-medium text-3xl sm:text-5xl select-none">
                 /
               </span>
 
-              <div className="font-display text-[clamp(2.6rem,6.8vw,4.85rem)] font-bold flex items-center">
+              <div className="font-display text-[clamp(3.25rem,7.6vw,5.75rem)] font-semibold flex items-center">
                 <OdometerReel
                   ref={romanRef}
                   chars={['I', 'V', 'VIII', 'IX', 'X']}
                   className="min-w-[1.35em]"
-                  glyphClassName="gold-text-gradient"
+                  glyphClassName="gold-foil-text font-bold"
                 />
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#c9c5bc]/80 max-w-md leading-relaxed">
-              Ten editions of NIT Agartala&apos;s annual socio-cultural flagship culminating in{' '}
-              <span className="text-[#fff3cf] font-medium">MOKSHA X</span>.
+            <p className="text-sm sm:text-[15px] text-[#BEB08F] max-w-[40ch] leading-relaxed">
+              Ten editions of NIT Agartala&apos;s annual cultural flagship.
             </p>
           </div>
 
-          {/* Right: Mechanical Date Odometer */}
-          <div className="lg:col-span-6 pt-6 lg:pt-0 border-t lg:border-t-0 lg:border-l border-white/10 lg:pl-10 flex flex-col gap-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] tracking-[0.28em] uppercase">
-              <span className="text-indigo-200/80">
-                Festival Calendar · {isConfirmed ? 'Official Dates' : 'Schedule'}
+          {/* Right: Mechanical Date Odometer — Unboxed Inline Typography */}
+          <div className="lg:col-span-6 pt-8 lg:pt-0 border-t lg:border-t-0 border-[#80643B]/28 lg:pl-8 flex flex-col gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 type-meta">
+              <span className="text-[#9A8C70]">
+                {isConfirmed ? 'Official Festival Dates' : 'Festival Schedule'}
               </span>
-              <span className="text-amber-300/90">
+              <span className="text-[#B68D45] font-semibold">
                 {isConfirmed ? 'Confirmed' : 'To Be Announced'}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3.5 font-editorial">
-              <div className="rounded-lg bg-[#02030b]/80 border border-white/12 px-3.5 py-2 text-[clamp(1.2rem,3.2vw,2rem)] text-amber-100">
+            <div className="flex flex-wrap items-baseline gap-3 sm:gap-4 font-mono-meta font-semibold text-[clamp(1.6rem,3.6vw,2.6rem)] tracking-[-0.02em] pt-1">
+              <span className="text-[#E4CC96]">
                 <OdometerReel
                   ref={dayRef}
                   chars={['00', '••', dayDisplay]}
                   className="min-w-[2.1em]"
                 />
-              </div>
+              </span>
 
-              <div className="rounded-lg bg-[#02030b]/80 border border-white/12 px-3.5 py-2 text-[clamp(1.2rem,3.2vw,2rem)] text-amber-200">
+              <span className="text-[#80643B]/60 select-none" aria-hidden="true">
+                /
+              </span>
+
+              <span className="text-[#BEB08F]">
                 <OdometerReel
                   ref={monthRef}
                   chars={['---', 'MON', isConfirmed ? monthDisplay : 'TBA']}
-                  className="min-w-[2.3em]"
+                  className="min-w-[2.2em]"
                 />
-              </div>
+              </span>
 
-              <div className="rounded-lg bg-[#02030b]/80 border border-amber-300/35 px-3.5 py-2 text-[clamp(1.2rem,3.2vw,2rem)] text-[#fff3cf] flex items-center">
+              <span className="text-[#80643B]/60 select-none" aria-hidden="true">
+                /
+              </span>
+
+              <span className="text-[#E4CC96] inline-flex items-center">
                 <OdometerReel
                   chars={['2', yearChars[0]]}
                   initialProgress={1}
@@ -201,15 +207,15 @@ export const EditionDateOdometer = forwardRef<EditionDateOdometerHandle, Edition
                   ref={y3Ref}
                   chars={['4', '5', yearChars[3]]}
                   className="min-w-[0.72em]"
-                  glyphClassName="text-amber-300"
+                  glyphClassName="text-[#B68D45]"
                 />
-              </div>
+              </span>
             </div>
 
-            <p className="text-xs text-[#8b91a6] leading-relaxed">
+            <p className="text-sm text-[#9A8C70] leading-relaxed max-w-[44ch]">
               {isConfirmed
-                ? 'Official festival calendar confirmed for the NIT Agartala campus.'
-                : 'Official festival dates will be published upon announcement by Gymkhana & BCC, NIT Agartala.'}
+                ? 'NIT Agartala Campus · Jirania, Tripura.'
+                : 'Published soon by Gymkhana & Board of Cultural Committee, NIT Agartala.'}
             </p>
           </div>
         </div>

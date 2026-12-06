@@ -115,6 +115,17 @@ interface MaterialTuningProfile {
  */
 export function getPhoenixMaterialProfile(materialName: string): MaterialTuningProfile {
   switch (materialName) {
+    case 'MKX_Phoenix_V2_Plumage':
+      return {
+        fireWeight: 0.76,
+        rimWeight: 0.88,
+        sheenWeight: 0.96,
+        isSculptedFeather: false,
+        doubleSided: true,
+        envMapIntensity: 1.42,
+        emissiveIntensity: 0.95,
+        crimsonGrade: 0.14,
+      }
     case 'MKX_Imperial_Crest':
       return {
         fireWeight: 0.96,
@@ -416,33 +427,34 @@ export function injectBurnDissolveIntoMaterial(
           if (vaneMask < mix(0.06, 0.22, 1.0 - tipShape) && vFeatherUv.y > 0.10) discard;
 
           float barbStriation = sin(vFeatherUv.y * 86.0 - centerDist * 26.0) * 0.5 + 0.5;
-          float rachisShaft = exp(-pow(centerDist * 6.8, 2.0)) * (1.0 - vFeatherUv.y * 0.35);
+          float rachisD = centerDist * 6.8;
+          float rachisShaft = exp(-(rachisD * rachisD)) * (1.0 - vFeatherUv.y * 0.35);
 
-          vec3 darkBurgundy = vec3(0.15, 0.028, 0.052);
-          vec3 deepCrimson = vec3(0.56, 0.095, 0.115);
-          vec3 moltenCopper = vec3(0.76, 0.36, 0.13);
-          vec3 antiqueGold = vec3(0.98, 0.68, 0.24);
+          vec3 darkObsidian = vec3(0.10, 0.024, 0.028);
+          vec3 deepCrimson = vec3(0.46, 0.088, 0.078);
+          vec3 moltenCopper = vec3(0.76, 0.30, 0.095);
+          vec3 phoenixAmber = vec3(0.95, 0.54, 0.16);
 
-          vec3 featherCol = mix(darkBurgundy, deepCrimson, smoothstep(0.0, 0.44, vFeatherUv.y));
-          featherCol = mix(featherCol, moltenCopper, smoothstep(0.32, 0.78, vFeatherUv.y) * (0.58 + 0.42 * barbStriation));
-          featherCol = mix(featherCol, antiqueGold, smoothstep(0.66, 0.98, vFeatherUv.y) * 0.82 + rachisShaft * 0.38);
+          vec3 featherCol = mix(darkObsidian, deepCrimson, smoothstep(0.0, 0.42, vFeatherUv.y));
+          featherCol = mix(featherCol, moltenCopper, smoothstep(0.30, 0.76, vFeatherUv.y) * (0.58 + 0.42 * barbStriation));
+          featherCol = mix(featherCol, phoenixAmber, smoothstep(0.68, 0.98, vFeatherUv.y) * 0.78 + rachisShaft * 0.32);
           diffuseColor.rgb = featherCol;
         } else if (uCrimsonGrade > 0.01) {
           float ext = smoothstep(0.32, 2.45, length(vec3(cRelMap.x * 0.92, cRelMap.y * 0.55, min(cRelMap.z, 0.0) * 0.88)));
           float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 darkBurgundy = vec3(0.14, 0.028, 0.05);
-          vec3 deepCrimson = vec3(0.60, 0.105, 0.125);
-          vec3 moltenCopper = vec3(0.78, 0.38, 0.135);
-          vec3 antiqueGold = vec3(0.96, 0.69, 0.28);
+          vec3 darkObsidian = vec3(0.095, 0.022, 0.025);
+          vec3 deepCrimson = vec3(0.48, 0.092, 0.082);
+          vec3 moltenCopper = vec3(0.76, 0.31, 0.095);
+          vec3 phoenixAmber = vec3(0.94, 0.54, 0.17);
 
-          vec3 graded = mix(darkBurgundy, deepCrimson, smoothstep(0.08, 0.52, lum));
-          graded = mix(graded, moltenCopper, smoothstep(0.46, 0.82, lum) * (0.50 + 0.50 * ext));
-          graded = mix(graded, antiqueGold, smoothstep(0.78, 0.99, lum) * (0.38 + 0.62 * ext));
+          vec3 graded = mix(darkObsidian, deepCrimson, smoothstep(0.08, 0.52, lum));
+          graded = mix(graded, moltenCopper, smoothstep(0.44, 0.80, lum) * (0.48 + 0.52 * ext));
+          graded = mix(graded, phoenixAmber, smoothstep(0.76, 0.99, lum) * (0.36 + 0.64 * ext));
 
-          // Micro feather-vane tonal variation for rich close-up tactile plumage
-          float featherMicro = snoise3D(cRelMap * 13.0) * 0.13;
-          graded *= (0.94 + featherMicro);
-          diffuseColor.rgb = mix(diffuseColor.rgb, graded, uCrimsonGrade * 0.80);
+          // Fast analytic feather-barb micro-variation (replaces extra per-fragment 3D Simplex evaluation)
+          float featherMicro = sin(cRelMap.x * 26.0 + cRelMap.z * 18.0) * cos(cRelMap.y * 22.0) * 0.085;
+          graded *= (0.93 + featherMicro);
+          diffuseColor.rgb = mix(diffuseColor.rgb, graded, uCrimsonGrade * 0.84);
         }`
       )
       .replace(
@@ -450,85 +462,92 @@ export function injectBurnDissolveIntoMaterial(
         `#include <emissivemap_fragment>
         vec3 chestRelPos = vBurnLocalPos - uChestCenter;
         float radDist = length(chestRelPos);
-        float awaken = clamp(uAwakenGlow, 0.0, 1.35);
+        float awaken = clamp(uAwakenGlow, 0.0, 1.25);
 
         // 0) Expressive Raptor Eye Ignition & Translucent Amber Beak Tip Gleam
         if (uIsEye > 0.5) {
           float eyePulse = 0.92 + 0.08 * sin(uBurnTime * 3.8);
-          totalEmissiveRadiance *= (0.28 + 0.85 * awaken);
-          totalEmissiveRadiance += vec3(1.85, 1.05, 0.22) * smoothstep(0.15, 1.0, awaken) * eyePulse;
+          totalEmissiveRadiance *= (0.28 + 0.72 * awaken);
+          totalEmissiveRadiance += vec3(1.55, 0.74, 0.16) * smoothstep(0.15, 1.0, awaken) * eyePulse;
         }
         if (uIsBeak > 0.5) {
           float beakTip = smoothstep(0.18, 0.42, chestRelPos.z);
-          totalEmissiveRadiance += vec3(0.78, 0.42, 0.10) * beakTip * (0.22 + 0.48 * awaken);
+          totalEmissiveRadiance += vec3(0.58, 0.28, 0.07) * beakTip * (0.18 + 0.38 * awaken);
         }
 
-        // 1) Dual-tone Crimson-to-Antique-Gold Fresnel rim, Subsurface Feather Backlight & Animated Light Sweep
+        // 1) Controlled Phoenix-Orange & Ivory-Edge Fresnel Rim, Subsurface Feather Backlight & Light Sweep
         #ifndef FLAT_SHADED
         if (uMatRimWeight > 0.01 || uMatSheenWeight > 0.01) {
           vec3 nRim = normalize(vNormal);
           vec3 vRim = normalize(vViewPosition);
           float ndv = abs(dot(nRim, vRim));
-          float fresnel = pow(1.0 - ndv, 2.35);
+          float fresnel = pow(max(0.0001, 1.0 - ndv), 2.55);
           float tipBias = smoothstep(0.28, 2.25, radDist);
 
-          vec3 crimsonRim = vec3(0.76, 0.14, 0.17);
-          vec3 goldRim = vec3(1.28, 0.68, 0.20);
-          vec3 rimHue = mix(crimsonRim, goldRim, tipBias);
-          totalEmissiveRadiance += rimHue * fresnel * uMatRimWeight * (0.34 + 0.46 * uFireIntensity + 0.28 * awaken);
+          vec3 crimsonRim = vec3(0.62, 0.14, 0.09);
+          vec3 orangeRim = vec3(1.05, 0.46, 0.14);
+          vec3 rimHue = mix(crimsonRim, orangeRim, tipBias);
+          totalEmissiveRadiance += rimHue * fresnel * uMatRimWeight * (0.22 + 0.30 * uFireIntensity + 0.18 * awaken);
 
-          // Warm subsurface scattering glow through thin flight/crest feathers (visible even with fire off)
+          // Restrained subsurface scattering glow through thin flight/crest feathers
           if (uIsSculptedFeather > 0.5 || uMatFireWeight > 0.55) {
-            float sss = pow(1.0 - ndv, 1.6) * (0.22 + 0.78 * tipBias);
-            totalEmissiveRadiance += vec3(0.88, 0.34, 0.08) * sss * (0.18 + 0.26 * awaken);
+            float sss = pow(max(0.0001, 1.0 - ndv), 1.8) * (0.20 + 0.80 * tipBias);
+            totalEmissiveRadiance += vec3(0.72, 0.24, 0.05) * sss * (0.11 + 0.16 * awaken);
           }
 
-          // Animated golden-crimson metallic light sweep gliding along wings & body
+          // Animated molten-copper metallic light sweep gliding along wings & body
           if (uMatSheenWeight > 0.01) {
             float sweepCoord = chestRelPos.x * 0.58 - chestRelPos.z * 0.72 + chestRelPos.y * 0.35;
             float sweepPhase = fract(uBurnTime * 0.16);
             float sweepPos = mix(-2.6, 2.8, sweepPhase);
-            float sweepWave = exp(-pow((sweepCoord - sweepPos) * 1.45, 2.0));
-            float glance = pow(1.0 - abs(ndv - 0.32), 3.0);
-            vec3 sheenCol = mix(vec3(1.18, 0.38, 0.16), vec3(1.68, 1.12, 0.46), 0.55 + 0.45 * tipBias);
-            totalEmissiveRadiance += sheenCol * sweepWave * glance * uMatSheenWeight * (0.24 + 0.34 * uWingEnergy + 0.22 * awaken);
+            float sweepDelta = (sweepCoord - sweepPos) * 1.45;
+            float sweepWave = exp(-(sweepDelta * sweepDelta));
+            float glanceBase = max(0.0, 1.0 - abs(ndv - 0.32));
+            float glance = glanceBase * glanceBase * glanceBase;
+            vec3 sheenCol = mix(vec3(0.92, 0.28, 0.10), vec3(1.28, 0.68, 0.26), 0.55 + 0.45 * tipBias);
+            totalEmissiveRadiance += sheenCol * sweepWave * glance * uMatSheenWeight * (0.18 + 0.24 * uWingEnergy + 0.16 * awaken);
 
             // Dynamic firelight under-bounce illuminating chest & lower wing plumage
             float ventralGlow = smoothstep(0.35, -0.45, nRim.y) * smoothstep(2.4, 0.1, radDist);
-            totalEmissiveRadiance += vec3(0.82, 0.26, 0.06) * ventralGlow * uMatSheenWeight * uFireIntensity * 0.24;
+            totalEmissiveRadiance += vec3(0.62, 0.18, 0.04) * ventralGlow * uMatSheenWeight * uFireIntensity * 0.16;
           }
         }
         #endif
 
         // 2) Living incandescent fire veins along crown crest, outer wing primaries, & tail ribbons
+        // Single 3D Simplex sample + analytic harmonic flicker keeps plumage sculptural and GPU-fast
         if (uMatFireWeight > 0.01 && uFireIntensity > 0.005) {
           float spanMetric = length(vec3(chestRelPos.x * 0.92, chestRelPos.y * 0.48, min(chestRelPos.z, 0.0) * 0.95));
           float tipFactor = uIsSculptedFeather > 0.5
             ? smoothstep(0.42, 0.98, vFeatherUv.y)
-            : smoothstep(0.52, 2.35, spanMetric);
-          float heartGlow = exp(-radDist * 2.35) * (0.18 + 0.65 * uEntryEnergy);
+            : smoothstep(0.56, 2.35, spanMetric);
+          float heartGlow = exp(-radDist * 2.65) * (0.10 + 0.48 * uEntryEnergy);
 
-          float veinFlow = snoise3D(chestRelPos * 4.6 + vec3(0.0, -uBurnTime * 2.2, uBurnTime * 1.5)) * 0.5 + 0.5;
-          float emberFlicker = snoise3D(chestRelPos * 9.8 - vec3(uBurnTime * 1.3, uBurnTime * 2.9, 0.0)) * 0.5 + 0.5;
-          float veinMask = smoothstep(0.36, 0.86, veinFlow) * (0.22 + 0.78 * tipFactor);
-          float pulse = (0.78 + 0.22 * sin(uBurnTime * 4.6 + spanMetric * 2.4)) + uWingEnergy * 0.52;
-          float crestBoost = uIsCrest > 0.5 ? (0.45 + 0.85 * awaken) : 1.0;
+          float veinFlow = snoise3D(chestRelPos * 4.5 + vec3(0.0, -uBurnTime * 2.1, uBurnTime * 1.4)) * 0.5 + 0.5;
+          float emberFlicker = clamp(
+            veinFlow * 0.68 + 0.32 * (0.5 + 0.5 * sin(chestRelPos.x * 11.0 - uBurnTime * 5.4 + chestRelPos.z * 9.0)),
+            0.0,
+            1.0
+          );
+          float veinMask = smoothstep(0.42, 0.88, veinFlow) * (0.20 + 0.80 * tipFactor);
+          float pulse = (0.78 + 0.22 * sin(uBurnTime * 4.6 + spanMetric * 2.4)) + uWingEnergy * 0.42;
+          float crestBoost = uIsCrest > 0.5 ? (0.42 + 0.72 * awaken) : 1.0;
 
-          vec3 crimsonFlame = vec3(0.94, 0.16, 0.12);
-          vec3 emberOrange = vec3(1.38, 0.50, 0.10);
-          vec3 moltenCore = vec3(1.95, 1.32, 0.54);
+          vec3 crimsonFlame = vec3(0.76, 0.14, 0.07);
+          vec3 emberOrange = vec3(1.08, 0.36, 0.08);
+          vec3 moltenCore = vec3(1.42, 0.78, 0.28);
           vec3 fireTint = mix(crimsonFlame, emberOrange, tipFactor);
-          fireTint = mix(fireTint, moltenCore, smoothstep(0.64, 0.95, emberFlicker) * tipFactor);
+          fireTint = mix(fireTint, moltenCore, smoothstep(0.68, 0.96, emberFlicker) * tipFactor);
 
-          float glowBoost = uMatFireWeight * uFireIntensity * pulse * crestBoost * (heartGlow + (0.16 + 0.86 * veinMask) * tipFactor);
-          totalEmissiveRadiance += fireTint * clamp(glowBoost, 0.0, 1.88);
+          float glowBoost = uMatFireWeight * uFireIntensity * pulse * crestBoost * (heartGlow + (0.12 + 0.68 * veinMask) * tipFactor);
+          totalEmissiveRadiance += fireTint * clamp(glowBoost, 0.0, 0.92);
         }
 
         // 3) Luminous Scene-5 Entry Portal Energy Surge across chest & inner wing arch
         if (uEntryEnergy > 0.01) {
           float portalCore = exp(-radDist * 1.15);
-          vec3 portalFlame = mix(vec3(1.85, 0.58, 0.12), vec3(2.9, 2.05, 0.82), portalCore);
-          totalEmissiveRadiance += portalFlame * uEntryEnergy * (0.45 + 1.15 * portalCore);
+          vec3 portalFlame = mix(vec3(1.45, 0.42, 0.09), vec3(2.25, 1.38, 0.52), portalCore);
+          totalEmissiveRadiance += portalFlame * uEntryEnergy * (0.38 + 0.92 * portalCore);
         }`
       )
       .replace(

@@ -31,6 +31,13 @@ import {
 } from './phoenixAnatomyUpgrade'
 import { createProceduralPhoenix, type ProceduralPhoenixHandle } from './proceduralPhoenix'
 import { getComposition, resolveViewportTier } from './sceneCompositions'
+import {
+  projectSpatialCardsToViewport,
+  sampleFlightTimeline,
+  type FlightSample,
+  type ProjectedSpatialCard,
+} from './CinematicFlightTimeline'
+import { MultidimensionalRealms } from './MultidimensionalRealms'
 import type {
   EngineLoadState,
   PhoenixAssetConfig,
@@ -78,6 +85,7 @@ function detectSoftwareRendererFromGl(gl: WebGLRenderingContext | WebGL2Renderin
 
 function createMediaOverlayMaterial(lumaThreshold: number, lumaSoftness: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaMediaOverlay',
     transparent: true,
     depthWrite: false,
     uniforms: {
@@ -98,7 +106,6 @@ function createMediaOverlayMaterial(lumaThreshold: number, lumaSoftness: number)
       }
     `,
     fragmentShader: /* glsl */ `
-      precision highp float;
       varying vec2 vUv;
       varying vec3 vLocalPos;
 
@@ -149,6 +156,8 @@ export interface ScrollEngineState {
   inRebirthZone?: boolean
   introProgress?: number
   inIntroZone?: boolean
+  journeyProgress?: number
+  inJourneyZone?: boolean
 }
 
 // Module-scope scratch math objects (zero per-frame GC allocations)
@@ -156,6 +165,9 @@ const _axisX = new THREE.Vector3(1, 0, 0)
 const _axisZ = new THREE.Vector3(0, 0, 1)
 const _qDeltaA = new THREE.Quaternion()
 const _qDeltaB = new THREE.Quaternion()
+const _qJourneyTarget = new THREE.Quaternion()
+const _qJourneyTilt = new THREE.Quaternion()
+const _eJourneyTilt = new THREE.Euler(0, 0, 0, 'XYZ')
 const _projPos = new THREE.Vector3()
 const _phoenixWorldPos = new THREE.Vector3()
 
@@ -205,6 +217,7 @@ export class PhoenixEngine {
   private fireEffects: PhoenixFireEffects | null = null
   private particleAssembly: PhoenixParticleAssembly | null = null
   private portalTunnel: PhoenixPortalTunnel | null = null
+  private realms: MultidimensionalRealms | null = null
   private cosmicDistortion: CosmicPointerDistortion
   private flightController: PhoenixFlightController
   private lastFlightFrame: FlightFrameOutput | null = null
@@ -236,6 +249,13 @@ export class PhoenixEngine {
   private inRebirthZone = false
   private introProgress = 1
   private inIntroZone = false
+  private journeyProgress = 0
+  private inJourneyZone = false
+  private currentJourneySample: FlightSample | null = null
+  private currentJourneyQuat = new THREE.Quaternion()
+  private currentCameraRoll = 0
+  private journeyQuatInitialized = false
+  private projectedCardsBuffer: ProjectedSpatialCard[] = []
   private prevScrollProgress = 0
   private scrollVelocity = 0
 
@@ -281,6 +301,11 @@ export class PhoenixEngine {
   private onDiagnostics?: (diag: PhoenixEngineDiagnostics) => void
   private onAudioTelemetry?: (frame: AudioTelemetryFrame) => void
   private onLoadProgress?: (state: EngineLoadState) => void
+  private onSpatialCardsUpdate?: (
+    cards: readonly ProjectedSpatialCard[],
+    journeyProgress: number,
+    inJourneyZone: boolean
+  ) => void
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -288,7 +313,12 @@ export class PhoenixEngine {
     onFallback: () => void,
     onDiagnostics?: (diag: PhoenixEngineDiagnostics) => void,
     onAudioTelemetry?: (frame: AudioTelemetryFrame) => void,
-    onLoadProgress?: (state: EngineLoadState) => void
+    onLoadProgress?: (state: EngineLoadState) => void,
+    onSpatialCardsUpdate?: (
+      cards: readonly ProjectedSpatialCard[],
+      journeyProgress: number,
+      inJourneyZone: boolean
+    ) => void
   ) {
     this.canvas = canvas
     this.config = config
@@ -296,6 +326,7 @@ export class PhoenixEngine {
     this.onDiagnostics = onDiagnostics
     this.onAudioTelemetry = onAudioTelemetry
     this.onLoadProgress = onLoadProgress
+    this.onSpatialCardsUpdate = onSpatialCardsUpdate
     this.viewportTier = resolveViewportTier(window.innerWidth, window.innerHeight)
     this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     this.qualityTier = this.viewportTier === 'mobile' ? 'balanced' : 'high'
@@ -310,33 +341,37 @@ export class PhoenixEngine {
       this.prefersReducedMotion
     )
 
-    this.inIntroZone = !this.prefersReducedMotion && window.scrollY < 40
-    this.introProgress = this.inIntroZone ? 0 : 1
+    // Initialize cleanly at Chapter 1 (The Awakening) when loading at top of page
+    this.inJourneyZone = !this.prefersReducedMotion && window.scrollY < 80
+    this.journeyProgress = this.inJourneyZone ? 0 : 1
+    this.inIntroZone = false
+    this.introProgress = 1
 
     const initComp = getComposition('hero', this.viewportTier)
     this.currentComp = this.cloneComp(initComp)
     this.desiredComp = this.cloneComp(initComp)
-    if (this.inIntroZone) {
-      const isMob = this.viewportTier === 'mobile'
-      const isTab = this.viewportTier === 'tablet'
-      this.currentComp.phoenixPos = [0, isMob ? 0.16 : 0.04, 0]
-      this.currentComp.phoenixRot = [-0.06, 0.32, -0.06]
-      this.currentComp.phoenixScale = isMob ? 0.68 : isTab ? 0.84 : 0.96
-      this.currentComp.cameraPos = [0, 0.14, isMob ? 11.9 : isTab ? 11.4 : 11.1]
-      this.currentComp.cameraLookAt = [0, isMob ? 0.22 : 0.1, 0]
-      this.currentComp.cameraFov = isMob ? 46 : isTab ? 43 : 39
-      this.currentComp.dissolve = 1.0
-      this.currentComp.universeBrightness = 0.62
-      this.currentComp.solarIntensity = 0.16
-      this.currentComp.planetIntensity = 0.18
-      this.currentComp.emberGather = 0.78
+    if (this.inJourneyZone) {
+      const sample = sampleFlightTimeline(0, this.viewportTier)
+      this.currentJourneySample = sample
+      this.currentComp.phoenixPos = [...sample.phoenixPos]
+      this.currentComp.phoenixScale = sample.phoenixScale
+      this.currentComp.cameraPos = [...sample.cameraPos]
+      this.currentComp.cameraLookAt = [...sample.cameraLookAt]
+      this.currentComp.cameraFov = sample.cameraFov
+      this.currentComp.dissolve = 0
+      this.currentComp.universeBrightness = sample.universeBrightness
+      this.currentComp.solarIntensity = sample.solarIntensity
+      this.currentComp.emberIntensity = sample.emberIntensity
+      this.currentJourneyQuat.set(...sample.phoenixQuat)
+      this.journeyQuatInitialized = true
     }
 
     if (!window.WebGLRenderingContext) {
       this.assetStatus = 'fallback'
       this.emitLoadProgress({
         progress: 100,
-        stage: 'Entering ambient universe',
+        stage: 'Preparing the experience',
+        phase: 'ready',
         ready: true,
         error: null,
         usedFallback: true,
@@ -348,7 +383,8 @@ export class PhoenixEngine {
     try {
       this.emitLoadProgress({
         progress: 6,
-        stage: 'Initializing WebGL cosmos',
+        stage: 'Awakening the cosmos',
+        phase: 'void',
         ready: false,
         error: null,
       })
@@ -356,7 +392,8 @@ export class PhoenixEngine {
       this.initCosmos()
       this.emitLoadProgress({
         progress: 14,
-        stage: 'Summoning the MOKSHA X Phoenix',
+        stage: 'Gathering celestial energy',
+        phase: 'energy',
         ready: false,
         error: null,
       })
@@ -368,7 +405,8 @@ export class PhoenixEngine {
       this.assetStatus = 'fallback'
       this.emitLoadProgress({
         progress: 100,
-        stage: 'Entering ambient universe',
+        stage: 'Preparing the experience',
+        phase: 'ready',
         ready: true,
         error: null,
         usedFallback: true,
@@ -441,11 +479,16 @@ export class PhoenixEngine {
     this.renderer.toneMappingExposure = 1.08
 
     this.scene = new THREE.Scene()
-    this.camera = new THREE.PerspectiveCamera(this.currentComp.cameraFov, w / h, 0.1, 80)
+    this.camera = new THREE.PerspectiveCamera(this.currentComp.cameraFov, w / h, 0.1, 260)
     this.camera.position.set(...this.currentComp.cameraPos)
     this.camera.lookAt(...this.currentComp.cameraLookAt)
 
-    // Studio IBL environment for rich crimson-copper-gold feather specular depth
+    // Mount Multidimensional 3D Flight Realms (Ember Corridor, Feather Monoliths, Spatial Passage, Final Expanse)
+    this.realms = new MultidimensionalRealms(this.viewportTier, this.qualityTier)
+    this.realms.setPixelRatio(dpr)
+    this.scene.add(this.realms.group)
+
+    // Studio IBL environment for rich copper-gold feather specular depth
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer)
       const roomEnv = new RoomEnvironment()
@@ -458,23 +501,23 @@ export class PhoenixEngine {
       console.warn('[PhoenixEngine] RoomEnvironment IBL skipped:', err)
     }
 
-    // Cinematic 6-point lighting rig calibrated for Obsidian / Burgundy / Crimson / Molten Gold contrast
+    // Cinematic 6-point lighting rig calibrated for Midnight Forest / Antique Gold / Phoenix Fire contrast
     // + dedicated soft Facial Key Catchlight so raptor skull, hooked beak & glowing eyes stay razor-crisp
-    const hemiLight = new THREE.HemisphereLight('#3b4f96', '#330f18', 0.76)
-    const keyLight = new THREE.DirectionalLight('#ffcf8c', 2.65)
+    const hemiLight = new THREE.HemisphereLight('#1a5230', '#2b140a', 0.82)
+    const keyLight = new THREE.DirectionalLight('#f2d49b', 2.65)
     keyLight.position.set(4.5, 5.8, 5.0)
 
-    const facialCatchlight = new THREE.DirectionalLight('#ffe8c6', 1.15)
+    const facialCatchlight = new THREE.DirectionalLight('#f5e5c4', 1.12)
     facialCatchlight.position.set(1.1, 2.3, 6.4)
 
-    const rimLight = new THREE.DirectionalLight('#5c72cc', 1.7)
-    rimLight.position.set(-5.2, -1.2, -4.6)
+    const rimLight = new THREE.DirectionalLight('#d3ba7a', 1.65)
+    rimLight.position.set(-5.2, 1.4, -4.6)
 
-    const warmFill = new THREE.DirectionalLight('#ff6029', 1.28)
+    const warmFill = new THREE.DirectionalLight('#e86224', 1.25)
     warmFill.position.set(0.2, -3.6, 3.8)
     this.warmFillLight = warmFill
 
-    const coreFire = new THREE.PointLight('#ff7b29', 1.65, 9.0, 1.65)
+    const coreFire = new THREE.PointLight('#ff7b29', 1.65, 11.0, 1.55)
     coreFire.position.set(0, 0, 1.0)
     this.coreFireLight = coreFire
 
@@ -698,7 +741,8 @@ export class PhoenixEngine {
         this.assetStatus = 'ready'
         this.emitLoadProgress({
           progress: 100,
-          stage: 'The Phoenix rises',
+          stage: 'Preparing the experience',
+          phase: 'ready',
           ready: true,
           error: null,
         })
@@ -706,13 +750,14 @@ export class PhoenixEngine {
         return
       }
 
-      // Bulletproof fallback 1: fall back to preserved original phoenix.glb if upgraded GLB fails
+      // Bulletproof fallback 1: fall back to preserved backup GLB if upgraded GLB fails
       const backupUrl = this.config.gltf.fallbackUrl
       if (backupUrl && backupUrl !== primaryUrl && !this.isDisposed) {
         console.warn('[PhoenixEngine] Primary Phoenix GLB unavailable, loading backup GLB:', backupUrl)
         this.emitLoadProgress({
           progress: 32,
-          stage: 'Restoring backup Phoenix model',
+          stage: 'Gathering celestial energy',
+          phase: 'energy',
           ready: false,
           error: null,
         })
@@ -721,7 +766,8 @@ export class PhoenixEngine {
           this.assetStatus = 'ready'
           this.emitLoadProgress({
             progress: 100,
-            stage: 'The Phoenix rises',
+            stage: 'Preparing the experience',
+            phase: 'ready',
             ready: true,
             error: null,
             usedFallback: true,
@@ -735,7 +781,7 @@ export class PhoenixEngine {
       const ok = await this.loadVideoPhoenix()
       if (ok) {
         this.assetStatus = 'ready'
-        this.emitLoadProgress({ progress: 100, stage: 'The Phoenix rises', ready: true, error: null })
+        this.emitLoadProgress({ progress: 100, stage: 'Preparing the experience', phase: 'ready', ready: true, error: null })
         this.emitDiagnostics()
         return
       }
@@ -744,7 +790,7 @@ export class PhoenixEngine {
       const ok = await this.loadSequencePhoenix()
       if (ok) {
         this.assetStatus = 'ready'
-        this.emitLoadProgress({ progress: 100, stage: 'The Phoenix rises', ready: true, error: null })
+        this.emitLoadProgress({ progress: 100, stage: 'Preparing the experience', phase: 'ready', ready: true, error: null })
         this.emitDiagnostics()
         return
       }
@@ -757,7 +803,8 @@ export class PhoenixEngine {
     this.assetStatus = 'ready'
     this.emitLoadProgress({
       progress: 100,
-      stage: 'The Phoenix rises',
+      stage: 'Preparing the experience',
+      phase: 'ready',
       ready: true,
       error: null,
       usedFallback: true,
@@ -777,7 +824,8 @@ export class PhoenixEngine {
           lastReportedPct = pct
           this.emitLoadProgress({
             progress: pct,
-            stage: pct < 48 ? 'Summoning the MOKSHA X Phoenix' : 'Decoding feather plumage & rig',
+            stage: pct < 48 ? 'Gathering celestial energy' : 'Reconstructing the Phoenix',
+            phase: pct < 48 ? 'energy' : 'reconstruct',
             ready: false,
             error: null,
           })
@@ -799,7 +847,8 @@ export class PhoenixEngine {
             lastReportedPct = pct
             this.emitLoadProgress({
               progress: pct,
-              stage: pct < 55 ? 'Summoning the MOKSHA X Phoenix' : 'Decoding feather plumage & rig',
+              stage: pct < 48 ? 'Gathering celestial energy' : 'Reconstructing the Phoenix',
+              phase: pct < 48 ? 'energy' : 'reconstruct',
               ready: false,
               error: null,
             })
@@ -895,7 +944,8 @@ export class PhoenixEngine {
 
       this.emitLoadProgress({
         progress: 84,
-        stage: 'Forging particle constellation',
+        stage: 'Reconstructing the Phoenix',
+        phase: 'reconstruct',
         ready: false,
         error: null,
       })
@@ -964,7 +1014,8 @@ export class PhoenixEngine {
 
       this.emitLoadProgress({
         progress: 93,
-        stage: 'Igniting feathers & shaders',
+        stage: 'Igniting the feathers',
+        phase: 'ignite',
         ready: false,
         error: null,
       })
@@ -995,6 +1046,11 @@ export class PhoenixEngine {
   private resolveTargetClipName(): string {
     if (this.gltfClipOverride && this.gltfActions.has(this.gltfClipOverride)) {
       return this.gltfClipOverride
+    }
+    if (this.inJourneyZone && this.currentJourneySample) {
+      const desired = this.currentJourneySample.wingClip
+      if (this.gltfActions.has(desired)) return desired
+      return 'Fly'
     }
     if (this.inIntroZone && this.introProgress < 0.96) {
       // Stable poised Glide during assembly -> majestic Call/wing-open awakening -> sweeping Fly into portal
@@ -1355,6 +1411,12 @@ export class PhoenixEngine {
     if (state.inIntroZone !== undefined) {
       this.inIntroZone = state.inIntroZone
     }
+    if (state.journeyProgress !== undefined) {
+      this.journeyProgress = THREE.MathUtils.clamp(state.journeyProgress, 0, 1)
+    }
+    if (state.inJourneyZone !== undefined) {
+      this.inJourneyZone = state.inJourneyZone
+    }
   }
 
   public setScrollProgress(globalProgress: number, rebirthProgress = 0): void {
@@ -1384,6 +1446,30 @@ export class PhoenixEngine {
     dst.emberIntensity = base.emberIntensity
     dst.emberGather = base.emberGather
     dst.minHalfWidth = base.minHalfWidth
+
+    // MASTER 6-CHAPTER SCROLL-DRIVEN 3D PHOENIX FLIGHT JOURNEY (0.0 -> 1.0)
+    if (this.inJourneyZone) {
+      const sample = sampleFlightTimeline(this.journeyProgress, this.viewportTier)
+      this.currentJourneySample = sample
+      for (let i = 0; i < 3; i++) {
+        dst.phoenixPos[i] = sample.phoenixPos[i]
+        dst.cameraPos[i] = sample.cameraPos[i]
+        dst.cameraLookAt[i] = sample.cameraLookAt[i]
+      }
+      dst.phoenixScale = sample.phoenixScale
+      dst.cameraFov = sample.cameraFov
+      dst.dissolve = 0.0
+      dst.wingSpread = 1.02
+      dst.wingBeatSpeed = 2.0 * sample.wingSpeedScale
+      dst.universeBrightness = sample.universeBrightness
+      dst.solarIntensity = sample.solarIntensity
+      dst.emberIntensity = sample.emberIntensity
+      dst.emberGather = 0.08
+      dst.planetIntensity = 0.34 + sample.realmWeights.finalExpanse * 0.48
+      dst.planetOffsetY = -1.08 + sample.realmWeights.finalExpanse * 0.24
+      dst.minHalfWidth = undefined
+      return
+    }
 
     // 6-SCENE SCROLL-CONTROLLED CINEMATIC PHOENIX INTRODUCTION (0.0 -> 1.0)
     // Physically coherent camera path: Distant Cosmos -> Particle Assembly -> Awakening ->
@@ -1578,6 +1664,7 @@ export class PhoenixEngine {
     this.fireEffects?.setViewportTier(this.viewportTier, dpr)
     this.particleAssembly?.setPixelRatio(dpr)
     this.portalTunnel?.setAspect(w / h)
+    this.realms?.setPixelRatio(dpr)
 
     if (tierChanged) {
       this.emitDiagnostics()
@@ -1608,6 +1695,7 @@ export class PhoenixEngine {
     this.emberGeo?.setDrawRange(0, Math.round(this.emberMaxCount * emberRatio))
     this.fireEffects?.setQualityScale(fireScale)
     this.particleAssembly?.setQualityScale(fireScale)
+    this.realms?.setQualityScale(fireScale)
 
     this.bloomActive = this.bloomSupported && tier !== 'performance'
 
@@ -1632,6 +1720,7 @@ export class PhoenixEngine {
       this.emberMat.uniforms.uPixelRatio.value = dpr
       this.fireEffects?.setPixelRatio(dpr)
       this.particleAssembly?.setPixelRatio(dpr)
+      this.realms?.setPixelRatio(dpr)
     }
   }
 
@@ -1725,11 +1814,26 @@ export class PhoenixEngine {
 
         this.computeDesiredComposition()
 
-        const lerpRate = this.inIntroZone && this.introProgress < 0.995 ? 7.6 : 4.6
-        const lerpAmt = 1.0 - Math.exp(-dt * lerpRate)
-
         const c = this.currentComp
         const dst = this.desiredComp
+        const dxCam = dst.cameraPos[0] - c.cameraPos[0]
+        const dyCam = dst.cameraPos[1] - c.cameraPos[1]
+        const dzCam = dst.cameraPos[2] - c.cameraPos[2]
+        const camJumpDistSq = dxCam * dxCam + dyCam * dyCam + dzCam * dzCam
+
+        const lerpRate = this.inJourneyZone
+          ? 10.5
+          : this.inIntroZone && this.introProgress < 0.995
+            ? 7.6
+            : 4.6
+        let lerpAmt = 1.0 - Math.exp(-dt * lerpRate)
+        if (this.inJourneyZone && camJumpDistSq > 576.0) {
+          // Large instant jump (>24 world units, e.g. chapter click or fast reverse jump): snap cleanly
+          lerpAmt = 1.0
+        } else if (this.inJourneyZone && camJumpDistSq > 100.0) {
+          // Medium fast scrub (>10 world units): accelerate convergence smoothly
+          lerpAmt = Math.min(1.0, lerpAmt * 2.8)
+        }
         for (let i = 0; i < 3; i++) {
           c.phoenixPos[i] = THREE.MathUtils.lerp(c.phoenixPos[i], dst.phoenixPos[i], lerpAmt)
           c.phoenixRot[i] = THREE.MathUtils.lerp(c.phoenixRot[i], dst.phoenixRot[i], lerpAmt)
@@ -1749,26 +1853,81 @@ export class PhoenixEngine {
         c.emberIntensity = THREE.MathUtils.lerp(c.emberIntensity, dst.emberIntensity, lerpAmt)
         c.emberGather = THREE.MathUtils.lerp(c.emberGather, dst.emberGather, lerpAmt)
 
-        // Update camera first so raycasted 3D cursor flight & nebula projection use live view-projection
+        // Smooth deterministic spline quaternion & camera banking roll during 3D flight journey
+        if (this.inJourneyZone && this.currentJourneySample) {
+          _qJourneyTarget.set(...this.currentJourneySample.phoenixQuat)
+          if (!this.journeyQuatInitialized) {
+            this.currentJourneyQuat.copy(_qJourneyTarget)
+            this.journeyQuatInitialized = true
+          } else {
+            this.currentJourneyQuat.slerp(_qJourneyTarget, lerpAmt)
+          }
+          this.currentCameraRoll = THREE.MathUtils.lerp(
+            this.currentCameraRoll,
+            this.prefersReducedMotion ? 0 : this.currentJourneySample.cameraRoll,
+            lerpAmt
+          )
+        } else {
+          this.currentCameraRoll = THREE.MathUtils.lerp(this.currentCameraRoll, 0, lerpAmt)
+        }
+
+        // Update camera first so raycasted 3D cursor flight, spatial card projection & nebula use live view-projection
         const prevPtrX = this.lastFlightFrame?.smoothPointerX ?? 0
         const prevPtrY = this.lastFlightFrame?.smoothPointerY ?? 0
         const parallaxScale = this.viewportTier === 'desktop' ? 1.0 : 0.45
         const introCameraLock = this.inIntroZone && this.introProgress < 0.94
-        const camDrift = this.prefersReducedMotion ? 0 : introCameraLock ? 0.35 : 1
+        const camDrift = this.prefersReducedMotion ? 0 : introCameraLock ? 0.35 : this.inJourneyZone ? 0.45 : 1
         this.camera.position.set(
-          c.cameraPos[0] + prevPtrX * (introCameraLock ? 0.05 : 0.14) * parallaxScale + Math.sin(t * 0.28) * 0.09 * camDrift,
-          c.cameraPos[1] + prevPtrY * (introCameraLock ? 0.03 : 0.08) * parallaxScale + Math.cos(t * 0.22) * 0.05 * camDrift,
-          c.cameraPos[2] + Math.sin(t * 0.19) * 0.08 * camDrift
+          c.cameraPos[0] + prevPtrX * (introCameraLock ? 0.05 : this.inJourneyZone ? 0.16 : 0.14) * parallaxScale + Math.sin(t * 0.28) * 0.08 * camDrift,
+          c.cameraPos[1] + prevPtrY * (introCameraLock ? 0.03 : this.inJourneyZone ? 0.10 : 0.08) * parallaxScale + Math.cos(t * 0.22) * 0.05 * camDrift,
+          c.cameraPos[2] + Math.sin(t * 0.19) * 0.06 * camDrift
         )
         if (Math.abs(this.camera.fov - c.cameraFov) > 0.04) {
           this.camera.fov = c.cameraFov
           this.camera.updateProjectionMatrix()
         }
         this.camera.lookAt(c.cameraLookAt[0], c.cameraLookAt[1], c.cameraLookAt[2])
+        if (Math.abs(this.currentCameraRoll) > 0.0005) {
+          this.camera.rotateZ(this.currentCameraRoll)
+        }
         this.camera.updateMatrixWorld()
 
+        // Project world-space Floating Festival Cards directly from live Three.js camera matrix (zero React re-renders!)
+        if (this.onSpatialCardsUpdate) {
+          projectSpatialCardsToViewport(
+            this.camera,
+            this.journeyProgress,
+            window.innerWidth,
+            Math.max(window.innerHeight, 1),
+            this.inJourneyZone,
+            this.projectedCardsBuffer
+          )
+          this.onSpatialCardsUpdate(
+            this.projectedCardsBuffer,
+            this.journeyProgress,
+            this.inJourneyZone
+          )
+        }
+
+        // Update Multidimensional 3D Flight Realms (Ember Corridor, Feather Monoliths, Spatial Passage, Final Expanse)
+        if (this.realms && this.currentJourneySample) {
+          this.realms.update(
+            t,
+            this.inJourneyZone,
+            this.currentJourneySample.realmWeights,
+            this.prefersReducedMotion
+          )
+        } else if (this.realms) {
+          this.realms.group.visible = false
+        }
+
         // 1. Advance 3D Raycast-Driven Phoenix Flight Controller (0.75x flight speed preserved!)
-        // Hands over seamlessly to live cursor flight once intro reveal passes 0.94
+        // Priority system: during 3D scroll journey, cursor provides bounded secondary gaze/sway;
+        // outside journey (Hero), full cursor-following 3D flight takes over cleanly!
+        const journeySecondaryWeight =
+          this.inJourneyZone && this.currentJourneySample
+            ? this.currentJourneySample.cursorSecondaryWeight
+            : 0
         const flight = this.flightController.update(
           dt,
           t,
@@ -1776,7 +1935,8 @@ export class PhoenixEngine {
           this.activeSceneId,
           this.heroExitProgress,
           c.phoenixPos,
-          c.dissolve < 0.96 && !introCameraLock
+          c.dissolve < 0.96 && !introCameraLock,
+          journeySecondaryWeight
         )
         this.lastFlightFrame = flight
 
@@ -1807,13 +1967,18 @@ export class PhoenixEngine {
         this.skyMat.uniforms.uPhoenixScreenPos.value.set(_projPos.x, _projPos.y)
         this.skyMat.uniforms.uTime.value = t
         this.skyMat.uniforms.uMouse.value.set(flight.smoothPointerX, flight.smoothPointerY)
-        this.skyMat.uniforms.uScroll.value = this.scrollProgress
+        this.skyMat.uniforms.uScroll.value = this.inJourneyZone ? this.journeyProgress : this.scrollProgress
         this.skyMat.uniforms.uUniverseBrightness.value = c.universeBrightness
         this.skyMat.uniforms.uSolarIntensity.value = c.solarIntensity
         this.skyMat.uniforms.uPlanetOffsetY.value = c.planetOffsetY
         this.skyMat.uniforms.uPlanetIntensity.value = c.planetIntensity
         this.skyMat.uniforms.uDistortIntensity.value = cosmic.sectionIntensity
         this.skyMat.uniforms.uMaxDistortStrength.value = cosmic.maxDistortStrength
+        this.skyMat.uniforms.uForestAtmosphere.value = this.inJourneyZone ? 1.0 : 0.55
+        this.skyMat.uniforms.uGoldenExpanse.value =
+          this.inJourneyZone && this.currentJourneySample
+            ? this.currentJourneySample.realmWeights.finalExpanse
+            : 0.0
 
         // Update reactive cosmic particle layers (Stars, 3D Cosmic Dust & Swirl Energy Particles)
         this.starMat.uniforms.uTime.value = t
@@ -1849,11 +2014,17 @@ export class PhoenixEngine {
         if (this.proceduralHandle) {
           const g = this.proceduralHandle.group
           g.position.copy(_phoenixWorldPos)
-          g.rotation.set(
-            c.phoenixRot[0] + flight.bodyPitch,
-            c.phoenixRot[1] + flight.bodyYaw,
-            c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
-          )
+          if (this.inJourneyZone) {
+            _eJourneyTilt.set(flight.bodyPitch * 0.5, flight.bodyYaw * 0.5, ambientBank + flight.bodyBankRoll * 0.5)
+            _qJourneyTilt.setFromEuler(_eJourneyTilt)
+            g.quaternion.copy(this.currentJourneyQuat).multiply(_qJourneyTilt).normalize()
+          } else {
+            g.rotation.set(
+              c.phoenixRot[0] + flight.bodyPitch,
+              c.phoenixRot[1] + flight.bodyYaw,
+              c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
+            )
+          }
           g.scale.setScalar(c.phoenixScale)
           this.proceduralHandle.update({
             time: t,
@@ -1865,13 +2036,26 @@ export class PhoenixEngine {
           })
           this.skyMat.uniforms.uFireScatter.value = (1.0 - c.dissolve) * 0.72
         } else if (this.gltfGroup) {
-          // True 3D flight position + aerodynamic steering & banking
+          // True 3D flight position + spline quaternion orientation & aerodynamic banking
           this.gltfGroup.position.copy(_phoenixWorldPos)
-          this.gltfGroup.rotation.set(
-            c.phoenixRot[0] + flight.bodyPitch,
-            c.phoenixRot[1] + flight.bodyYaw,
-            c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
-          )
+          if (this.inJourneyZone) {
+            _eJourneyTilt.set(
+              flight.bodyPitch * 0.45,
+              flight.bodyYaw * 0.45,
+              ambientBank + flight.bodyBankRoll * 0.45
+            )
+            _qJourneyTilt.setFromEuler(_eJourneyTilt)
+            this.gltfGroup.quaternion
+              .copy(this.currentJourneyQuat)
+              .multiply(_qJourneyTilt)
+              .normalize()
+          } else {
+            this.gltfGroup.rotation.set(
+              c.phoenixRot[0] + flight.bodyPitch,
+              c.phoenixRot[1] + flight.bodyYaw,
+              c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
+            )
+          }
           const effectiveScale = c.phoenixScale * (this.config.gltf.scale || 1)
           this.gltfGroup.scale.setScalar(effectiveScale)
 
@@ -2148,6 +2332,7 @@ export class PhoenixEngine {
     this.flightController.dispose()
     this.particleAssembly?.dispose()
     this.portalTunnel?.dispose()
+    this.realms?.dispose()
     this.anatomyHandle?.dispose()
     this.proceduralHandle?.dispose()
     if (this.gltfModelRoot) {

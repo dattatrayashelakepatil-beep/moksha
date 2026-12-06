@@ -2,16 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Expand,
-  Sparkles,
   X,
 } from 'lucide-react'
 import { VERIFIED_AND_ARCHIVE_GUESTS, type GuestProfile } from '../config/festivalData'
 import { soundEngine } from '../engine/SoundEngine'
+import {
+  GUESTS_ACTIVE_ARC_SPAN,
+  SCROLL_MEDIA_QUERIES,
+  computeGuestsScrollConfig,
+  createScrollTriggerSnapConfig,
+  markProgrammaticScroll,
+} from '../config/scrollCalibration'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -134,9 +138,7 @@ function ArcPortraitMedia({
   const showImage = canRenderPhoto(guest) && !imgFailed
 
   return (
-    <div className="relative w-full h-full overflow-hidden rounded-[inherit] bg-[#070912]">
-      <div className={`absolute inset-0 bg-gradient-to-t ${guest.accentHue} opacity-45`} />
-
+    <div className="relative w-full h-full overflow-hidden rounded-[inherit] bg-[#080706]">
       {showImage ? (
         <img
           src={guest.imageUrl}
@@ -145,49 +147,31 @@ function ArcPortraitMedia({
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover object-[50%_18%] select-none pointer-events-none transition-transform duration-700 group-hover:scale-[1.03]"
+          className="w-full h-full object-cover object-[50%_18%] select-none pointer-events-none transition-transform duration-500 group-hover:scale-[1.02]"
           draggable={false}
         />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 opacity-38"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 50% 36%, rgba(255,184,74,0.34), rgba(166,41,53,0.18) 48%, transparent 72%)',
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-4 rounded-xl border border-[#FFB84A]/18 pointer-events-none"
-          />
-          <div
-            className={`relative z-10 rounded-full border border-[#FFB84A]/50 bg-[#070912]/88 flex items-center justify-center ${
-              large ? 'w-28 h-28 sm:w-32 sm:h-32' : 'w-20 h-20 sm:w-24 sm:h-24'
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative bg-[#15120D]">
+          <span
+            className={`font-display font-semibold text-[#E4CC96]/90 tracking-[0.18em] ${
+              large ? 'text-6xl' : 'text-4xl sm:text-5xl'
             }`}
           >
-            <span
-              className={`font-display text-[#FFB84A] tracking-widest ${
-                large ? 'text-4xl' : 'text-2xl sm:text-3xl'
-              }`}
-            >
-              {guest.monogram}
-            </span>
-          </div>
-          <span className="relative z-10 mt-3.5 text-[10px] tracking-[0.24em] uppercase text-[#c9c5bc]/80">
-            {guest.verifiedStatus === 'verified' ? 'Official Portrait Pending' : 'Archive Monograph'}
+            {guest.monogram}
+          </span>
+          <span className="mt-4 font-mono-meta text-[10px] tracking-[0.18em] uppercase text-[#9A8C70]">
+            {guest.verifiedStatus === 'verified' ? 'Portrait Pending' : 'Archive Record'}
           </span>
         </div>
       )}
 
-      {/* Measured bottom contrast scrim only — leaves guest face and upper 62% brightly visible */}
+      {/* Measured Obsidian bottom contrast scrim only — leaves guest face and upper 62% completely clear */}
       <div
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0 h-[40%] pointer-events-none"
         style={{
           background:
-            'linear-gradient(to top, rgba(7,9,18,0.95) 0%, rgba(7,9,18,0.68) 46%, rgba(7,9,18,0.18) 78%, transparent 100%)',
+            'linear-gradient(to top, rgba(8,7,6,0.95) 0%, rgba(8,7,6,0.64) 48%, rgba(8,7,6,0.14) 80%, transparent 100%)',
         }}
       />
     </div>
@@ -268,13 +252,11 @@ export function GuestsShowcaseSection({
         el.style.zIndex = String(zIndex)
         el.style.pointerEvents = opacity > 0.12 ? 'auto' : 'none'
 
-        // Refined crimson-gold spotlight illumination on the central foreground portrait
-        const glowAlpha = (focusFactor * 0.44).toFixed(3)
-        const crimsonAlpha = (focusFactor * 0.34).toFixed(3)
+        // Clean photographic depth shadow on active center portrait (no artificial neon halo)
         el.style.boxShadow =
           focusFactor > 0.35
-            ? `0 28px 64px -14px rgba(5,7,14,0.94), 0 0 44px rgba(255,152,58,${glowAlpha}), 0 0 72px rgba(166,41,53,${crimsonAlpha}), inset 0 0 0 1px rgba(255,184,74,${(0.32 + focusFactor * 0.54).toFixed(2)})`
-            : '0 18px 36px -12px rgba(5,7,14,0.86)'
+            ? '0 26px 56px -14px rgba(0,0,0,0.94)'
+            : '0 16px 32px -12px rgba(0,0,0,0.85)'
       }
 
       // Gently rotate decorative outer orbital astrolabe ticks in sync with carousel motion
@@ -328,7 +310,8 @@ export function GuestsShowcaseSection({
     applyArcPositions(progressRef.current)
   }, [metrics, applyArcPositions])
 
-  // GSAP ScrollTrigger scroll-pinned semicircular carousel
+  // Responsive GSAP matchMedia + ScrollTrigger scroll-pinned semicircular carousel
+  // with dynamic guest-count snapping and final-actor visibility dwell
   useEffect(() => {
     const sectionEl = sectionRef.current
     if (!sectionEl) return
@@ -341,37 +324,78 @@ export function GuestsShowcaseSection({
       return undefined
     }
 
-    const st = ScrollTrigger.create({
-      id: 'guests-radial-carousel',
-      trigger: sectionEl,
-      start: 'top top',
-      end: () => {
-        const perGuestPx = window.innerWidth < 640 ? 320 : window.innerWidth < 1024 ? 370 : 410
-        return `+=${Math.max(1900, (total - 1) * perGuestPx)}`
-      },
-      pin: true,
-      pinSpacing: true,
-      scrub: 0.55,
-      anticipatePin: 1,
-      invalidateOnRefresh: true,
-      onUpdate: (self) => {
-        applyArcPositions(self.progress * (total - 1))
-      },
-    })
+    const mm = gsap.matchMedia()
 
-    scrollTriggerRef.current = st
-    applyArcPositions(st.progress * (total - 1))
+    const mountCarouselTrigger = () => {
+      const getLiveConfig = () =>
+        computeGuestsScrollConfig(
+          total,
+          window.innerWidth,
+          window.innerHeight,
+          metricsRef.current.cardW
+        )
 
-    // Ensure downstream ScrollTriggers account for this pin-spacer height immediately
-    const refreshId = window.requestAnimationFrame(() => {
-      ScrollTrigger.sort()
-      ScrollTrigger.refresh()
+      const initialCfg = getLiveConfig()
+      const activeSpan = initialCfg.activeArcSpan
+
+      const st = ScrollTrigger.create({
+        id: 'guests-radial-carousel',
+        trigger: sectionEl,
+        start: 'top top',
+        end: () => `+=${getLiveConfig().scrollDistancePx}`,
+        pin: true,
+        pinSpacing: true,
+        scrub: initialCfg.scrub,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        snap: createScrollTriggerSnapConfig(
+          () => getLiveConfig().snapPoints,
+          initialCfg.snap,
+          {
+            allowTailRelease: true,
+            tailReleaseThreshold: 0.968,
+          }
+        ),
+        onUpdate: (self) => {
+          // Map 0..activeSpan (0.90) smoothly across guests 0..(total-1), then hold
+          // the final guest dead-center during the release tail (0.90..1.00).
+          const normalized =
+            activeSpan > 0 ? Math.min(1, Math.max(0, self.progress / activeSpan)) : 1
+          applyArcPositions(normalized * Math.max(0, total - 1))
+        },
+      })
+
+      scrollTriggerRef.current = st
+      const initNorm = activeSpan > 0 ? Math.min(1, Math.max(0, st.progress / activeSpan)) : 0
+      applyArcPositions(initNorm * Math.max(0, total - 1))
+
+      // Ensure downstream ScrollTriggers account for this pin-spacer height immediately
+      const refreshId = window.requestAnimationFrame(() => {
+        ScrollTrigger.sort()
+        ScrollTrigger.refresh()
+      })
+
+      return () => {
+        window.cancelAnimationFrame(refreshId)
+        tweenRef.current?.kill()
+        st.kill()
+        if (scrollTriggerRef.current === st) {
+          scrollTriggerRef.current = null
+        }
+      }
+    }
+
+    mm.add(SCROLL_MEDIA_QUERIES.desktop, mountCarouselTrigger)
+    mm.add(SCROLL_MEDIA_QUERIES.tablet, mountCarouselTrigger)
+    mm.add(SCROLL_MEDIA_QUERIES.mobile, mountCarouselTrigger)
+    mm.add(SCROLL_MEDIA_QUERIES.reducedMotion, () => {
+      reducedMotionRef.current = true
+      applyArcPositions(0)
     })
 
     return () => {
-      window.cancelAnimationFrame(refreshId)
       tweenRef.current?.kill()
-      st.kill()
+      mm.revert()
       scrollTriggerRef.current = null
     }
   }, [applyArcPositions, total])
@@ -384,8 +408,10 @@ export function GuestsShowcaseSection({
 
       const st = scrollTriggerRef.current
       if (st && !reducedMotionRef.current) {
-        const frac = total > 1 ? clamped / (total - 1) : 0
+        const activeSpan = total > 1 ? GUESTS_ACTIVE_ARC_SPAN : 1.0
+        const frac = total > 1 ? (clamped / (total - 1)) * activeSpan : 0
         const targetScrollY = st.start + frac * (st.end - st.start)
+        markProgrammaticScroll(950)
         if (onScrollToY) {
           onScrollToY(targetScrollY)
         } else {
@@ -485,39 +511,26 @@ export function GuestsShowcaseSection({
       aria-label="Guests and Stage Legacy Semicircular Showcase"
       className="relative min-h-[100svh] flex flex-col justify-between py-12 sm:py-14 lg:py-16 overflow-hidden"
     >
-      {/* Subtle architectural dark-crimson radial vignette framing the orbital chamber */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10"
-        style={{
-          background:
-            'radial-gradient(ellipse 74% 62% at 50% 48%, rgba(66, 20, 33, 0.26) 0%, rgba(16, 20, 42, 0.28) 46%, rgba(7, 9, 18, 0.64) 100%)',
-        }}
-      />
-
       <div className="container-editorial flex flex-col flex-1 justify-between gap-3 sm:gap-4">
         {/* Compact Editorial Chapter Header */}
         <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4 pt-3 sm:pt-4">
           <div>
-            <div className="flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.34em] uppercase text-[#FFB84A]/90">
-              <span className="font-editorial text-[#FF6029]">04</span>
-              <span className="w-7 h-px bg-[#FFB84A]/50" />
+            <div className="flex items-center gap-3 font-mono-meta text-[11px] tracking-[0.2em] uppercase text-[#BEB08F]">
+              <span className="text-[#B68D45] font-semibold">04</span>
               <span>Guests &amp; Stage Legacy</span>
             </div>
-            <h2 className="font-editorial text-[clamp(1.55rem,3.2vw,2.75rem)] font-semibold tracking-[0.03em] leading-[1.06] text-[#F5EBDD] mt-1">
-              LEGENDS WHO HAVE <span className="gold-text-gradient">GRACED OUR STAGE.</span>
+            <h2 className="font-display text-[clamp(2rem,3.9vw,3.35rem)] font-semibold tracking-[-0.012em] leading-[1.04] text-[#E4CC96] mt-1.5">
+              Legends who graced{' '}
+              <span className="italic font-medium gold-foil-text">our stage.</span>
             </h2>
           </div>
 
-          <div className="flex items-center justify-between lg:justify-end gap-4">
-            <p className="text-xs sm:text-[13px] text-[#c9c5bc]/80 max-w-[38ch] leading-relaxed hidden sm:block">
-              Scroll to rotate through the semicircular legacy archive, or select any portrait to bring them into focus.
+          <div className="flex items-center justify-between lg:justify-end gap-5">
+            <p className="font-body text-xs sm:text-[13.5px] text-[#BEB08F] max-w-[34ch] leading-relaxed hidden sm:block">
+              Scroll to rotate the archive, or select a portrait to inspect.
             </p>
-            <div className="flex items-center gap-2 shrink-0 text-xs tracking-[0.22em] text-[#F5EBDD] tabular-nums">
-              <Sparkles className="w-3.5 h-3.5 text-[#FFB84A]" />
-              <span className="font-editorial">
-                {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-              </span>
+            <div className="shrink-0 font-mono-meta text-xs tracking-[0.18em] text-[#E4CC96] tabular-nums font-semibold">
+              {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
             </div>
           </div>
         </header>
@@ -532,37 +545,23 @@ export function GuestsShowcaseSection({
           onKeyDown={handleStageKeyDown}
           onTouchStart={handleStageTouchStart}
           onTouchEnd={handleStageTouchEnd}
-          className="relative w-full h-[clamp(335px,48svh,420px)] sm:h-[clamp(410px,53svh,490px)] lg:h-[clamp(440px,56svh,535px)] select-none outline-none focus-visible:ring-1 focus-visible:ring-[#FFB84A]/60 rounded-2xl"
+          className="relative w-full h-[clamp(335px,48svh,420px)] sm:h-[clamp(410px,53svh,490px)] lg:h-[clamp(440px,56svh,535px)] select-none outline-none focus-visible:ring-1 focus-visible:ring-[#B68D45]/75"
         >
-          {/* Celestial Semicircular Orbital Arc & Spotlight Halo (SVG) */}
+          {/* Minimal Semicircular Orbital Guide (SVG) */}
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
             viewBox={`0 0 ${metrics.width} ${metrics.height}`}
           >
             <defs>
-              <radialGradient id="moksha-crown-halo" cx="50%" cy="32%" r="48%">
-                <stop offset="0%" stopColor="#FFB84A" stopOpacity="0.22" />
-                <stop offset="42%" stopColor="#A62935" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#070912" stopOpacity="0" />
-              </radialGradient>
               <linearGradient id="moksha-arc-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#344B82" stopOpacity="0.06" />
-                <stop offset="28%" stopColor="#A62935" stopOpacity="0.45" />
-                <stop offset="50%" stopColor="#FFB84A" stopOpacity="0.88" />
-                <stop offset="72%" stopColor="#A62935" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#344B82" stopOpacity="0.06" />
+                <stop offset="0%" stopColor="#80643B" stopOpacity="0.06" />
+                <stop offset="30%" stopColor="#80643B" stopOpacity="0.32" />
+                <stop offset="50%" stopColor="#B68D45" stopOpacity="0.82" />
+                <stop offset="70%" stopColor="#80643B" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#80643B" stopOpacity="0.06" />
               </linearGradient>
             </defs>
-
-            {/* Central Crown Spotlight Halo */}
-            <ellipse
-              cx={arcCx}
-              cy={metrics.crownTopY + metrics.cardH * 0.45}
-              rx={metrics.cardW * 0.92}
-              ry={metrics.cardH * 0.65}
-              fill="url(#moksha-crown-halo)"
-            />
 
             {/* Primary Semicircular Orbital Track */}
             <circle
@@ -571,25 +570,24 @@ export function GuestsShowcaseSection({
               r={outerTrackR}
               fill="none"
               stroke="url(#moksha-arc-stroke)"
-              strokeWidth="1.25"
+              strokeWidth="1"
             />
             <circle
               cx={arcCx}
               cy={arcCy}
               r={innerTrackR}
               fill="none"
-              stroke="rgba(255, 184, 74, 0.14)"
+              stroke="rgba(128, 100, 59, 0.16)"
               strokeWidth="1"
-              strokeDasharray="3 8"
             />
 
-            {/* Rotating Degree Ticks synced to Carousel Angle */}
+            {/* Subtle Rotating Degree Ticks synced to Carousel Angle */}
             <g ref={orbitRingRef}>
               {Array.from({ length: tickCount }).map((_, idx) => {
                 const theta = -Math.PI + (idx / (tickCount - 1)) * Math.PI
                 const major = idx % 3 === 0
-                const r1 = outerTrackR - (major ? 10 : 5)
-                const r2 = outerTrackR + (major ? 6 : 2)
+                const r1 = outerTrackR - (major ? 8 : 4)
+                const r2 = outerTrackR + (major ? 4 : 1)
                 const x1 = arcCx + Math.cos(theta) * r1
                 const y1 = arcCy + Math.sin(theta) * r1
                 const x2 = arcCx + Math.cos(theta) * r2
@@ -601,18 +599,17 @@ export function GuestsShowcaseSection({
                     y1={y1}
                     x2={x2}
                     y2={y2}
-                    stroke={major ? 'rgba(255,184,74,0.42)' : 'rgba(166,41,53,0.32)'}
-                    strokeWidth={major ? 1.3 : 0.85}
+                    stroke={major ? 'rgba(182,141,69,0.52)' : 'rgba(128,100,59,0.22)'}
+                    strokeWidth={major ? 1 : 0.75}
                   />
                 )
               })}
             </g>
 
-            {/* Crown Pointer Notch directly above Active Center Card */}
+            {/* Crisp Crown Pointer Notch directly above Active Center Card */}
             <polygon
-              points={`${arcCx},${Math.max(2, metrics.crownTopY - 12)} ${arcCx - 6},${Math.max(0, metrics.crownTopY - 22)} ${arcCx + 6},${Math.max(0, metrics.crownTopY - 22)}`}
-              fill="#FFB84A"
-              opacity="0.88"
+              points={`${arcCx},${Math.max(2, metrics.crownTopY - 12)} ${arcCx - 5},${Math.max(0, metrics.crownTopY - 20)} ${arcCx + 5},${Math.max(0, metrics.crownTopY - 20)}`}
+              fill="#B68D45"
             />
           </svg>
 
@@ -640,41 +637,33 @@ export function GuestsShowcaseSection({
                   height: `${metrics.cardH}px`,
                   willChange: 'transform, opacity',
                 }}
-                className={`group absolute top-0 left-0 rounded-2xl overflow-hidden text-left cursor-pointer border transition-colors duration-300 ${
+                className={`group absolute top-0 left-0 rounded-lg overflow-hidden text-left cursor-pointer border transition-colors duration-200 ${
                   isCenter
-                    ? 'border-[#FFB84A]/80 bg-[#10142A]'
-                    : 'border-white/15 bg-[#0B0E1D] hover:border-[#FFB84A]/50'
+                    ? 'border-[#B68D45] bg-[#15120D]'
+                    : 'border-[#80643B]/35 bg-[#080706] hover:border-[#B68D45]/65'
                 }`}
               >
                 <ArcPortraitMedia guest={guest} />
 
-                {/* Subtle unboxed top corner editorial index & status (never obscures face) */}
-                <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2 text-[10px] tracking-[0.22em] uppercase z-10 drop-shadow-[0_2px_8px_rgba(0,0,0,0.92)]">
-                  <span className="font-editorial text-[#FFB84A]">
+                {/* Minimal top corner index & status text (never obscures face) */}
+                <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2 font-mono-meta text-[10px] tracking-[0.18em] uppercase z-10 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                  <span className="text-[#B68D45] font-semibold">
                     {ROMAN_NUMERALS[idx] || String(idx + 1)}
                   </span>
-                  {guest.verifiedStatus === 'verified' ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300/95 shrink-0">
-                      <CheckCircle2 className="w-3 h-3" />
-                      Verified
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[#FFB84A]/90 shrink-0">
-                      <Clock className="w-3 h-3" />
-                      Archive
-                    </span>
-                  )}
+                  <span className={guest.verifiedStatus === 'verified' ? 'text-[#E4CC96]/92' : 'text-[#BEB08F]/85'}>
+                    {guest.verifiedStatus === 'verified' ? 'Verified' : 'Archive'}
+                  </span>
                 </div>
 
                 {/* Clean Bottom Portrait Nameplate — positioned strictly below face */}
                 <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-4 sm:pb-5 pt-6 z-10">
-                  <p className="text-[10px] tracking-[0.22em] uppercase text-[#FFB84A]/92 truncate">
+                  <p className="font-mono-meta text-[10px] tracking-[0.16em] uppercase text-[#B68D45] truncate">
                     {guest.edition}
                   </p>
-                  <h3 className="font-editorial font-semibold text-lg sm:text-2xl text-[#F5EBDD] leading-tight mt-1 truncate drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+                  <h3 className="font-display font-semibold text-xl sm:text-2xl text-[#E4CC96] leading-tight mt-0.5 truncate">
                     {guest.name}
                   </h3>
-                  <p className="text-xs text-[#dfd8cd]/88 truncate mt-0.5">
+                  <p className="font-body text-xs text-[#BEB08F] truncate mt-0.5">
                     {guest.profession}
                   </p>
                 </div>
@@ -683,48 +672,48 @@ export function GuestsShowcaseSection({
           })}
         </div>
 
-        {/* ACTIVE FOREGROUND MONOGRAPH DOSSIER & PRECISION CONTROLS */}
-        <div className="relative rounded-2xl border border-[#FFB84A]/22 bg-gradient-to-b from-[#10142A]/94 via-[#0b0e1e]/95 to-[#070912]/98 px-4 py-3.5 sm:px-6 sm:py-4.5 shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
+        {/* ACTIVE FOREGROUND EDITORIAL STRIP (Unboxed architectural hairline framing) */}
+        <div className="relative border-t border-[#80643B]/35 bg-[#080706]/92 pt-4 pb-12 sm:pb-6 lg:pb-3 sm:pt-5 xl:pr-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
             {/* Active Guest Full Details */}
-            <div className="lg:col-span-8 space-y-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] tracking-[0.24em] uppercase">
-                <span className="text-[#FFB84A]">
+            <div className="lg:col-span-8 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-meta text-[10px] sm:text-[11px] tracking-[0.16em] uppercase">
+                <span className="text-[#B68D45] font-semibold">
                   {activeGuest.verifiedStatus === 'verified'
-                    ? 'Verified Stage Headliner'
-                    : 'NIT Agartala Archive Record'}
+                    ? 'Verified Headliner'
+                    : 'Archive Record'}
                 </span>
-                <span className="text-white/25">·</span>
-                <span className="text-[#c9c5bc]">{activeGuest.edition}</span>
-                <span className="text-white/25 hidden sm:inline">·</span>
-                <span className="text-indigo-200/90 hidden sm:inline">
+                <span className="text-[#80643B]/60">·</span>
+                <span className="text-[#BEB08F]">{activeGuest.edition}</span>
+                <span className="text-[#80643B]/60 hidden sm:inline">·</span>
+                <span className="text-[#9A8C70] hidden sm:inline">
                   {activeGuest.eventAssociation}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 className="font-editorial text-[clamp(1.35rem,2.6vw,2.2rem)] font-semibold text-[#F5EBDD] leading-tight">
+                <h3 className="font-display text-[clamp(1.6rem,2.7vw,2.35rem)] font-semibold tracking-[-0.008em] text-[#E4CC96] leading-tight">
                   {activeGuest.name}
                 </h3>
-                <span className="text-xs sm:text-sm tracking-[0.16em] uppercase text-[#FFB84A]/85">
+                <span className="font-body text-xs sm:text-sm text-[#9A8C70]">
                   {activeGuest.profession}
                 </span>
               </div>
 
-              <p className="text-xs sm:text-[14px] leading-[1.68] text-[#c9c5bc]/92 max-w-[66ch] line-clamp-3 sm:line-clamp-none">
+              <p className="font-body text-[13.5px] sm:text-[14.5px] leading-[1.65] text-[#BEB08F] max-w-[64ch] line-clamp-2 sm:line-clamp-none">
                 {activeGuest.description}
               </p>
             </div>
 
             {/* Interactive Controls: Inspect Monograph + Prev/Next + Orbital Dots */}
-            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-white/10">
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#80643B]/28">
               <div className="flex items-center justify-between sm:justify-start lg:justify-end gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => openModal(activeGuest)}
-                  className="btn-secondary-editorial px-4 h-10 sm:h-11 rounded-full text-[11px] tracking-[0.2em] uppercase inline-flex items-center gap-2 cursor-pointer"
+                  className="btn-secondary-editorial px-4 h-10 sm:h-11 rounded-[3px] text-[12.5px] font-medium tracking-[0.02em] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
                 >
-                  <Expand className="w-3.5 h-3.5 text-[#FFB84A]" />
+                  <Expand className="w-3.5 h-3.5 text-[#B68D45]" />
                   <span>Full Monograph</span>
                 </button>
 
@@ -733,7 +722,7 @@ export function GuestsShowcaseSection({
                     type="button"
                     onClick={() => stepGuest(-1)}
                     aria-label="Previous guest"
-                    className="btn-secondary-editorial w-10 h-10 sm:w-11 sm:h-11 rounded-full cursor-pointer"
+                    className="btn-secondary-editorial w-10 h-10 sm:w-11 sm:h-11 rounded-[3px] cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -741,7 +730,7 @@ export function GuestsShowcaseSection({
                     type="button"
                     onClick={() => stepGuest(1)}
                     aria-label="Next guest"
-                    className="btn-secondary-editorial w-10 h-10 sm:w-11 sm:h-11 rounded-full cursor-pointer"
+                    className="btn-secondary-editorial w-10 h-10 sm:w-11 sm:h-11 rounded-[3px] cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -764,10 +753,10 @@ export function GuestsShowcaseSection({
                       aria-selected={selected}
                       aria-label={`Focus ${g.name}`}
                       onClick={() => goToGuest(idx)}
-                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                      className={`h-1.5 transition-all duration-200 cursor-pointer ${
                         selected
-                          ? 'w-7 bg-gradient-to-r from-[#FF6029] to-[#FFB84A]'
-                          : 'w-2 bg-white/20 hover:bg-[#FFB84A]/60'
+                          ? 'w-7 bg-[#B68D45]'
+                          : 'w-2 bg-[#80643B]/45 hover:bg-[#B68D45]/75'
                       }`}
                     />
                   )
@@ -784,18 +773,18 @@ export function GuestsShowcaseSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="guest-monograph-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#04060e]/88"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#080706]/92"
           onClick={closeModal}
         >
           <div
-            className="relative w-full max-w-3xl rounded-2xl border border-[#FFB84A]/35 bg-[#0b0e1e] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+            className="relative w-full max-w-3xl rounded-sm border border-[#80643B]/45 bg-[#15120D] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={closeModal}
               aria-label="Close monograph modal"
-              className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full border border-white/15 bg-[#070912]/85 text-[#F5EBDD] hover:border-[#FFB84A]/60 hover:text-[#FFB84A] flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute top-4 right-4 z-20 w-10 h-10 rounded-[3px] border border-[#80643B]/50 bg-[#080706]/90 text-[#E4CC96] hover:border-[#B68D45] hover:text-[#CFA85F] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -807,48 +796,42 @@ export function GuestsShowcaseSection({
 
               <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3.5">
-                  <div className="flex items-center gap-2 text-[10px] tracking-[0.26em] uppercase">
-                    {modalGuest.verifiedStatus === 'verified' ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Verified Past Headliner
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-[#FFB84A]">
-                        <Clock className="w-3.5 h-3.5" />
-                        Historical Archive Plate
-                      </span>
-                    )}
-                    <span className="text-white/25">·</span>
-                    <span className="text-[#c9c5bc]">{modalGuest.edition}</span>
+                  <div className="flex items-center gap-2 font-mono-meta text-[10px] tracking-[0.18em] uppercase">
+                    <span className={modalGuest.verifiedStatus === 'verified' ? 'text-[#B68D45] font-semibold' : 'text-[#BEB08F]'}>
+                      {modalGuest.verifiedStatus === 'verified'
+                        ? 'Verified Past Headliner'
+                        : 'Historical Archive Plate'}
+                    </span>
+                    <span className="text-[#80643B]/60">·</span>
+                    <span className="text-[#BEB08F]">{modalGuest.edition}</span>
                   </div>
 
                   <h3
                     id="guest-monograph-title"
-                    className="font-editorial text-2xl sm:text-3xl font-semibold text-[#F5EBDD] leading-tight"
+                    className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.01em] text-[#E4CC96] leading-tight"
                   >
                     {modalGuest.name}
                   </h3>
 
-                  <p className="text-xs sm:text-sm tracking-[0.2em] uppercase text-[#FFB84A]">
+                  <p className="font-mono-meta text-xs tracking-[0.16em] uppercase text-[#B68D45]">
                     {modalGuest.profession}
                   </p>
 
-                  <p className="font-serif-body italic text-lg sm:text-xl text-indigo-200/95">
+                  <p className="font-body font-medium text-base sm:text-lg text-[#E4CC96]/90">
                     {modalGuest.eventAssociation}
                   </p>
 
-                  <p className="text-sm leading-[1.78] text-[#d5d0c8]">
+                  <p className="font-body text-sm sm:text-[15px] leading-[1.75] text-[#BEB08F]">
                     {modalGuest.description}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4 text-[11px] text-[#8b91a6]">
+                <div className="pt-4 border-t border-[#80643B]/32 flex items-center justify-between gap-4 font-mono-meta text-[11px] text-[#9A8C70]">
                   <span>MOKSHA · NIT Agartala Cultural Archive</span>
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="text-[#FFB84A] hover:text-[#fff1d0] tracking-[0.2em] uppercase cursor-pointer"
+                    className="text-[#B68D45] hover:text-[#E4CC96] tracking-[0.16em] uppercase font-semibold cursor-pointer"
                   >
                     Close
                   </button>

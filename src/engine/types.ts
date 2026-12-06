@@ -67,10 +67,13 @@ export interface PhoenixAssetConfig {
   }
 }
 
+export type LoadPhase = 'void' | 'energy' | 'reconstruct' | 'ignite' | 'ready' | 'error'
+
 export interface EngineLoadState {
   /** Real asset progress percentage 0..100 */
   progress: number
   stage: string
+  phase?: LoadPhase
   ready: boolean
   error: string | null
   usedFallback?: boolean

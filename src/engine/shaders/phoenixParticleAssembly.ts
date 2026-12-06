@@ -61,6 +61,8 @@ function resolveMaterialSamplingMeta(matName: string): {
       return { orderBias: 0.48, heatBias: 0.68, importance: 1.25, rgb: [0.88, 0.28, 0.14] }
     case 'RW_Feather_Fire':
       return { orderBias: 0.64, heatBias: 0.88, importance: 1.35, rgb: [1.18, 0.48, 0.14] }
+    case 'MKX_Phoenix_V2_Plumage':
+      return { orderBias: 0.28, heatBias: 0.82, importance: 1.35, rgb: [1.08, 0.42, 0.15] }
     case 'MKX_Tail_Streamers':
       return { orderBias: 0.72, heatBias: 0.92, importance: 1.85, rgb: [1.26, 0.62, 0.18] }
     default:
@@ -107,6 +109,7 @@ export class PhoenixParticleAssembly {
     this.populateFromModelPose(modelRoot, chestCenter)
 
     this.material = new THREE.ShaderMaterial({
+      name: 'MokshaParticleAssembly',
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -182,10 +185,11 @@ export class PhoenixParticleAssembly {
             -0.35 * releaseT
           ) * releaseT * releaseT;
 
-          vec3 assembledPos = position + rotatedScatter * pow(inv, 1.42) + driftOffset + arcOffset + releaseDrift;
+          vec3 assembledPos = position + rotatedScatter * pow(max(inv, 0.0001), 1.42) + driftOffset + arcOffset + releaseDrift;
 
           // Gentle golden lock shimmer as each particle settles onto the exact mesh surface
-          float lockFlash = exp(-pow((tRaw - 0.88) * 7.2, 2.0)) * (1.0 - uHandoff * 0.75);
+          float lockDelta = (tRaw - 0.88) * 7.2;
+          float lockFlash = exp(-(lockDelta * lockDelta)) * (1.0 - uHandoff * 0.75);
           vLockFlash = lockFlash;
           vTargetColor = aTargetColor;
           vHeat = clamp(aHeat + lockFlash * 0.28, 0.0, 1.0);
@@ -213,7 +217,6 @@ export class PhoenixParticleAssembly {
         }
       `,
       fragmentShader: /* glsl */ `
-        precision highp float;
         varying vec3 vTargetColor;
         varying float vHeat;
         varying float vSettle;
@@ -230,18 +233,18 @@ export class PhoenixParticleAssembly {
           float halo = exp(-d * d * 6.8) * 0.48;
           float shape = core + halo;
 
-          // Cosmic ember palette while travelling through space
-          vec3 crimsonOuter = vec3(0.92, 0.16, 0.14);
-          vec3 emberMid = vec3(1.48, 0.48, 0.10);
-          vec3 moltenGold = vec3(2.05, 1.28, 0.42);
-          vec3 ivoryHot = vec3(2.65, 2.28, 1.72);
+          // Cosmic ember palette calibrated strictly to MOKSHA X (Deep Copper -> Phoenix Orange -> Warm Ivory)
+          vec3 copperOuter = vec3(0.76, 0.16, 0.06);
+          vec3 phoenixOrange = vec3(1.24, 0.38, 0.09);
+          vec3 brightEmber = vec3(1.56, 0.64, 0.22);
+          vec3 ivoryHot = vec3(1.95, 1.66, 1.32);
 
-          vec3 flightCol = mix(crimsonOuter, emberMid, smoothstep(0.0, 0.48, vHeat));
-          flightCol = mix(flightCol, moltenGold, smoothstep(0.42, 0.88, vHeat));
+          vec3 flightCol = mix(copperOuter, phoenixOrange, smoothstep(0.0, 0.48, vHeat));
+          flightCol = mix(flightCol, brightEmber, smoothstep(0.46, 0.90, vHeat));
 
           // Smoothly transition into the actual Phoenix feather material colors as particles settle!
-          vec3 col = mix(flightCol, vTargetColor * 1.38, vSettle * 0.78);
-          col = mix(col, ivoryHot, clamp(core * 0.48 * (1.0 - vSettle * 0.55) + vLockFlash * 0.36, 0.0, 1.0));
+          vec3 col = mix(flightCol, vTargetColor * 1.24, vSettle * 0.80);
+          col = mix(col, ivoryHot, clamp(core * 0.42 * (1.0 - vSettle * 0.58) + vLockFlash * 0.34, 0.0, 1.0));
 
           gl_FragColor = vec4(col, shape * vAlpha);
         }

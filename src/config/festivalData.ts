@@ -196,7 +196,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'verified',
     imageUrl: '/assets/guests/yashraj.jpg',
     hasLocalPhoto: false,
-    accentHue: 'from-amber-500/30 via-orange-600/20 to-transparent',
+    accentHue: 'from-[#181719]/50 via-[#111113]/20 to-transparent',
     monogram: 'YR',
   },
   {
@@ -210,7 +210,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'verified',
     imageUrl: '/assets/guests/nikhil-dsouza.jpg',
     hasLocalPhoto: true,
-    accentHue: 'from-indigo-500/30 via-amber-500/20 to-transparent',
+    accentHue: 'from-[#181719]/40 via-[#111113]/15 to-transparent',
     monogram: 'ND',
   },
   {
@@ -224,7 +224,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'archive-verify',
     imageUrl: '/assets/guests/vishal-dadlani.jpg',
     hasLocalPhoto: true,
-    accentHue: 'from-rose-500/25 via-amber-500/20 to-transparent',
+    accentHue: 'from-[#181719]/40 via-[#111113]/15 to-transparent',
     monogram: 'VD',
   },
   {
@@ -238,7 +238,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'archive-verify',
     imageUrl: '/assets/guests/sona-mohapatra.jpg',
     hasLocalPhoto: true,
-    accentHue: 'from-amber-400/25 via-violet-500/20 to-transparent',
+    accentHue: 'from-[#181719]/40 via-[#111113]/15 to-transparent',
     monogram: 'SM',
   },
   {
@@ -252,7 +252,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'archive-verify',
     imageUrl: '/assets/guests/chetan-bhagat.jpg',
     hasLocalPhoto: true,
-    accentHue: 'from-blue-500/25 via-amber-500/15 to-transparent',
+    accentHue: 'from-[#181719]/40 via-[#111113]/15 to-transparent',
     monogram: 'CB',
   },
   {
@@ -266,7 +266,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'archive-verify',
     imageUrl: '/assets/guests/kumar-vishwas.jpg',
     hasLocalPhoto: true,
-    accentHue: 'from-orange-500/25 via-amber-400/20 to-transparent',
+    accentHue: 'from-[#181719]/40 via-[#111113]/15 to-transparent',
     monogram: 'KV',
   },
   {
@@ -280,7 +280,7 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'archive-verify',
     imageUrl: '/assets/guests/gautam-biswas.jpg',
     hasLocalPhoto: true,
-    accentHue: 'from-cyan-500/20 via-indigo-500/20 to-transparent',
+    accentHue: 'from-[#181719]/40 via-[#111113]/15 to-transparent',
     monogram: 'GB',
   },
   {
@@ -294,20 +294,20 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
     verifiedStatus: 'placeholder',
     imageUrl: '/assets/guests/chitta-maharaj.jpg',
     hasLocalPhoto: false,
-    accentHue: 'from-amber-300/25 via-orange-500/15 to-transparent',
+    accentHue: 'from-[#181719]/50 via-[#111113]/20 to-transparent',
     monogram: 'CM',
   },
 ]
 
 export const SPONSOR_PLACEHOLDERS: SponsorItem[] = [
-  { id: 'sp-1', name: 'TITLE PARTNER', tier: 'Title Sponsor', accentColor: '#ffd982', isPlaceholder: true },
-  { id: 'sp-2', name: 'CO-POWERED BY', tier: 'Associate Partner', accentColor: '#f46d22', isPlaceholder: true },
-  { id: 'sp-3', name: 'YOUTH CULTURE PARTNER', tier: 'Cultural Partner', accentColor: '#7ca2ff', isPlaceholder: true },
-  { id: 'sp-4', name: 'STAGE & SOUND PARTNER', tier: 'Production Partner', accentColor: '#ff9b42', isPlaceholder: true },
-  { id: 'sp-5', name: 'OFFICIAL MEDIA PARTNER', tier: 'Media Partner', accentColor: '#c4b5fd', isPlaceholder: true },
-  { id: 'sp-6', name: 'HOSPITALITY PARTNER', tier: 'Stay & Travel', accentColor: '#6ee7b7', isPlaceholder: true },
-  { id: 'sp-7', name: 'ENERGY & BEVERAGE', tier: 'Refreshment Partner', accentColor: '#fca5a5', isPlaceholder: true },
-  { id: 'sp-8', name: 'MERCHANDISE PARTNER', tier: 'Apparel Partner', accentColor: '#fde68a', isPlaceholder: true },
+  { id: 'sp-1', name: 'TITLE PARTNER', tier: 'Title Sponsor', accentColor: '#F36B2B', isPlaceholder: true },
+  { id: 'sp-2', name: 'CO-POWERED BY', tier: 'Associate Partner', accentColor: '#FF8247', isPlaceholder: true },
+  { id: 'sp-3', name: 'YOUTH CULTURE PARTNER', tier: 'Cultural Partner', accentColor: '#F36B2B', isPlaceholder: true },
+  { id: 'sp-4', name: 'STAGE & SOUND PARTNER', tier: 'Production Partner', accentColor: '#FFA16B', isPlaceholder: true },
+  { id: 'sp-5', name: 'OFFICIAL MEDIA PARTNER', tier: 'Media Partner', accentColor: '#F36B2B', isPlaceholder: true },
+  { id: 'sp-6', name: 'HOSPITALITY PARTNER', tier: 'Stay & Travel', accentColor: '#FF8247', isPlaceholder: true },
+  { id: 'sp-7', name: 'ENERGY & BEVERAGE', tier: 'Refreshment Partner', accentColor: '#F36B2B', isPlaceholder: true },
+  { id: 'sp-8', name: 'MERCHANDISE PARTNER', tier: 'Apparel Partner', accentColor: '#FFA16B', isPlaceholder: true },
 ]
 
 export const TESTIMONIAL_PLACEHOLDERS: TestimonialItem[] = [

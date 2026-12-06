@@ -66,6 +66,7 @@ export function createCosmicSkyMaterial(
   trailVel?: THREE.Vector4[]
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaCosmicSky',
     depthWrite: false,
     depthTest: false,
     uniforms: {
@@ -82,6 +83,8 @@ export function createCosmicSkyMaterial(
       uNebulaQuality: { value: lowPower ? 0.5 : 1.0 },
       uDistortIntensity: { value: 1.0 },
       uMaxDistortStrength: { value: 0.0 },
+      uForestAtmosphere: { value: 1.0 },
+      uGoldenExpanse: { value: 0.0 },
       uTrailPos: { value: trailPos || createDefaultTrailArray(false) },
       uTrailVel: { value: trailVel || createDefaultTrailArray(true) },
     },
@@ -93,7 +96,6 @@ export function createCosmicSkyMaterial(
       }
     `,
     fragmentShader: /* glsl */ `
-      precision highp float;
       varying vec2 vUv;
 
       uniform float uTime;
@@ -109,6 +111,8 @@ export function createCosmicSkyMaterial(
       uniform float uNebulaQuality;
       uniform float uDistortIntensity;
       uniform float uMaxDistortStrength;
+      uniform float uForestAtmosphere;
+      uniform float uGoldenExpanse;
       uniform vec4 uTrailPos[${COSMIC_DISTURBANCE_SLOTS}];
       uniform vec4 uTrailVel[${COSMIC_DISTURBANCE_SLOTS}];
 
@@ -167,7 +171,7 @@ export function createCosmicSkyMaterial(
             vec2 swirlDir = vec2(-d.y, d.x) * tv.z;
             vec2 dragVec = -tv.xy * 0.14;
             float wakeDipole = smoothstep(-0.35, 0.35, along);
-            vec2 pushPull = normalize(d + curlJitter * 0.05 + 1e-4) * mix(-0.075, 0.095, wakeDipole);
+            vec2 pushPull = normalize(d + curlJitter * 0.05 + vec2(0.0001)) * mix(-0.075, 0.095, wakeDipole);
 
             flowWarp += (dragVec + swirlDir * 0.48 + pushPull * 0.42) * env;
 
@@ -205,90 +209,99 @@ export function createCosmicSkyMaterial(
         float cobaltVeil = smoothstep(0.46, 0.92, q.x * 0.58 + n2 * 0.46);
         float burgundyCloud = smoothstep(0.42, 0.9, n2 * 0.72 + n1 * 0.34);
 
-        // MOKSHA X Calibrated Linear Colour System
-        vec3 colObsidian   = vec3(0.007, 0.010, 0.026);    // #070912
-        vec3 colIndigo     = vec3(0.022, 0.034, 0.092);    // #10142A
-        vec3 colDeepViolet = vec3(0.068, 0.030, 0.135);    // #39245D
-        vec3 colCosmicBlue = vec3(0.048, 0.088, 0.215);    // #344B82
-        vec3 colBurgundy   = vec3(0.118, 0.020, 0.045);    // #421421
-        vec3 colCrimson    = vec3(0.340, 0.046, 0.068);    // #A62935
-        vec3 colEmber      = vec3(0.680, 0.185, 0.042);    // #FF6029
-        vec3 colMoltenGold = vec3(0.920, 0.520, 0.145);    // #FFB84A
+        // MOKSHA X Midnight Forest & Antique Gold Calibrated Linear Colour System
+        // Midnight Forest (#06150B), Deep Forest (#07351A), Emerald (#10532B),
+        // Antique Gold (#A98743), Champagne Gold (#D3BA7A), Burnt Copper (#914B2C)
+        vec3 colObsidian   = mix(vec3(0.008, 0.008, 0.007), vec3(0.005, 0.020, 0.009), uForestAtmosphere);
+        vec3 colDeepForest = mix(vec3(0.020, 0.017, 0.012), vec3(0.010, 0.064, 0.026), uForestAtmosphere);
+        vec3 colEmeraldMist= mix(vec3(0.036, 0.028, 0.016), vec3(0.018, 0.118, 0.048), uForestAtmosphere);
+        vec3 colUmber      = vec3(0.088, 0.030, 0.013);    // Deep volcanic umber
+        vec3 colDeepCopper = vec3(0.275, 0.084, 0.026);    // Burnt Copper (#914B2C)
+        vec3 colEmber      = vec3(0.510, 0.280, 0.072);    // Antique Gold / Molten Ember
+        vec3 colWarmIvory  = vec3(0.840, 0.720, 0.480);    // Champagne Gold / Warm Ivory
 
-        vec3 color = mix(colObsidian, colIndigo, indigoCloud * 0.82);
-        color = mix(color, colDeepViolet, violetCloud * 0.46);
-        color += colCosmicBlue * cobaltVeil * 0.24 * (0.65 + 0.35 * filamentNoise);
-        color = mix(color, colBurgundy, burgundyCloud * 0.54);
-        color += colCrimson * smoothstep(0.62, 0.94, n1 * n2 * 1.9) * (0.30 + 0.32 * uSolarIntensity);
+        vec3 color = mix(colObsidian, colDeepForest, indigoCloud * 0.92);
+        color = mix(color, colEmeraldMist, violetCloud * 0.50);
+        color += colEmeraldMist * cobaltVeil * 0.28 * (0.65 + 0.35 * filamentNoise);
+        color = mix(color, colUmber, burgundyCloud * 0.38);
+        color += colDeepCopper * smoothstep(0.62, 0.94, n1 * n2 * 1.9) * (0.22 + 0.26 * uSolarIntensity);
+
+        // Final Expanse vast golden horizon warmth (concentrated above lower text zone)
+        if (uGoldenExpanse > 0.01) {
+          float horizonGlow = exp(-abs(p.y - 0.10) * 3.8) * exp(-abs(p.x) * 0.72);
+          float lowerDamp = smoothstep(-0.48, -0.04, p.y);
+          color += mix(colEmber * 0.44, colWarmIvory * 0.34, horizonGlow) * horizonGlow * lowerDamp * uGoldenExpanse * 0.72;
+        }
 
         // LAYER 3: Cursor-Induced & Phoenix-Wake Luminous Energy Disturbances (reuses filamentNoise!)
         float localFilament = smoothstep(0.24, 0.88, filamentNoise);
         float totalWake = clamp(rawWakeEnv * (0.45 + 0.75 * localFilament), 0.0, 1.35);
         if (totalWake > 0.004) {
           float wispy = smoothstep(0.16, 0.9, filamentNoise * 0.65 + n2 * 0.45);
-          vec3 wakeBase = mix(colDeepViolet * 1.4, colBurgundy * 1.9, smoothstep(0.0, 0.55, totalWake));
-          wakeBase = mix(wakeBase, colCrimson * 1.35, smoothstep(0.2, 0.85, wispy * totalWake));
-          color += wakeBase * totalWake * (0.28 + 0.34 * wispy);
+          vec3 wakeBase = mix(colEmeraldMist * 1.35, colDeepCopper * 1.35, smoothstep(0.0, 0.62, totalWake));
+          wakeBase = mix(wakeBase, colEmber * 1.15, smoothstep(0.24, 0.88, wispy * totalWake));
+          color += wakeBase * totalWake * (0.24 + 0.30 * wispy);
 
           float shearGlow = rawShearEnv * smoothstep(0.35, 0.92, localFilament);
-          float hotStreak = clamp(shearGlow * smoothstep(0.48, 0.95, filamentNoise), 0.0, 0.9);
-          color += mix(colEmber, colMoltenGold, smoothstep(0.25, 0.85, hotStreak)) * hotStreak * 0.28;
+          float hotStreak = clamp(shearGlow * smoothstep(0.48, 0.95, filamentNoise), 0.0, 0.85);
+          color += mix(colEmber, colWarmIvory, smoothstep(0.28, 0.85, hotStreak)) * hotStreak * 0.24;
         }
 
         float pWake = clamp(rawPhoenixEnv * (0.55 + 0.65 * localFilament), 0.0, 1.0);
         if (pWake > 0.004) {
-          vec3 phWakeCol = mix(colCrimson, colEmber, smoothstep(0.25, 0.85, filamentNoise));
-          color += phWakeCol * pWake * 0.24;
+          vec3 phWakeCol = mix(colDeepCopper, colEmber, smoothstep(0.25, 0.85, filamentNoise));
+          color += phWakeCol * pWake * 0.22;
         }
 
-        // LAYER 4: Subtle drifting cosmic aurora waves & diagonal atmospheric light shafts
+        // LAYER 4: Subtle drifting atmospheric veil & diagonal volumetric shafts
         float waveCoord = (p.x + flowWarp.x * 0.7) * 1.65 + (p.y + flowWarp.y * 0.7) * 0.95 + sin(p.y * 2.4 - uTime * 0.18) * 0.45;
-        float auroraBand = exp(-pow(abs((p.y + flowWarp.y * 0.45) - 0.14 * sin(p.x * 1.4 + uTime * 0.14) - 0.08), 2.0) * 6.5);
-        float auroraShimmer = smoothstep(0.42, 0.88, fbmFast(vec2(waveCoord, uTime * 0.07)));
+        float auroraDy = (p.y + flowWarp.y * 0.45) - 0.14 * sin(p.x * 1.4 + uTime * 0.14) - 0.08;
+        float auroraBand = exp(-(auroraDy * auroraDy) * 6.5);
+        float auroraShimmer = smoothstep(0.38, 0.88, filamentNoise * 0.62 + (0.5 + 0.5 * sin(waveCoord * 2.2 - uTime * 0.24)) * 0.38);
         float energyPulse = 0.78 + 0.22 * sin(uTime * 0.55 - length(p) * 2.4);
-        vec3 auroraTint = mix(vec3(0.055, 0.095, 0.26), vec3(0.32, 0.065, 0.095), smoothstep(-0.6, 0.7, p.x));
-        color += auroraTint * auroraBand * auroraShimmer * energyPulse * 0.26;
+        vec3 auroraTint = mix(colEmeraldMist * 1.45, vec3(0.30, 0.18, 0.055), smoothstep(-0.6, 0.7, p.x));
+        color += auroraTint * auroraBand * auroraShimmer * energyPulse * 0.24;
 
-        // Subtle diagonal volumetric light shafts descending from upper zenith
+        // Subtle diagonal volumetric golden light shafts descending from upper zenith
         float shaftAngle = (p.x + flowWarp.x * 0.4) * 0.85 - p.y * 0.48;
-        float shafts = pow(0.5 + 0.5 * sin(shaftAngle * 5.2 + n1 * 2.6 + uTime * 0.09), 5.0);
+        float shafts = pow(max(0.0001, 0.5 + 0.5 * sin(shaftAngle * 5.2 + n1 * 2.6 + uTime * 0.09)), 5.0);
         float shaftMask = smoothstep(-0.45, 0.55, p.y) * exp(-abs(p.x) * 0.95);
-        color += vec3(0.22, 0.11, 0.05) * shafts * shaftMask * (0.14 + 0.22 * uSolarIntensity);
+        color += vec3(0.22, 0.15, 0.055) * shafts * shaftMask * (0.12 + 0.20 * uSolarIntensity);
 
         // LAYER 5: Real-time Phoenix fire atmospheric light scattering onto surrounding nebulae
         vec2 phoenixP = uPhoenixScreenPos * vec2(aspect * 0.5, 0.5);
         float distPhoenix = length(p - phoenixP);
-        float fireScatter = exp(-distPhoenix * 2.45) * uFireScatter * (0.58 + 0.42 * n2);
-        color += mix(vec3(0.32, 0.065, 0.045), vec3(0.62, 0.24, 0.055), exp(-distPhoenix * 3.8)) * fireScatter * 0.72;
+        float fireScatter = exp(-distPhoenix * 2.65) * uFireScatter * (0.58 + 0.42 * n2);
+        color += mix(vec3(0.24, 0.055, 0.022), vec3(0.48, 0.155, 0.036), exp(-distPhoenix * 4.0)) * fireScatter * 0.52;
 
-        // Warm golden solar heart bloom (controlled so it NEVER washes out the Phoenix)
+        // Restrained warm solar heart atmospheric depth (never washes out the Phoenix)
         float distCore = length(p - vec2(0.0, 0.02) - uMouse * 0.02);
-        float solarBloom = exp(-distCore * 2.75) * uSolarIntensity * (0.62 + 0.38 * n1);
-        color += vec3(0.46, 0.18, 0.04) * solarBloom * 0.72;
+        float solarBloom = exp(-distCore * 2.95) * uSolarIntensity * (0.62 + 0.38 * n1);
+        color += vec3(0.32, 0.11, 0.028) * solarBloom * 0.56;
 
-        // Deep obsidian planet horizon silhouette with refined crimson-gold / indigo eclipse rim
+        // Deep obsidian planet horizon silhouette with refined Phoenix Orange / Warm Ivory eclipse rim
         vec2 planetCenter = vec2(0.0, uPlanetOffsetY);
         float planetRadius = 1.06;
         float dPlanet = length(p - planetCenter);
 
         float planetMask = 1.0 - smoothstep(planetRadius - 0.008, planetRadius + 0.01, dPlanet);
-        color = mix(color, vec3(0.005, 0.007, 0.016), planetMask * 0.94 * uPlanetIntensity);
+        color = mix(color, vec3(0.006, 0.007, 0.010), planetMask * 0.95 * uPlanetIntensity);
 
         float rimDist = abs(dPlanet - planetRadius);
-        float thinRim = exp(-rimDist * 135.0) * 0.62;
-        float outerGlow = exp(-max(dPlanet - planetRadius, 0.0) * 22.0) * 0.16;
+        float thinRim = exp(-rimDist * 145.0) * 0.56;
+        float outerGlow = exp(-max(dPlanet - planetRadius, 0.0) * 24.0) * 0.14;
         float topArcMask = smoothstep(-0.28, 0.32, (p.y - planetCenter.y) / planetRadius);
 
-        vec3 rimIndigo = vec3(0.16, 0.26, 0.62);
-        vec3 rimAmber = vec3(0.95, 0.44, 0.14);
-        vec3 rimColor = mix(rimIndigo, rimAmber, clamp(0.42 + uSolarIntensity * 0.46, 0.0, 0.88));
+        vec3 rimIvory = vec3(0.46, 0.36, 0.28);
+        vec3 rimOrange = vec3(0.92, 0.36, 0.11);
+        vec3 rimColor = mix(rimIvory, rimOrange, clamp(0.48 + uSolarIntensity * 0.44, 0.0, 0.92));
         color += rimColor * (thinRim + outerGlow) * topArcMask * uPlanetIntensity;
 
         color *= uUniverseBrightness;
 
         // Cinematic obsidian edge vignette framing the center stage
         float vig = smoothstep(1.44, 0.26, length(p));
-        color *= mix(0.54, 1.0, vig);
+        color *= mix(0.52, 1.0, vig);
 
         gl_FragColor = vec4(color, 1.0);
       }
@@ -301,6 +314,7 @@ export function createCosmicSkyMaterial(
  */
 export function createStarfieldMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaStarfield',
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -342,7 +356,7 @@ export function createStarfieldMaterial(): THREE.ShaderMaterial {
         float dist = length(toStar);
         float influence = exp(-dist * dist * 0.16) * uCursorEnergy * mix(1.0, 0.35, depthNorm);
         vec2 swirl = vec2(-toStar.y, toStar.x) / max(dist, 0.25);
-        pos.xy += (normalize(toStar + 0.001) * 0.32 + swirl * 0.28 + uCursorVel.xy * 0.045) * influence;
+        pos.xy += (normalize(toStar + vec2(0.001)) * 0.32 + swirl * 0.28 + uCursorVel.xy * 0.045) * influence;
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -356,7 +370,6 @@ export function createStarfieldMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      precision mediump float;
       varying float vAlpha;
       varying float vTint;
       varying float vExcited;
@@ -367,14 +380,14 @@ export function createStarfieldMaterial(): THREE.ShaderMaterial {
 
         float core = exp(-d * 9.5);
         float halo = smoothstep(0.5, 0.0, d) * (0.28 + 0.22 * vExcited);
-        vec3 ivoryStar = vec3(0.94, 0.91, 0.86);
-        vec3 sapphireStar = vec3(0.62, 0.74, 0.98);
-        vec3 bronzeGold = vec3(1.0, 0.72, 0.34);
+        vec3 ivoryStar = vec3(0.92, 0.88, 0.80);
+        vec3 emeraldStar = vec3(0.42, 0.72, 0.52);
+        vec3 bronzeGold = vec3(0.95, 0.76, 0.42);
 
         vec3 col = vTint < 0.5
-          ? mix(sapphireStar, ivoryStar, vTint * 2.0)
+          ? mix(emeraldStar, ivoryStar, vTint * 2.0)
           : mix(ivoryStar, bronzeGold, (vTint - 0.5) * 2.0);
-        col = mix(col, vec3(1.15, 0.84, 0.48), vExcited * 0.55);
+        col = mix(col, vec3(1.12, 0.88, 0.52), vExcited * 0.55);
 
         gl_FragColor = vec4(col, (core + halo) * vAlpha);
       }
@@ -387,6 +400,7 @@ export function createStarfieldMaterial(): THREE.ShaderMaterial {
  */
 export function createCosmicDustMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaCosmicDust',
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -434,7 +448,7 @@ export function createCosmicDustMaterial(): THREE.ShaderMaterial {
         float cInfl = exp(-cDist * cDist * 0.22) * uCursorEnergy;
         float spinDir = aSeed > 0.5 ? 1.0 : -1.0;
         vec2 cSwirl = vec2(-cDelta.y, cDelta.x) * spinDir / max(cDist, 0.3);
-        pos.xy += (normalize(cDelta + 0.001) * 0.52 + cSwirl * 0.62 + uCursorVel.xy * 0.095) * cInfl;
+        pos.xy += (normalize(cDelta + vec2(0.001)) * 0.52 + cSwirl * 0.62 + uCursorVel.xy * 0.095) * cInfl;
         pos.z += cInfl * 0.38;
 
         // Independent Phoenix flight wake parting nearby cosmic dust
@@ -442,7 +456,7 @@ export function createCosmicDustMaterial(): THREE.ShaderMaterial {
         float pDist = length(pDelta);
         float pSpeed = length(uPhoenixVel);
         float pInfl = exp(-pDist * pDist * 0.26) * clamp(0.28 + pSpeed * 0.25, 0.0, 1.0);
-        pos.xy += (normalize(pDelta.xy + 0.001) * 0.45 - uPhoenixVel.xy * 0.14) * pInfl;
+        pos.xy += (normalize(pDelta.xy + vec2(0.001)) * 0.45 - uPhoenixVel.xy * 0.14) * pInfl;
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -457,7 +471,6 @@ export function createCosmicDustMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      precision mediump float;
       varying float vAlpha;
       varying float vSeed;
       varying float vEnergy;
@@ -465,11 +478,12 @@ export function createCosmicDustMaterial(): THREE.ShaderMaterial {
       void main() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        float soft = pow(max(0.0, 1.0 - d * 2.0), 2.0);
-        vec3 violetDust = vec3(0.42, 0.28, 0.72);
-        vec3 crimsonDust = vec3(0.82, 0.22, 0.26);
-        vec3 goldDust = vec3(1.08, 0.74, 0.34);
-        vec3 baseCol = mix(violetDust, crimsonDust, smoothstep(0.2, 0.85, vSeed));
+        float edge = max(0.0, 1.0 - d * 2.0);
+        float soft = edge * edge;
+        vec3 forestDust = vec3(0.16, 0.42, 0.24);
+        vec3 copperDust = vec3(0.68, 0.34, 0.18);
+        vec3 goldDust = vec3(0.96, 0.78, 0.42);
+        vec3 baseCol = mix(forestDust, copperDust, smoothstep(0.2, 0.85, vSeed));
         vec3 col = mix(baseCol, goldDust, clamp(vEnergy * 0.78 + vSeed * 0.22, 0.0, 1.0));
         gl_FragColor = vec4(col, soft * vAlpha);
       }
@@ -483,6 +497,7 @@ export function createCosmicDustMaterial(): THREE.ShaderMaterial {
  */
 export function createReactiveNebulaParticlesMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaReactiveNebula',
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -554,7 +569,6 @@ export function createReactiveNebulaParticlesMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      precision mediump float;
       varying float vAlpha;
       varying float vExcite;
       varying float vSeed;
@@ -564,14 +578,14 @@ export function createReactiveNebulaParticlesMaterial(): THREE.ShaderMaterial {
         if (d > 0.5) discard;
 
         float core = exp(-d * 9.0);
-        float aura = pow(max(0.0, 1.0 - d * 2.0), 2.1) * 0.45;
-        vec3 cosmicBlue = vec3(0.32, 0.48, 0.92);
-        vec3 deepViolet = vec3(0.56, 0.32, 0.88);
-        vec3 crimson = vec3(0.95, 0.24, 0.28);
-        vec3 moltenGold = vec3(1.38, 0.88, 0.38);
+        float aura = pow(max(0.0001, 1.0 - d * 2.0), 2.1) * 0.45;
+        vec3 emeraldCalm = vec3(0.14, 0.44, 0.26);
+        vec3 bronzeCalm = vec3(0.56, 0.38, 0.18);
+        vec3 copperWarm = vec3(0.84, 0.38, 0.18);
+        vec3 champagneGold = vec3(1.22, 0.96, 0.54);
 
-        vec3 calmCol = mix(cosmicBlue, deepViolet, vSeed);
-        vec3 activeCol = mix(crimson, moltenGold, smoothstep(0.25, 0.92, vExcite));
+        vec3 calmCol = mix(emeraldCalm, bronzeCalm, vSeed);
+        vec3 activeCol = mix(copperWarm, champagneGold, smoothstep(0.25, 0.92, vExcite));
         vec3 col = mix(calmCol, activeCol, clamp(vExcite * 0.92, 0.0, 1.0));
 
         gl_FragColor = vec4(col, (core + aura) * vAlpha);
@@ -585,6 +599,7 @@ export function createReactiveNebulaParticlesMaterial(): THREE.ShaderMaterial {
  */
 export function createEmberParticlesMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaEmberField',
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -605,7 +620,6 @@ export function createEmberParticlesMaterial(): THREE.ShaderMaterial {
 
       uniform float uTime;
       uniform float uPixelRatio;
-      uniform float uEmberIntensity;
       uniform float uGatherFactor;
       uniform vec3 uOrigin;
 
@@ -630,7 +644,6 @@ export function createEmberParticlesMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      precision mediump float;
       varying float vLife;
       varying float vSeed;
 

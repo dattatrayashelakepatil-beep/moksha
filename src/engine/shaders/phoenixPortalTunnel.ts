@@ -15,6 +15,7 @@ export class PhoenixPortalTunnel {
   constructor() {
     this.geometry = new THREE.PlaneGeometry(2, 2)
     this.material = new THREE.ShaderMaterial({
+      name: 'MokshaPortalTunnel',
       transparent: true,
       depthWrite: false,
       depthTest: false,
@@ -33,7 +34,6 @@ export class PhoenixPortalTunnel {
         }
       `,
       fragmentShader: /* glsl */ `
-        precision highp float;
         varying vec2 vUv;
 
         uniform float uTime;
@@ -63,7 +63,7 @@ export class PhoenixPortalTunnel {
 
           vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
           float r = length(p);
-          float ang = atan(p.y, p.x);
+          float ang = atan(p.y, p.x + 0.00001);
 
           // Polar tunnel coordinates rushing smoothly forward as visitor enters the Phoenix
           float travel = uPhase * 7.5 + uTime * 1.1;
@@ -77,7 +77,8 @@ export class PhoenixPortalTunnel {
 
           // Fine high-speed radial ember sparks whipping past the viewport edges
           float sparkNoise = vnoise(vec2(ang * 14.0, invR * 7.5 - travel * 2.4));
-          float sparks = pow(smoothstep(0.68, 0.96, sparkNoise), 2.0) * smoothstep(0.08, 0.55, r);
+          float sparkMask = smoothstep(0.68, 0.96, sparkNoise);
+          float sparks = (sparkMask * sparkMask) * smoothstep(0.08, 0.55, r);
 
           // Luminous wing-gateway opening: warm glowing aperture in the center that parts as uPhase -> 1
           float apertureOpen = smoothstep(0.55, 1.0, uPhase);

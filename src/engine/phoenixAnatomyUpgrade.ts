@@ -100,6 +100,7 @@ function createImperialPlumeMaterial(
   flutterAmp = 0.012
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaImperialPlume',
     side: THREE.DoubleSide,
     transparent: false,
     depthWrite: true,
@@ -139,7 +140,6 @@ function createImperialPlumeMaterial(
       }
     `,
     fragmentShader: /* glsl */ `
-      precision highp float;
       varying vec2 vUv;
       varying vec3 vNormalView;
       varying vec3 vViewPos;
@@ -178,7 +178,8 @@ function createImperialPlumeMaterial(
 
         // Fine angled feather barb striation + luminous central rachis shaft
         float barbLines = sin((vUv.y * 78.0 - centerDist * 22.0)) * 0.5 + 0.5;
-        float rachis = exp(-pow(centerDist * 6.5, 2.0)) * (1.0 - vUv.y * 0.35);
+        float rachisD = centerDist * 6.5;
+        float rachis = exp(-(rachisD * rachisD)) * (1.0 - vUv.y * 0.35);
 
         // Rich Obsidian-Crimson-Gold Phoenix palette:
         // Root: Deep Burgundy #421421 -> Mid: Crimson #A62935 -> Outer: Ember #FF6029 -> Tip: Molten Gold #FFB84A
@@ -197,7 +198,7 @@ function createImperialPlumeMaterial(
         vec3 v = normalize(vViewPos);
         vec3 keyDir = normalize(vec3(0.52, 0.68, 0.52));
         float diff = max(dot(n, keyDir), 0.0) * 0.85 + 0.32;
-        float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.4);
+        float fresnel = pow(max(0.0001, 1.0 - max(dot(n, v), 0.0)), 2.4);
 
         vec3 lit = baseCol * diff;
         // Incandescent rachis + fiery tip ignition

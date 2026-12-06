@@ -2,38 +2,44 @@
 
 @layer base {
   :root {
-    /* Complete Phoenix Colour Theory System */
-    --bg-obsidian: #070912;
-    --bg-void: #070912;
-    --bg-indigo: #10142a;
-    --bg-burgundy: #421421;
-    --bg-surface: rgba(16, 20, 42, 0.84);
-    --bg-surface-elevated: rgba(16, 20, 42, 0.94);
+    /* ============================================================
+       MOKSHA X — BLACK & GOLD VISUAL IDENTITY SYSTEM
+       Primary Background:    Obsidian Black   (#080706)
+       Secondary Background:  Deep Charcoal    (#15120D)
+       Primary Accent:        Antique Gold     (#B68D45)
+       Primary Typography:    Champagne Gold   (#E4CC96)
+       Secondary Typography:  Warm Sand        (#BEB08F)
+       Subtle Borders:        Muted Bronze     (#80643B)
+       (Phoenix Orange reserved strictly for the 3D Phoenix & fire VFX)
+       ============================================================ */
+    --bg-obsidian: #080706;
+    --bg-void: #080706;
+    --bg-charcoal-1: #15120d;
+    --bg-charcoal-2: #1d1811;
+    --bg-charcoal-3: #262017;
+    --bg-surface: rgba(21, 18, 13, 0.9);
+    --bg-surface-elevated: rgba(29, 24, 17, 0.95);
 
-    /* Typography — Warm Ivory & Soft Parchment Hierarchy */
-    --ink-primary: #f5ebdd;
-    --ink-secondary: #d5cab9;
-    --ink-muted: #9893a3;
-    --ink-subtle: #666478;
+    /* Champagne Gold & Warm Sand Typography Hierarchy */
+    --ink-primary: #e4cc96;
+    --ink-secondary: #beb08f;
+    --ink-muted: #9a8c70;
+    --ink-subtle: #80643b;
 
-    /* Phoenix Fire & Ceremonial Accents */
-    --phoenix-crimson: #a62935;
-    --phoenix-ember: #ff6029;
-    --phoenix-gold: #ffb84a;
-    --phoenix-bronze: #a9784c;
-    --gold-pale: #fff0cf;
-    --gold-primary: #ffb84a;
-    --gold-burnished: #a9784c;
-    --ember-accent: #ff6029;
-    --cobalt-atmosphere: #2b3e86;
+    /* Antique Gold Accent Family */
+    --gold-antique: #b68d45;
+    --gold-bright: #cfa85f;
+    --gold-champagne: #e4cc96;
+    --gold-deep: #8f6b2e;
+    --bronze-muted: #80643b;
 
     /* Architectural Hairline Borders */
-    --border-subtle: rgba(245, 235, 221, 0.1);
-    --border-gold: rgba(255, 184, 74, 0.24);
-    --border-gold-strong: rgba(255, 184, 74, 0.62);
-    --border-crimson: rgba(166, 41, 53, 0.36);
+    --border-subtle: rgba(128, 100, 59, 0.28);
+    --border-bronze: rgba(128, 100, 59, 0.48);
+    --border-gold: rgba(182, 141, 69, 0.58);
+    --border-gold-strong: rgba(182, 141, 69, 0.92);
 
-    /* Standardised Section Rhythm */
+    /* Standardised Section Rhythm (Golden Ratio Informed) */
     --section-py: clamp(4.75rem, 9vw, 8.5rem);
     --container-px: clamp(1.25rem, 4vw, 3.5rem);
     --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
@@ -42,7 +48,7 @@
   html {
     background-color: var(--bg-obsidian);
     color: var(--ink-primary);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     overflow-x: clip;
     scroll-behavior: auto;
     -webkit-text-size-adjust: 100%;
@@ -54,44 +60,116 @@
     padding: 0;
     background-color: var(--bg-obsidian);
     color: var(--ink-primary);
+    font-family: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     overflow-x: clip;
   }
 
   :focus-visible {
-    outline: 1.5px solid var(--phoenix-gold);
+    outline: 2px solid var(--gold-antique);
     outline-offset: 3px;
   }
 }
 
 /* ============================================================
-   TYPOGRAPHIC SYSTEM
+   STRICT 3-FONT EDITORIAL TYPOGRAPHY SYSTEM
+   Major Headings: Cormorant Garamond (400, 500, 600, 700 + italic)
+   Body & Navigation: Manrope (400, 500, 600, 700)
+   Small Labels & Metadata: IBM Plex Mono (400, 500, 600)
    ============================================================ */
 
-.font-display {
-  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
-}
-
+.font-display,
 .font-editorial {
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
 }
 
+.font-body,
 .font-serif-body {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+}
+
+.font-mono-meta {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .font-script {
-  font-family: 'Great Vibes', cursive;
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* Fluid Golden-Ratio Type Scale calibrated for Cormorant Garamond */
+.type-hero {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(3.15rem, 7.6vw, 6.85rem);
+  font-weight: 600;
+  line-height: 0.94;
+  letter-spacing: 0.045em;
+}
+
+.type-section {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.4rem, 5.2vw, 4.65rem);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.012em;
+}
+
+.type-subheading {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.65rem, 3.1vw, 2.85rem);
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.005em;
+}
+
+.type-card-title {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.4rem, 2.15vw, 1.95rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.005em;
+}
+
+.type-body {
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-size: clamp(0.95rem, 1.02vw, 1.09rem);
+  font-weight: 400;
+  line-height: 1.72;
+}
+
+.type-meta {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: clamp(0.6875rem, 0.76vw, 0.8rem);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .text-balance {
   text-wrap: balance;
 }
 
-.gold-text-gradient {
-  background: linear-gradient(180deg, #fff5dc 0%, #ffb84a 52%, #ff6029 88%, #a62935 100%);
+/* Subtle metallic antique-gold foil treatment (used sparingly for signature accents) */
+.gold-text-gradient,
+.gold-foil-text {
+  background-image: linear-gradient(
+    135deg,
+    #f0dba8 0%,
+    #d6b36c 38%,
+    #b68d45 74%,
+    #9a7435 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.phoenix-text-accent {
+  color: var(--gold-antique);
 }
 
 /* ============================================================
@@ -130,272 +208,164 @@
 }
 
 /* ============================================================
-   SURFACE, SPECULAR SHEEN & ARCHITECTURAL BORDER SYSTEM
+   ARCHITECTURAL DEEP CHARCOAL SURFACES & MUTED BRONZE HAIRLINES
+   Restrained single-level depth: Deep Charcoal (#15120D) + Muted Bronze (#80643B).
+   No glassmorphism haze, no mouse-sheen spotlights, no glowing borders.
    ============================================================ */
 
-/* Primary editorial panel — Obsidian + Midnight Indigo + Deep Burgundy undertone */
 .editorial-surface,
 .cosmic-card {
   position: relative;
-  background: linear-gradient(
-    162deg,
-    rgba(16, 20, 42, 0.9) 0%,
-    rgba(12, 11, 24, 0.93) 62%,
-    rgba(36, 13, 24, 0.88) 100%
-  );
-  border: 1px solid var(--border-gold);
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 240, 207, 0.09);
+  background-color: var(--bg-charcoal-1);
+  border: 1px solid rgba(128, 100, 59, 0.34);
   transition:
-    transform 0.35s var(--ease-editorial),
-    border-color 0.35s var(--ease-editorial),
-    box-shadow 0.4s var(--ease-editorial);
+    border-color 0.18s var(--ease-editorial),
+    background-color 0.18s var(--ease-editorial);
 }
 
-@media (min-width: 768px) {
-  .editorial-surface,
-  .cosmic-card {
-    background: linear-gradient(
-      162deg,
-      rgba(16, 20, 42, 0.78) 0%,
-      rgba(12, 11, 24, 0.84) 62%,
-      rgba(36, 13, 24, 0.76) 100%
-    );
-  }
+.editorial-surface:hover,
+.cosmic-card:hover {
+  border-color: rgba(182, 141, 69, 0.52);
 }
 
-/* Interactive 3D tilt card with subtle molten-gold pointer light sheen */
-.tilt-sheen {
-  overflow: hidden;
-  will-change: transform;
+/* Restrained Muted Bronze horizontal hairline dividers */
+.hairline-subtle {
+  height: 1px;
+  background-color: rgba(128, 100, 59, 0.24);
 }
 
-.tilt-sheen::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 184, 74, 0.14),
-    rgba(255, 96, 41, 0.05) 36%,
-    transparent 68%
-  );
-  transition: opacity 0.35s var(--ease-editorial);
-}
-
-.tilt-sheen:hover::after {
-  opacity: 1;
-}
-
-/* Fine metallic gold-crimson horizontal divider */
 .hairline-gold {
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(166, 41, 53, 0.36) 18%,
-    rgba(255, 184, 74, 0.62) 50%,
-    rgba(166, 41, 53, 0.36) 82%,
+    rgba(128, 100, 59, 0.45) 18%,
+    rgba(182, 141, 69, 0.65) 50%,
+    rgba(128, 100, 59, 0.45) 82%,
     transparent 100%
   );
-}
-
-.hairline-subtle {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(245, 235, 221, 0.14) 20%,
-    rgba(245, 235, 221, 0.14) 80%,
-    transparent 100%
-  );
-}
-
-/* Subtle architectural corner framing ticks */
-.corner-frame {
-  position: relative;
-}
-
-.corner-frame::before,
-.corner-frame::after {
-  content: '';
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  pointer-events: none;
-  border-color: rgba(255, 184, 74, 0.58);
-  transition:
-    width 0.35s var(--ease-editorial),
-    height 0.35s var(--ease-editorial),
-    border-color 0.35s ease;
-}
-
-.corner-frame::before {
-  top: -1px;
-  left: -1px;
-  border-top: 1.5px solid;
-  border-left: 1.5px solid;
-}
-
-.corner-frame::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 1.5px solid;
-  border-right: 1.5px solid;
-}
-
-.corner-frame:hover::before,
-.corner-frame:hover::after {
-  width: 22px;
-  height: 22px;
-  border-color: rgba(255, 184, 74, 0.92);
 }
 
 /* ============================================================
-   BUTTON SYSTEM (CRIMSON-BURGUNDY-MOLTEN GOLD)
+   BUTTON SYSTEM (OBSIDIAN BLACK · ANTIQUE GOLD · CHAMPAGNE GOLD)
+   Crisp architectural geometry, refined metallic gold surface, zero neon glow.
+   Primary: Brushed Antique Gold (#B68D45) + Obsidian Black (#080706) text
+   Secondary: Deep Charcoal (#15120D) + Muted Bronze border + Champagne Gold text
    ============================================================ */
 
 .btn-primary-gold,
+.btn-primary-orange,
 .cosmic-pill {
   position: relative;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  -webkit-tap-highlight-color: transparent;
-  background: linear-gradient(
-    135deg,
-    rgba(66, 20, 33, 0.94) 0%,
-    rgba(24, 22, 48, 0.94) 55%,
-    rgba(92, 26, 28, 0.92) 100%
-  );
-  border: 1px solid rgba(255, 184, 74, 0.56);
-  color: var(--ink-primary);
-  box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.5),
-    0 0 18px rgba(166, 41, 53, 0.14),
-    inset 0 1px 0 rgba(255, 240, 207, 0.24);
-  transition:
-    border-color 0.28s var(--ease-editorial),
-    box-shadow 0.35s var(--ease-editorial),
-    transform 0.22s var(--ease-editorial),
-    background 0.3s var(--ease-editorial);
-}
-
-.btn-primary-gold::before,
-.cosmic-pill::before {
-  content: '';
-  position: absolute;
-  inset: -40% -20%;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 32%,
-    rgba(255, 240, 207, 0.12) 45%,
-    rgba(255, 184, 74, 0.34) 50%,
-    rgba(255, 96, 41, 0.16) 55%,
-    transparent 68%
-  );
-  transform: translate3d(-125%, 0, 0);
-  transition: transform 0.72s var(--ease-editorial);
-}
-
-.btn-primary-gold:hover,
-.cosmic-pill:hover,
-.btn-primary-gold:focus-visible,
-.cosmic-pill:focus-visible {
-  border-color: rgba(255, 184, 74, 0.95);
-  background: linear-gradient(
-    135deg,
-    rgba(116, 29, 41, 0.96) 0%,
-    rgba(36, 22, 48, 0.96) 52%,
-    rgba(148, 46, 28, 0.94) 100%
-  );
-  box-shadow:
-    0 14px 38px rgba(255, 96, 41, 0.32),
-    0 0 38px rgba(255, 184, 74, 0.24),
-    inset 0 1px 0 rgba(255, 244, 212, 0.42);
-  transform: translateY(-1.5px);
-}
-
-.btn-primary-gold:hover::before,
-.cosmic-pill:hover::before,
-.btn-primary-gold:focus-visible::before,
-.cosmic-pill:focus-visible::before {
-  transform: translate3d(125%, 0, 0);
-}
-
-.btn-primary-gold:active,
-.cosmic-pill:active {
-  border-color: rgba(255, 212, 118, 0.98);
-  box-shadow:
-    0 4px 22px rgba(255, 96, 41, 0.42),
-    0 0 28px rgba(255, 184, 74, 0.32),
-    inset 0 1px 10px rgba(255, 184, 74, 0.22);
-  transform: translateY(0) scale(0.975);
-}
-
-.btn-secondary-editorial {
-  position: relative;
-  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
   -webkit-tap-highlight-color: transparent;
-  background: rgba(16, 20, 42, 0.8);
-  border: 1px solid rgba(245, 235, 221, 0.2);
-  color: var(--ink-secondary);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 207, 0.08);
+  background-color: var(--gold-antique);
+  background-image: linear-gradient(180deg, #c7a055 0%, #b68d45 55%, #9f7937 100%);
+  border: 1px solid #c9a45c;
+  color: var(--bg-obsidian);
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-weight: 700;
   transition:
-    color 0.25s ease,
-    border-color 0.28s ease,
-    background-color 0.28s ease,
-    box-shadow 0.32s var(--ease-editorial),
-    transform 0.22s var(--ease-editorial);
+    background-color 0.16s var(--ease-editorial),
+    border-color 0.16s var(--ease-editorial),
+    color 0.16s var(--ease-editorial),
+    filter 0.16s var(--ease-editorial),
+    transform 0.16s var(--ease-editorial);
 }
 
-.btn-secondary-editorial::before {
-  content: '';
-  position: absolute;
-  inset: -40% -20%;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 35%,
-    rgba(255, 184, 74, 0.2) 50%,
-    transparent 65%
-  );
-  transform: translate3d(-125%, 0, 0);
-  transition: transform 0.68s var(--ease-editorial);
+.btn-primary-gold svg,
+.btn-primary-orange svg,
+.cosmic-pill svg {
+  color: var(--bg-obsidian);
+}
+
+.btn-primary-gold:hover,
+.btn-primary-orange:hover,
+.cosmic-pill:hover,
+.btn-primary-gold:focus-visible,
+.btn-primary-orange:focus-visible,
+.cosmic-pill:focus-visible {
+  background-color: var(--gold-bright);
+  background-image: linear-gradient(180deg, #d7b46b 0%, #c39b4f 55%, #ad853f 100%);
+  border-color: var(--gold-champagne);
+  color: var(--bg-obsidian);
+}
+
+.btn-primary-gold:active,
+.btn-primary-orange:active,
+.cosmic-pill:active {
+  background-color: var(--gold-deep);
+  background-image: linear-gradient(180deg, #9f7937 0%, #8f6b2e 100%);
+  border-color: var(--gold-antique);
+  color: var(--gold-champagne);
+  transform: scale(0.99);
+}
+
+.btn-primary-gold:active svg,
+.btn-primary-orange:active svg,
+.cosmic-pill:active svg {
+  color: var(--gold-champagne);
+}
+
+/* Secondary Button: Deep Charcoal with Champagne Gold label & Muted Bronze hairline */
+.btn-secondary-editorial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  -webkit-tap-highlight-color: transparent;
+  background-color: rgba(21, 18, 13, 0.92);
+  border: 1px solid rgba(128, 100, 59, 0.52);
+  color: var(--ink-primary);
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-weight: 600;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s var(--ease-editorial);
 }
 
 .btn-secondary-editorial:hover,
 .btn-secondary-editorial:focus-visible {
   color: var(--ink-primary);
-  border-color: rgba(255, 184, 74, 0.68);
-  background: rgba(66, 20, 33, 0.54);
-  box-shadow:
-    0 10px 28px rgba(166, 41, 53, 0.22),
-    0 0 22px rgba(255, 184, 74, 0.14);
-  transform: translateY(-1px);
-}
-
-.btn-secondary-editorial:hover::before,
-.btn-secondary-editorial:focus-visible::before {
-  transform: translate3d(125%, 0, 0);
+  border-color: var(--gold-antique);
+  background-color: var(--bg-charcoal-2);
 }
 
 .btn-secondary-editorial:active {
   color: var(--ink-primary);
-  border-color: rgba(255, 184, 74, 0.88);
-  background: rgba(96, 26, 38, 0.68);
-  box-shadow: 0 0 22px rgba(255, 96, 41, 0.28);
-  transform: translateY(0) scale(0.975);
+  border-color: var(--gold-bright);
+  background-color: var(--bg-charcoal-3);
+  transform: scale(0.99);
+}
+
+/* Champagne Secondary Action Button */
+.btn-ivory-secondary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  -webkit-tap-highlight-color: transparent;
+  background-color: var(--ink-primary);
+  border: 1px solid var(--ink-primary);
+  color: var(--bg-obsidian);
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-weight: 700;
+  transition:
+    background-color 0.16s var(--ease-editorial),
+    border-color 0.16s var(--ease-editorial);
+}
+
+.btn-ivory-secondary:hover,
+.btn-ivory-secondary:focus-visible {
+  background-color: var(--ink-secondary);
+  border-color: var(--gold-antique);
 }
 
 .link-editorial {
@@ -403,8 +373,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  color: var(--ink-secondary);
-  transition: color 0.25s ease;
+  color: var(--ink-primary);
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-weight: 600;
+  transition: color 0.16s ease;
 }
 
 .link-editorial::after {
@@ -414,14 +386,14 @@
   right: 0;
   bottom: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(255, 184, 74, 0.8), rgba(255, 96, 41, 0.65));
-  transform: scaleX(0.35);
+  background-color: var(--gold-antique);
+  transform: scaleX(0.32);
   transform-origin: left;
-  transition: transform 0.35s var(--ease-editorial);
+  transition: transform 0.22s var(--ease-editorial);
 }
 
 .link-editorial:hover {
-  color: var(--gold-pale);
+  color: var(--gold-bright);
 }
 
 .link-editorial:hover::after {
@@ -469,30 +441,6 @@
   animation-play-state: paused;
 }
 
-@keyframes gold-shimmer {
-  0% {
-    background-position: -200% center;
-  }
-  100% {
-    background-position: 200% center;
-  }
-}
-
-.shimmer-credit {
-  background: linear-gradient(
-    90deg,
-    rgba(245, 235, 221, 0.56) 0%,
-    rgba(255, 184, 74, 0.96) 45%,
-    rgba(255, 96, 41, 0.92) 58%,
-    rgba(245, 235, 221, 0.56) 100%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: gold-shimmer 7s linear infinite;
-}
-
 @keyframes audio-bar-bounce {
   0%,
   100% {
@@ -518,23 +466,6 @@
   animation: audio-bar-bounce 1.05s ease-in-out 0.35s infinite;
 }
 
-@keyframes footer-ember-drift {
-  0% {
-    transform: translate3d(0, 12px, 0);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.55;
-  }
-  80% {
-    opacity: 0.4;
-  }
-  100% {
-    transform: translate3d(18px, -48px, 0);
-    opacity: 0;
-  }
-}
-
 @keyframes loader-ring-spin {
   from {
     transform: rotate(0deg);
@@ -548,49 +479,46 @@
   animation: loader-ring-spin 6.4s linear infinite;
 }
 
-.footer-ember {
-  animation: footer-ember-drift var(--ember-dur, 9s) ease-in-out var(--ember-delay, 0s) infinite;
+.awakening-ring-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loader-ring-spin 56s linear infinite;
 }
 
-.cinema-grain {
-  background-image: radial-gradient(rgba(255, 240, 207, 0.045) 1px, transparent 0);
-  background-size: 24px 24px;
+.awakening-ring-counter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loader-ring-spin 38s linear infinite reverse;
 }
 
-/* Scrollbar styling */
+/* Scrollbar styling — Obsidian Black track with Muted Bronze / Antique Gold thumb */
 ::-webkit-scrollbar {
   width: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #070912;
+  background: #080706;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(169, 120, 76, 0.42);
+  background: rgba(128, 100, 59, 0.45);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 184, 74, 0.72);
+  background: #b68d45;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ticker-track-left,
   .ticker-track-right,
-  .shimmer-credit,
   .audio-bar-1,
   .audio-bar-2,
   .audio-bar-3,
   .loader-ring-spin,
-  .footer-ember {
+  .awakening-ring-slow,
+  .awakening-ring-counter {
     animation: none;
-  }
-
-  .btn-primary-gold::before,
-  .cosmic-pill::before,
-  .btn-secondary-editorial::before {
-    display: none;
   }
 
   *,

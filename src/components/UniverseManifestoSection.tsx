@@ -58,13 +58,9 @@ export const UniverseManifestoSection = forwardRef<
         const isGold = el.dataset.gold === '1'
         const wordPosition = i / denom
         const illumination = Math.min(1, Math.max(0, (clamped - wordPosition * 0.78) / 0.22))
-        el.style.opacity = (0.18 + illumination * 0.82).toFixed(3)
+        el.style.opacity = (0.22 + illumination * 0.78).toFixed(3)
         if (isGold) {
-          el.style.color = `rgba(255, 243, 207, ${(0.5 + illumination * 0.5).toFixed(3)})`
-          el.style.textShadow =
-            illumination > 0.45
-              ? `0 0 ${(14 * illumination).toFixed(1)}px rgba(223, 178, 91, 0.36)`
-              : 'none'
+          el.style.color = `rgba(182, 141, 69, ${(0.52 + illumination * 0.48).toFixed(3)})`
         }
       }
     },
@@ -88,17 +84,15 @@ export const UniverseManifestoSection = forwardRef<
           />
         </div>
 
-        {/* Scroll-Illuminated Literary Manifesto */}
+        {/* Scroll-Illuminated Editorial Manifesto */}
         <div id="manifesto-trigger" className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-3 lg:sticky lg:top-28" data-reveal="up">
-            <div className="inline-flex items-center gap-3 text-[10px] sm:text-[11px] tracking-[0.34em] uppercase text-amber-200/80 mb-3">
-              <span className="font-editorial text-amber-300">II</span>
-              <span className="w-6 h-px bg-amber-300/40" aria-hidden="true" />
+            <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-3">
+              <span className="text-[#B68D45] font-semibold">02</span>
               <span>Manifesto</span>
             </div>
-            <p className="text-xs text-[#8b91a6] leading-relaxed max-w-[26ch]">
-              Ten chapters of student-led culture illuminated word by word as the cosmic horizon
-              opens.
+            <p className="text-sm text-[#9A8C70] leading-relaxed max-w-[22ch]">
+              The Tenth Edition · NIT Agartala
             </p>
           </div>
 
@@ -106,7 +100,7 @@ export const UniverseManifestoSection = forwardRef<
             {TOKENIZED_MANIFESTO.paragraphs.map((tokens, pIdx) => (
               <p
                 key={pIdx}
-                className="font-serif-body text-[clamp(1.6rem,3.4vw,2.95rem)] font-medium leading-[1.3] tracking-[0.005em] text-balance"
+                className="font-display text-[clamp(1.75rem,3.4vw,3rem)] font-medium leading-[1.24] tracking-[-0.008em] text-balance"
               >
                 {tokens.map(({ word, isGold, idx }) => (
                   <span
@@ -115,10 +109,10 @@ export const UniverseManifestoSection = forwardRef<
                       wordRefs.current[idx] = node
                     }}
                     data-gold={isGold ? '1' : '0'}
-                    className={`inline-block mr-[0.26em] ${isGold ? 'italic' : ''}`}
+                    className={`inline-block mr-[0.26em] ${isGold ? 'italic font-semibold' : ''}`}
                     style={{
-                      opacity: 0.2,
-                      color: isGold ? 'rgba(255, 243, 207, 0.52)' : '#f5efe6',
+                      opacity: 0.24,
+                      color: isGold ? 'rgba(182, 141, 69, 0.52)' : '#E4CC96',
                     }}
                   >
                     {word}
@@ -129,76 +123,24 @@ export const UniverseManifestoSection = forwardRef<
           </div>
         </div>
 
-        {/* Institutional Stewardship Colophon */}
-        <div className="relative py-10 sm:py-14" data-reveal="up">
-          <div className="hairline-gold absolute top-0 inset-x-0" />
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-3 flex items-center justify-center lg:justify-start">
-              <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-amber-300/35 bg-[#050816]/85 flex items-center justify-center">
-                <svg
-                  viewBox="0 0 120 120"
-                  className="w-20 h-20 sm:w-24 sm:h-24 text-amber-300"
-                  fill="none"
-                  aria-label="NIT Agartala Gymkhana Cultural Crest"
-                >
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="52"
-                    stroke="currentColor"
-                    strokeOpacity="0.3"
-                    strokeWidth="1.2"
-                    strokeDasharray="4 4"
-                  />
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="40"
-                    stroke="currentColor"
-                    strokeOpacity="0.68"
-                    strokeWidth="1.4"
-                  />
-                  <path
-                    d="M60 24 L68 48 L92 60 L68 72 L60 96 L52 72 L28 60 L52 48 Z"
-                    stroke="currentColor"
-                    strokeWidth="1.35"
-                    fill="rgba(223,178,91,0.1)"
-                  />
-                  <text
-                    x="60"
-                    y="65"
-                    textAnchor="middle"
-                    fill="#fff3cf"
-                    fontSize="16"
-                    fontFamily="Cinzel Decorative, serif"
-                    fontWeight="700"
-                  >
-                    NITA
-                  </text>
-                </svg>
-              </div>
+        {/* Restrained Institutional Stewardship Colophon */}
+        <div className="border-y border-[#80643B]/32 py-10 sm:py-12" data-reveal="up">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-baseline">
+            <div className="lg:col-span-3 space-y-1">
+              <p className="type-meta text-[#B68D45]">Organised By</p>
+              <p className="type-meta text-[#9A8C70]">Board of Cultural Committee</p>
             </div>
 
-            <div className="lg:col-span-9 text-center lg:text-left space-y-2.5">
-              <p className="text-[10px] sm:text-[11px] tracking-[0.38em] uppercase text-amber-300/85">
-                Organised By
-              </p>
-              <h3 className="font-editorial text-[clamp(1.45rem,3.1vw,2.65rem)] font-semibold leading-[1.16] tracking-[0.05em] text-[#f5efe6] text-balance">
-                GYMKHANA{' '}
-                <span className="text-amber-200/85 block sm:inline">
-                  · NATIONAL INSTITUTE OF TECHNOLOGY AGARTALA
-                </span>
+            <div className="lg:col-span-9 space-y-3">
+              <h3 className="font-display text-[clamp(1.55rem,2.7vw,2.35rem)] font-semibold tracking-[-0.008em] leading-snug text-[#E4CC96]">
+                Gymkhana · National Institute of Technology Agartala
               </h3>
-              <p className="text-xs sm:text-sm tracking-[0.26em] uppercase text-indigo-200/85 pt-0.5">
-                Board of Cultural Committee
-              </p>
-              <p className="text-sm text-[#c9c5bc]/80 max-w-2xl mx-auto lg:mx-0 pt-1.5 leading-[1.7]">
-                Stewarding a decade of student-led artistry, dramatic arts, classical and
-                contemporary music, dance, and cultural heritage across Tripura and Northeast India.
+              <p className="type-body text-[#BEB08F] max-w-[58ch]">
+                Ten years of student-led music, theatre, dance, and visual arts across Tripura and
+                Northeast India.
               </p>
             </div>
           </div>
-          <div className="hairline-gold absolute bottom-0 inset-x-0" />
         </div>
       </div>
     </section>

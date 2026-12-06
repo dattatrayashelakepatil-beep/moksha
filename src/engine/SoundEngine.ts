@@ -355,7 +355,7 @@ class MokshaSoundEngine {
     g.connect(this.masterGain)
     src.start(now, Math.random() * 1.2, 1.5)
 
-    // Ethereal golden harmonic chord shimmer (D4 + A4 + F#5) during Rebirth climax
+      // Ethereal golden harmonic chord shimmer (D4 + A4 + F#5) during Rebirth climax
     if (withPhoenixResonance) {
       const notes = [293.66, 440.0, 587.33]
       notes.forEach((hz, i) => {
@@ -374,6 +374,105 @@ class MokshaSoundEngine {
         osc.stop(now + 2.5)
       })
     }
+  }
+
+  private lastLoadingMilestone = -1
+
+  /**
+   * Subtle procedural loading ambience for THE AWAKENING.
+   * Strictly silent unless the visitor has explicitly enabled audio via AudioControl.
+   */
+  public syncLoadingProgress(progressNorm: number, isLoading: boolean): void {
+    const p = Math.max(0, Math.min(1, progressNorm))
+    if (!isLoading) {
+      this.lastLoadingMilestone = -1
+      return
+    }
+
+    this.currentFireLevel = 0.14 + p * 0.52
+    if (!this.enabled || !this.ctx || !this.masterGain || !this.droneFilter || !this.fireBedGain || !this.fireFilter) {
+      return
+    }
+
+    const now = this.ctx.currentTime
+    // Gradually open the deep cosmic drone and soft ember crackle bed as energy builds
+    this.droneFilter.frequency.setTargetAtTime(145 + p * 230, now, 0.35)
+    this.fireBedGain.gain.setTargetAtTime(0.018 + p * 0.095, now, 0.28)
+    this.fireFilter.frequency.setTargetAtTime(190 + p * 280, now, 0.25)
+
+    // Soft energy pulses & subtle feather air movement at real loading milestones
+    const milestone = p >= 0.78 ? 3 : p >= 0.5 ? 2 : p >= 0.22 ? 1 : 0
+    if (milestone > this.lastLoadingMilestone && milestone > 0) {
+      this.lastLoadingMilestone = milestone
+      this.playLoadingPulse(milestone)
+    }
+  }
+
+  private playLoadingPulse(milestone: number): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = this.ctx.currentTime
+
+    // Soft celestial harmonic pulse
+    const baseHz = milestone === 1 ? 146.83 : milestone === 2 ? 220.0 : 293.66
+    const osc = this.ctx.createOscillator()
+    const g = this.ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(baseHz, now)
+    osc.frequency.exponentialRampToValueAtTime(baseHz * 1.015, now + 0.6)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.032, now + 0.14)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95)
+    osc.connect(g)
+    g.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 1.0)
+
+    // Delicate feather-drift air shimmer
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(420 + milestone * 160, now)
+    bp.frequency.exponentialRampToValueAtTime(880 + milestone * 220, now + 0.32)
+    bp.Q.value = 1.8
+    const ng = this.ctx.createGain()
+    ng.gain.setValueAtTime(0.0001, now)
+    ng.gain.linearRampToValueAtTime(0.042, now + 0.12)
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.45)
+    src.connect(bp)
+    bp.connect(ng)
+    ng.connect(this.masterGain)
+    src.start(now, Math.random() * 1.5, 0.5)
+  }
+
+  /**
+   * Controlled cinematic Phoenix awakening climax when critical loading completes.
+   * Strictly silent unless audio is explicitly enabled by the visitor.
+   */
+  public playAwakeningClimax(): void {
+    if (!this.enabled || !this.ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = this.ctx.currentTime
+
+    // Warm wing-opening fire surge
+    this.playIgnitionSurge(0.85, false)
+
+    // Luminous mythical D-major/fifth awakening resonance
+    const chord = [146.83, 293.66, 440.0, 587.33, 659.25]
+    chord.forEach((hz, idx) => {
+      if (!this.ctx || !this.masterGain) return
+      const osc = this.ctx.createOscillator()
+      osc.type = idx < 2 ? 'triangle' : 'sine'
+      osc.frequency.setValueAtTime(hz * 0.992, now + idx * 0.04)
+      osc.frequency.exponentialRampToValueAtTime(hz, now + 0.55 + idx * 0.04)
+      const g = this.ctx.createGain()
+      g.gain.setValueAtTime(0.0001, now + idx * 0.04)
+      g.gain.linearRampToValueAtTime(0.042 / (1 + idx * 0.45), now + 0.28 + idx * 0.06)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.3)
+      osc.connect(g)
+      g.connect(this.masterGain)
+      osc.start(now + idx * 0.04)
+      osc.stop(now + 2.4)
+    })
   }
 
   /**

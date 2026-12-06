@@ -45,6 +45,7 @@ function createFeatherGeometry(): THREE.BufferGeometry {
 
 function createInstancedFeatherMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaProceduralFeather',
     transparent: true,
     side: THREE.DoubleSide,
     depthWrite: true,
@@ -140,8 +141,6 @@ function createInstancedFeatherMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      precision highp float;
-
       varying vec2 vUv;
       varying vec3 vNormalView;
       varying vec3 vWorldPos;
@@ -186,7 +185,7 @@ function createInstancedFeatherMaterial(): THREE.ShaderMaterial {
         vec3 L2 = normalize(vec3(-0.7, -0.25, -0.5));
 
         float diff = max(dot(N, L1), 0.0) * 0.85 + 0.25;
-        float backRim = pow(1.0 - abs(dot(N, V)), 2.2);
+        float backRim = pow(max(0.0001, 1.0 - abs(dot(N, V))), 2.2);
         float subRim = max(dot(N, L2), 0.0);
 
         vec3 litColor = baseCol * diff;
@@ -233,6 +232,7 @@ function createInstancedFeatherMaterial(): THREE.ShaderMaterial {
 
 function createCoreBodyMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    name: 'MokshaProceduralBody',
     transparent: true,
     uniforms: {
       uTime: { value: 0 },
@@ -252,7 +252,6 @@ function createCoreBodyMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      precision highp float;
       varying vec3 vNormalView;
       varying vec3 vLocalPos;
       varying vec3 vWorldPos;
@@ -267,7 +266,7 @@ function createCoreBodyMaterial(): THREE.ShaderMaterial {
         vec3 L = normalize(vec3(0.4, 0.8, 0.6));
 
         float diff = max(dot(N, L), 0.0) * 0.85 + 0.2;
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+        float rim = pow(max(0.0001, 1.0 - max(dot(N, V), 0.0)), 2.5);
 
         vec3 col = mix(vec3(0.11, 0.045, 0.015), vec3(0.68, 0.42, 0.09), diff);
         col += vec3(1.1, 0.62, 0.14) * rim * (0.55 + uSolarIntensity * 0.4);

@@ -3,6 +3,13 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowDown, FastForward } from 'lucide-react'
 import { soundEngine } from '../engine/SoundEngine'
+import {
+  INTRO_STAGE_LABELS,
+  SCROLL_MEDIA_QUERIES,
+  computeIntroScrollConfig,
+  createScrollTriggerSnapConfig,
+  markProgrammaticScroll,
+} from '../config/scrollCalibration'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -23,11 +30,14 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 /**
  * Scroll-Controlled 6-Scene Cinematic Phoenix Opening Sequence.
  *
- * Uses a single pinned GSAP ScrollTrigger synced to Lenis smooth scrolling so:
- * - Forward scroll advances Distant Cosmos -> Particle Assembly -> Awakening -> Approach -> Wing Passage -> Hero Reveal
- * - Reverse scroll rewinds every stage smoothly without scroll hijacking or jumps
- * - Zero React re-renders during scroll (all DOM cue transitions run imperatively on compositor properties)
- * - Respects `prefers-reduced-motion` by bypassing directly to the homepage hero
+ * Uses responsive `gsap.matchMedia()` + a single labeled GSAP Timeline pinned via ScrollTrigger:
+ * - 7 canonical timeline labels (`cosmic-origin`, `particle-formation`, `phoenix-assembled`,
+ *   `phoenix-awakening`, `camera-approach`, `entering-phoenix`, `website-reveal`)
+ * - Dynamically calculated viewport-proportional scroll distance for Desktop, Tablet, and Mobile
+ * - Directional, velocity-aware, single-stage-safe GSAP snapping that never fights touch scrolling
+ *   and is immediately interruptible when the visitor resumes scrolling
+ * - Smooth bidirectional forward/reverse scrubbing with zero React re-renders during scroll
+ * - Automatic bypass when `prefers-reduced-motion: reduce` is active
  */
 export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIntroProps) {
   const [reducedMotion, setReducedMotion] = useState(
@@ -67,99 +77,140 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
     if (!sectionEl) return undefined
 
     const applyVisualCues = (p: number) => {
-      // Scene 1: "SCROLL TO ENTER / THE REBIRTH BEGINS" fades out cleanly once assembly begins
+      // Label 1 (0.00): "SCROLL TO ENTER / THE REBIRTH BEGINS" fades out cleanly into assembly
       if (cueRef.current) {
-        const cueOpacity = 1.0 - smoothstep(0.06, 0.2, p)
-        const cueY = -smoothstep(0.06, 0.2, p) * 18
+        const cueOpacity = 1.0 - smoothstep(0.05, 0.16, p)
+        const cueY = -smoothstep(0.05, 0.16, p) * 18
         cueRef.current.style.opacity = cueOpacity.toFixed(3)
         cueRef.current.style.transform = `translate3d(0, ${cueY.toFixed(1)}px, 0)`
       }
 
-      // Scene 2 whisper: Particle Assembly (0.18 -> 0.40)
+      // Label 2 (0.24): Particle Formation caption peaks cleanly at the 0.24 snap stop
       if (stage2Ref.current) {
-        const op = smoothstep(0.16, 0.24, p) * (1.0 - smoothstep(0.36, 0.44, p))
+        const op = smoothstep(0.14, 0.21, p) * (1.0 - smoothstep(0.32, 0.39, p))
         stage2Ref.current.style.opacity = op.toFixed(3)
         stage2Ref.current.style.transform = `translate3d(0, ${((1 - op) * 10).toFixed(1)}px, 0)`
       }
 
-      // Scene 3 whisper: Awakening (0.43 -> 0.62)
+      // Label 4 (0.56): Phoenix Awakening caption peaks cleanly at the 0.56 snap stop
       if (stage3Ref.current) {
-        const op = smoothstep(0.43, 0.5, p) * (1.0 - smoothstep(0.58, 0.65, p))
+        const op = smoothstep(0.47, 0.53, p) * (1.0 - smoothstep(0.61, 0.68, p))
         stage3Ref.current.style.opacity = op.toFixed(3)
         stage3Ref.current.style.transform = `translate3d(0, ${((1 - op) * 10).toFixed(1)}px, 0)`
       }
 
-      // Scene 5 whisper: Enter the Phoenix (0.68 -> 0.84)
+      // Label 6 (0.85): Entering the Phoenix caption peaks cleanly at the 0.85 aperture snap stop
       if (stage5Ref.current) {
-        const op = smoothstep(0.66, 0.73, p) * (1.0 - smoothstep(0.8, 0.87, p))
+        const op = smoothstep(0.76, 0.82, p) * (1.0 - smoothstep(0.89, 0.95, p))
         stage5Ref.current.style.opacity = op.toFixed(3)
         stage5Ref.current.style.transform = `translate3d(0, ${((1 - op) * 10).toFixed(1)}px, 0)`
       }
 
-      // Skip Intro control stays accessible through Scenes 1..5, then fades out cleanly on Hero reveal
+      // Skip Intro stays accessible across all cosmic stages, then fades out cleanly on Hero reveal
       if (skipBtnRef.current) {
-        const skipOp = 1.0 - smoothstep(0.86, 0.95, p)
+        const skipOp = 1.0 - smoothstep(0.88, 0.96, p)
         skipBtnRef.current.style.opacity = skipOp.toFixed(3)
         skipBtnRef.current.style.pointerEvents = skipOp > 0.08 ? 'auto' : 'none'
       }
     }
 
     // Initialize directly at Scene 1 when at the top of the page
-    const atTop = window.scrollY < 40
-    if (atTop) {
+    if (window.scrollY < 40) {
       onProgressRef.current(0, true)
       applyVisualCues(0)
     }
 
-    const st = ScrollTrigger.create({
-      id: 'phoenix-cinematic-intro',
-      trigger: sectionEl,
-      start: 'top top',
-      end: () => {
-        const w = window.innerWidth
-        if (w < 640) return '+=2100'
-        if (w < 1024) return '+=2700'
-        return '+=3400'
-      },
-      pin: true,
-      pinSpacing: true,
-      scrub: 0.6,
-      anticipatePin: 1,
-      invalidateOnRefresh: true,
-      onEnter: () => {
-        onProgressRef.current(0, true)
-      },
-      onLeave: () => {
-        applyVisualCues(1)
-        onProgressRef.current(1, false)
-      },
-      onEnterBack: () => {
-        onProgressRef.current(0.98, true)
-      },
-      onLeaveBack: () => {
-        applyVisualCues(0)
-        onProgressRef.current(0, true)
-      },
-      onUpdate: (self) => {
-        const p = clamp01(self.progress)
-        applyVisualCues(p)
-        onProgressRef.current(p, self.isActive || p < 0.995)
-      },
-    })
+    const mm = gsap.matchMedia()
 
-    // Sync initial state cleanly after refresh in case visitor loaded mid-page
-    const rafId = window.requestAnimationFrame(() => {
-      ScrollTrigger.sort()
-      ScrollTrigger.refresh()
-      const p = clamp01(st.progress)
-      const active = st.isActive || p < 0.995
-      applyVisualCues(p)
-      onProgressRef.current(p, active)
+    const mountResponsiveIntro = () => {
+      const cfg = computeIntroScrollConfig(
+        window.innerWidth,
+        window.innerHeight,
+        sectionEl.offsetHeight
+      )
+
+      // Normalized 1.0s timeline carrying all 7 canonical stage labels so GSAP ScrollTrigger
+      // owns the timeline progression and label positions stay exact across resizes.
+      const progressProxy = { value: 0 }
+      const tl = gsap.timeline({ defaults: { ease: 'none' } })
+      tl.to(progressProxy, { value: 1, duration: 1, ease: 'none' }, 0)
+      for (const stage of INTRO_STAGE_LABELS) {
+        tl.addLabel(stage.id, stage.progress)
+      }
+
+      const getLabelSnapPoints = (): number[] => {
+        const dur = Math.max(tl.duration(), 0.001)
+        return Object.values(tl.labels)
+          .map((t) => clamp01(t / dur))
+          .sort((a, b) => a - b)
+      }
+
+      const st = ScrollTrigger.create({
+        id: 'phoenix-cinematic-intro',
+        trigger: sectionEl,
+        animation: tl,
+        start: 'top top',
+        end: () => {
+          const live = computeIntroScrollConfig(
+            window.innerWidth,
+            window.innerHeight,
+            sectionEl.offsetHeight
+          )
+          return `+=${live.scrollDistancePx}`
+        },
+        pin: true,
+        pinSpacing: true,
+        scrub: cfg.scrub,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        snap: createScrollTriggerSnapConfig(getLabelSnapPoints, cfg.snap),
+        onEnter: () => {
+          onProgressRef.current(0, true)
+        },
+        onLeave: () => {
+          applyVisualCues(1)
+          onProgressRef.current(1, false)
+        },
+        onEnterBack: () => {
+          onProgressRef.current(0.98, true)
+        },
+        onLeaveBack: () => {
+          applyVisualCues(0)
+          onProgressRef.current(0, true)
+        },
+        onUpdate: (self) => {
+          const p = clamp01(self.progress)
+          applyVisualCues(p)
+          onProgressRef.current(p, self.isActive || p < 0.995)
+        },
+      })
+
+      // Sync initial state cleanly after ScrollTrigger calculates pin spacer geometry
+      const rafId = window.requestAnimationFrame(() => {
+        ScrollTrigger.sort()
+        ScrollTrigger.refresh()
+        const p = clamp01(st.progress)
+        const active = st.isActive || p < 0.995
+        applyVisualCues(p)
+        onProgressRef.current(p, active)
+      })
+
+      return () => {
+        window.cancelAnimationFrame(rafId)
+        st.kill()
+        tl.kill()
+      }
+    }
+
+    mm.add(SCROLL_MEDIA_QUERIES.desktop, mountResponsiveIntro)
+    mm.add(SCROLL_MEDIA_QUERIES.tablet, mountResponsiveIntro)
+    mm.add(SCROLL_MEDIA_QUERIES.mobile, mountResponsiveIntro)
+    mm.add(SCROLL_MEDIA_QUERIES.reducedMotion, () => {
+      onProgressRef.current(1, false)
     })
 
     return () => {
-      window.cancelAnimationFrame(rafId)
-      st.kill()
+      mm.revert()
       onProgressRef.current(1, false)
     }
   }, [reducedMotion])
@@ -175,13 +226,10 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
       aria-label="MOKSHA X Cinematic Phoenix Introduction"
       className="relative h-[100svh] w-full overflow-hidden select-none pointer-events-none"
     >
-      {/* Subtle top-left crest wordmark during deep cosmic entry (fades naturally into Navbar on reveal) */}
-      <div className="absolute top-5 left-5 sm:top-7 sm:left-10 z-20 flex items-center gap-3">
-        <span className="font-display text-xs sm:text-sm tracking-[0.26em] text-[#F5EBDD]/85 whitespace-nowrap">
-          MOKSHA <span className="text-[#FFB84A]">X</span>
-        </span>
-        <span className="hidden sm:inline text-[10px] tracking-[0.28em] uppercase text-[#c9c5bc]/60 whitespace-nowrap">
-          · NIT Agartala
+      {/* Subtle top-left wordmark during deep cosmic entry (transitions naturally into Navbar on reveal) */}
+      <div className="absolute top-5 left-5 sm:top-7 sm:left-10 z-20 flex items-center">
+        <span className="font-display text-lg sm:text-xl font-semibold tracking-[0.12em] text-[#E4CC96] whitespace-nowrap">
+          MOKSHA <span className="gold-foil-text font-bold">X</span>
         </span>
       </div>
 
@@ -190,62 +238,63 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
         ref={skipBtnRef}
         type="button"
         onClick={() => {
+          markProgrammaticScroll(1350)
           soundEngine.playUiCue('chapter')
           onSkip()
         }}
-        className="pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-30 inline-flex items-center gap-2 rounded-full border border-[#FFB84A]/32 bg-[#070912]/72 backdrop-blur-md px-4 sm:px-5 min-h-[44px] text-[11px] tracking-[0.2em] uppercase text-[#F5EBDD]/90 hover:text-[#fff3cf] hover:border-[#FFB84A]/75 transition-colors cursor-pointer whitespace-nowrap shrink-0 will-change-transform"
+        className="pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-30 inline-flex items-center gap-2 rounded-[3px] border border-[#80643B]/55 bg-[#15120D]/90 px-4 sm:px-5 min-h-[44px] text-xs font-semibold tracking-[0.06em] text-[#E4CC96] hover:border-[#B68D45] hover:text-[#CFA85F] transition-colors cursor-pointer whitespace-nowrap shrink-0 will-change-transform"
         aria-label="Skip cinematic introduction and enter MOKSHA X"
       >
         <span>Skip Intro</span>
-        <FastForward className="w-3.5 h-3.5 text-[#FFB84A] shrink-0" />
+        <FastForward className="w-3.5 h-3.5 text-[#B68D45] shrink-0" />
       </button>
 
-      {/* Scene 1 — Initial Cosmic Cue ("SCROLL TO ENTER" / "THE REBIRTH BEGINS") */}
+      {/* Stage 1 — Initial Cosmic Cue ("SCROLL TO ENTER" / "THE REBIRTH BEGINS") */}
       <div
         ref={cueRef}
         className="absolute inset-x-0 bottom-10 sm:bottom-14 z-20 flex flex-col items-center text-center px-6 will-change-transform"
       >
-        <p className="font-editorial text-[clamp(0.8rem,1.4vw,1rem)] tracking-[0.42em] uppercase text-[#F5EBDD] drop-shadow-[0_4px_20px_rgba(7,9,18,0.9)]">
+        <p className="font-display text-lg sm:text-xl font-semibold tracking-[0.22em] uppercase text-[#E4CC96]">
           SCROLL TO ENTER
         </p>
-        <p className="mt-2 font-serif-body italic text-[clamp(1.05rem,2vw,1.35rem)] tracking-[0.12em] text-[#FFB84A]/92 drop-shadow-[0_4px_20px_rgba(7,9,18,0.9)]">
+        <p className="mt-2 type-meta text-[#B68D45]">
           THE REBIRTH BEGINS
         </p>
         <div className="mt-5 flex flex-col items-center gap-2" aria-hidden="true">
-          <span className="block w-px h-10 bg-gradient-to-b from-[#FFB84A]/80 via-[#FF6029]/45 to-transparent" />
-          <ArrowDown className="w-3.5 h-3.5 text-[#FFB84A]/80 animate-bounce" />
+          <span className="block w-px h-9 bg-gradient-to-b from-[#B68D45] to-transparent" />
+          <ArrowDown className="w-3.5 h-3.5 text-[#B68D45]" />
         </div>
       </div>
 
-      {/* Scene 2 — Subtle Assembly Caption */}
+      {/* Stage 2 — Subtle Particle Formation Caption */}
       <div
         ref={stage2Ref}
         style={{ opacity: 0 }}
         className="absolute inset-x-0 bottom-11 sm:bottom-14 z-20 flex flex-col items-center text-center px-6 will-change-transform"
       >
-        <p className="font-editorial text-xs sm:text-sm tracking-[0.36em] uppercase text-[#F5EBDD]/88 drop-shadow-[0_4px_18px_rgba(7,9,18,0.92)]">
+        <p className="font-display text-lg sm:text-xl font-semibold tracking-[0.16em] uppercase text-[#E4CC96] drop-shadow-[0_4px_18px_rgba(8,7,6,0.92)]">
           From Cosmic Ash, Form Emerges
         </p>
       </div>
 
-      {/* Scene 3 — Subtle Awakening Caption */}
+      {/* Stage 4 — Subtle Phoenix Awakening Caption */}
       <div
         ref={stage3Ref}
         style={{ opacity: 0 }}
         className="absolute inset-x-0 bottom-11 sm:bottom-14 z-20 flex flex-col items-center text-center px-6 will-change-transform"
       >
-        <p className="font-editorial text-xs sm:text-sm tracking-[0.36em] uppercase text-[#FFB84A]/95 drop-shadow-[0_4px_18px_rgba(7,9,18,0.92)]">
+        <p className="font-display text-lg sm:text-xl font-semibold tracking-[0.16em] uppercase text-[#B68D45] drop-shadow-[0_4px_18px_rgba(8,7,6,0.92)]">
           The Tenth Flame Awakens
         </p>
       </div>
 
-      {/* Scene 5 — Subtle Entry Caption */}
+      {/* Stage 6 — Subtle Entering the Phoenix Caption */}
       <div
         ref={stage5Ref}
         style={{ opacity: 0 }}
         className="absolute inset-x-0 bottom-11 sm:bottom-14 z-20 flex flex-col items-center text-center px-6 will-change-transform"
       >
-        <p className="font-editorial text-xs sm:text-sm tracking-[0.38em] uppercase text-[#fff3cf] drop-shadow-[0_4px_24px_rgba(255,96,41,0.55)]">
+        <p className="font-display text-lg sm:text-xl font-semibold tracking-[0.18em] uppercase text-[#E4CC96] drop-shadow-[0_4px_20px_rgba(8,7,6,0.95)]">
           Enter the Phoenix
         </p>
       </div>
