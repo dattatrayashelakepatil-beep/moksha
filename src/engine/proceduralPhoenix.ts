@@ -347,7 +347,7 @@ export function createProceduralPhoenix(isMobile: boolean): ProceduralPhoenixHan
   headGroup.add(beakMesh)
 
   const eyeGeo = new THREE.SphereGeometry(0.026, 10, 10)
-  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#a8ff78') })
+  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#FFC15A') })
   const leftEye = new THREE.Mesh(eyeGeo, eyeMat)
   leftEye.position.set(-0.088, 0.025, 0.095)
   const rightEye = new THREE.Mesh(eyeGeo, eyeMat)

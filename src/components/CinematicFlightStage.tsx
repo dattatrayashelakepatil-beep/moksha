@@ -6,6 +6,7 @@ import {
   FLIGHT_CHAPTERS,
   clamp01,
   getFlightChapterAt,
+  sampleFlightTimeline,
   smoothstep,
 } from '../engine/CinematicFlightTimeline'
 import { SpatialFestivalCards } from './SpatialFestivalCards'
@@ -19,42 +20,48 @@ interface CinematicFlightStageProps {
   onSkip: () => void
   onNavigate: (targetId: string) => void
   onJumpToY: (targetY: number) => void
+  onRelicReveal?: (cardId: string, ratio: number) => void
 }
 
 function getIsCompactMode(): boolean {
   if (typeof window === 'undefined') return false
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  return reduced || window.innerWidth < 768
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /**
- * MOKSHA X — Master 6-Chapter Scroll-Driven 3D Phoenix Flight Stage
+ * MOKSHA X — Master 7-Chapter Scroll-Driven 3D Phoenix Flight Stage (Desktop + Mobile)
  *
- * Single deterministic GSAP ScrollTrigger pinned viewport synchronized with the app's
- * single Lenis smooth-scroll loop. All per-frame HUD opacity/transform/progress updates
- * write imperatively to DOM refs (zero 60Hz React re-renders).
+ * Single deterministic GSAP ScrollTrigger pinned viewport synchronized with Lenis:
+ * I. Particle Universe -> II. Phoenix Formation -> III. Awakening & Takeoff ->
+ * IV–V. Multidimensional Orange, Amber & Gold Tunnel + 6 3D crystal.glb Relics ->
+ * VI. Final Golden-White Light Approach -> VII. Seamless Website Reveal.
  */
 export function CinematicFlightStage({
   onProgress,
   onSkip,
   onNavigate,
   onJumpToY,
+  onRelicReveal,
 }: CinematicFlightStageProps) {
   const [compactMode, setCompactMode] = useState<boolean>(getIsCompactMode)
 
   const sectionRef = useRef<HTMLElement | null>(null)
   const triggerRef = useRef<ScrollTrigger | null>(null)
+  const flightTopBarRef = useRef<HTMLDivElement | null>(null)
+  const flightRailRef = useRef<HTMLElement | null>(null)
   const awakeningTopRef = useRef<HTMLDivElement | null>(null)
   const awakeningBottomRef = useRef<HTMLDivElement | null>(null)
   const chapterCaptionRef = useRef<HTMLDivElement | null>(null)
   const chapterRomanRef = useRef<HTMLSpanElement | null>(null)
   const chapterTitleRef = useRef<HTMLSpanElement | null>(null)
   const chapterSubRef = useRef<HTMLSpanElement | null>(null)
+  const finalLightVeilRef = useRef<HTMLDivElement | null>(null)
   const finalRevealRef = useRef<HTMLDivElement | null>(null)
   const progressBarRef = useRef<HTMLDivElement | null>(null)
+  const mobileProgressBarRef = useRef<HTMLDivElement | null>(null)
   const railDotRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const onProgressRef = useRef(onProgress)
-  const lastChapterIdRef = useRef<string>('awakening')
+  const lastChapterIdRef = useRef<string>('particles')
 
   useEffect(() => {
     onProgressRef.current = onProgress
@@ -74,7 +81,6 @@ export function CinematicFlightStage({
 
   useEffect(() => {
     if (compactMode) {
-      // On mobile / reduced-motion, release 3D journey lock so Hero/sections render cleanly
       onProgressRef.current(1, false)
       return undefined
     }
@@ -82,23 +88,35 @@ export function CinematicFlightStage({
     const sectionEl = sectionRef.current
     if (!sectionEl) return undefined
 
-    const applyHudFrame = (p: number) => {
+    const applyHudFrame = (p: number, isActive = true) => {
       const ch = getFlightChapterAt(p)
 
-      // Chapter 1 — The Awakening (0.00 -> 0.14)
-      const awakenOp = 1 - smoothstep(0.055, 0.145, p)
-      if (awakeningTopRef.current) {
-        awakeningTopRef.current.style.opacity = awakenOp.toFixed(3)
-        awakeningTopRef.current.style.transform = `translate3d(0, ${(-smoothstep(0.04, 0.14, p) * 16).toFixed(1)}px, 0)`
+      // Smoothly retire flight top bar & right-edge chapter rail right before #hero handoff
+      const chromeExitFade = isActive ? 1 - smoothstep(0.968, 0.996, p) : 0
+      if (flightTopBarRef.current) {
+        flightTopBarRef.current.style.opacity = chromeExitFade.toFixed(3)
+        flightTopBarRef.current.style.visibility = chromeExitFade > 0.02 ? 'visible' : 'hidden'
       }
-      if (awakeningBottomRef.current) {
-        awakeningBottomRef.current.style.opacity = awakenOp.toFixed(3)
-        awakeningBottomRef.current.style.transform = `translate3d(0, ${(smoothstep(0.04, 0.14, p) * 20).toFixed(1)}px, 0)`
+      if (flightRailRef.current) {
+        flightRailRef.current.style.opacity = chromeExitFade.toFixed(3)
+        flightRailRef.current.style.visibility = chromeExitFade > 0.02 ? 'visible' : 'hidden'
+        flightRailRef.current.style.pointerEvents = chromeExitFade > 0.4 ? 'auto' : 'none'
       }
 
-      // Chapters 2..6 — Restrained Realm Whisper Caption (0.14 -> 0.89)
+      // Chapter I — Particle Universe Opening (0.00 -> 0.125)
+      const openOp = 1 - smoothstep(0.05, 0.13, p)
+      if (awakeningTopRef.current) {
+        awakeningTopRef.current.style.opacity = openOp.toFixed(3)
+        awakeningTopRef.current.style.transform = `translate3d(0, ${(-smoothstep(0.04, 0.13, p) * 16).toFixed(1)}px, 0)`
+      }
+      if (awakeningBottomRef.current) {
+        awakeningBottomRef.current.style.opacity = openOp.toFixed(3)
+        awakeningBottomRef.current.style.transform = `translate3d(0, ${(smoothstep(0.04, 0.13, p) * 20).toFixed(1)}px, 0)`
+      }
+
+      // Chapters II..VI — Restrained Realm Whisper Caption (0.12 -> 0.91)
       if (chapterCaptionRef.current) {
-        const capOp = smoothstep(0.135, 0.185, p) * (1 - smoothstep(0.86, 0.915, p))
+        const capOp = smoothstep(0.115, 0.165, p) * (1 - smoothstep(0.885, 0.93, p))
         chapterCaptionRef.current.style.opacity = capOp.toFixed(3)
       }
 
@@ -107,10 +125,7 @@ export function CinematicFlightStage({
         if (chapterRomanRef.current) chapterRomanRef.current.textContent = ch.roman
         if (chapterTitleRef.current) chapterTitleRef.current.textContent = ch.label
         if (chapterSubRef.current) {
-          chapterSubRef.current.textContent =
-            ch.id === 'universe'
-              ? 'Move cursor across performer cards to scatter volcanic ash'
-              : ch.subtitle
+          chapterSubRef.current.textContent = ch.subtitle
         }
         for (const item of FLIGHT_CHAPTERS) {
           const btn = railDotRefs.current[item.id]
@@ -121,31 +136,50 @@ export function CinematicFlightStage({
         }
       }
 
-      // Chapter 6/7 — Final Expanse & Moksha Reveal (0.89 -> 1.00)
-      if (finalRevealRef.current) {
-        const revOp = smoothstep(0.895, 0.955, p)
-        finalRevealRef.current.style.opacity = revOp.toFixed(3)
-        finalRevealRef.current.style.pointerEvents = revOp > 0.35 ? 'auto' : 'none'
-        finalRevealRef.current.style.transform = `translate3d(0, ${((1 - revOp) * 24).toFixed(1)}px, 0)`
+      // Phase 4 — Controlled Warm Champagne-White Atmospheric Transition Veil (synced to timeline!)
+      // Brief intentional bloom peaking around p = 0.935 and parting smoothly across 0.94..0.978
+      if (finalLightVeilRef.current) {
+        const w = window.innerWidth
+        const h = Math.max(window.innerHeight, 1)
+        const tier = w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop'
+        const sample = sampleFlightTimeline(p, tier, w / h)
+        const veilOpacity = isActive ? sample.exitLightVeil : 0
+        finalLightVeilRef.current.style.opacity = veilOpacity.toFixed(3)
+        const veilScale = 0.88 + sample.finalLightProgress * 0.24
+        finalLightVeilRef.current.style.transform = `scale(${veilScale.toFixed(3)})`
       }
 
-      // Vertical progress hairline fill
+      // Phase 5–6 — Ethereal Emergence Reveal (0.948 -> 0.994), fading gracefully right into #hero
+      if (finalRevealRef.current) {
+        const revIn = smoothstep(0.946, 0.974, p)
+        const revOut = 1 - smoothstep(0.986, 0.996, p)
+        const revOp = isActive ? revIn * revOut : 0
+        finalRevealRef.current.style.opacity = revOp.toFixed(3)
+        finalRevealRef.current.style.pointerEvents = revOp > 0.35 ? 'auto' : 'none'
+        finalRevealRef.current.style.transform = `translate3d(0, ${((1 - revIn) * 18).toFixed(1)}px, 0)`
+      }
+
+      // Vertical (desktop) & horizontal (mobile) progress hairline fills
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleY(${clamp01(p).toFixed(4)})`
       }
+      if (mobileProgressBarRef.current) {
+        mobileProgressBarRef.current.style.transform = `scaleX(${clamp01(p).toFixed(4)})`
+      }
     }
 
-    // Immediate initial frame sync when landing at top
     if (window.scrollY < 80) {
-      applyHudFrame(0)
+      applyHudFrame(0, true)
       onProgressRef.current(0, true)
     }
 
     const computeScrollDistance = () => {
       const w = window.innerWidth
-      if (w >= 1280) return 5600
-      if (w >= 1024) return 4900
-      return 4100
+      if (w >= 1280) return 6400
+      if (w >= 1024) return 5400
+      if (w >= 768) return 4400
+      if (w >= 480) return 3500
+      return 3000
     }
 
     const st = ScrollTrigger.create({
@@ -159,23 +193,26 @@ export function CinematicFlightStage({
       anticipatePin: 1,
       invalidateOnRefresh: true,
       onEnter: () => {
+        applyHudFrame(0, true)
         onProgressRef.current(0, true)
       },
       onLeave: () => {
-        applyHudFrame(1)
+        applyHudFrame(1, false)
         onProgressRef.current(1, false)
       },
       onEnterBack: () => {
+        applyHudFrame(0.99, true)
         onProgressRef.current(0.99, true)
       },
       onLeaveBack: () => {
-        applyHudFrame(0)
+        applyHudFrame(0, true)
         onProgressRef.current(0, true)
       },
       onUpdate: (self) => {
         const p = clamp01(self.progress)
-        applyHudFrame(p)
-        onProgressRef.current(p, self.isActive || p < 0.996)
+        const active = self.isActive && p < 0.996
+        applyHudFrame(p, active)
+        onProgressRef.current(p, active)
       },
     })
     triggerRef.current = st
@@ -184,8 +221,8 @@ export function CinematicFlightStage({
       ScrollTrigger.sort()
       ScrollTrigger.refresh()
       const p = clamp01(st.progress)
-      const active = st.isActive || p < 0.996
-      applyHudFrame(p)
+      const active = st.isActive && p < 0.996
+      applyHudFrame(p, active)
       onProgressRef.current(p, active)
     })
 
@@ -208,27 +245,23 @@ export function CinematicFlightStage({
     [onJumpToY]
   )
 
-  // Compact Mobile & Reduced-Motion Accessible Mode (zero pinning, touch-friendly Ashfall deck)
+  // Reduced-Motion Accessible Mode
   if (compactMode) {
     return (
       <section
         id="flight-journey"
         aria-label="MOKSHA X — The Awakening & Festival Showcase"
-        className="relative z-10 w-full bg-[#06150B]/90 border-b border-[#A98743]/25 pt-24 pb-12"
+        className="relative z-10 w-full bg-[#080604]/94 border-b border-[#A98743]/28 pt-24 pb-12"
       >
         <div className="mx-auto max-w-xl px-5 text-center">
-          <p className="font-mono-meta text-[11px] tracking-[0.22em] uppercase text-[#A98743]">
-            NIT AGARTALA · THE TENTH EDITION
+          <p className="type-meta text-[#E8C98D]">
+            NIT Agartala · Tenth Edition
           </p>
-          <h1 className="mt-3 font-display text-5xl font-semibold tracking-[0.06em] text-[#E9E1CC]">
-            MOKSHA <span className="gold-foil-text font-bold">X</span>
+          <h1 className="mt-3 type-major text-[#FFF0D6]">
+            MOKSHA <span className="text-gold">X</span>
           </h1>
-          <p className="mt-2 font-mono-meta text-xs tracking-[0.2em] uppercase text-[#D3BA7A]">
-            THE CELEBRATION OF CULTURE
-          </p>
-          <p className="mt-4 text-sm leading-relaxed text-[#E9E1CC]/80">
-            Touch or tap across the volcanic ash cards below to awaken past headliners and explore
-            the Tenth Edition stages.
+          <p className="mt-4 type-body text-[#D8C5A5]">
+            Sweep across the crystals below to reveal the lineup.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -236,7 +269,7 @@ export function CinematicFlightStage({
               onClick={() => onNavigate('hero')}
               className="btn-primary-gold rounded-[3px] px-5 py-2.5 text-xs font-bold tracking-[0.04em] min-h-[44px] cursor-pointer"
             >
-              <span>Enter Festival Hub</span>
+              <span>Enter Festival</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
@@ -244,12 +277,16 @@ export function CinematicFlightStage({
               onClick={() => onNavigate('arenas')}
               className="btn-secondary-editorial rounded-[3px] px-5 py-2.5 text-xs font-semibold tracking-[0.04em] min-h-[44px] cursor-pointer"
             >
-              <span>Explore Arenas</span>
+              <span>Arenas</span>
             </button>
           </div>
         </div>
 
-        <SpatialFestivalCards onNavigate={onNavigate} mode="mobile-stack" />
+        <SpatialFestivalCards
+          onNavigate={onNavigate}
+          onRelicReveal={onRelicReveal}
+          mode="mobile-stack"
+        />
       </section>
     )
   }
@@ -262,16 +299,38 @@ export function CinematicFlightStage({
       aria-label="MOKSHA X — The Phoenix Cinematic 3D Flight Experience"
       className="relative h-[100svh] w-full overflow-hidden select-none pointer-events-none"
     >
+      {/* Phase 4 — Controlled Warm Champagne-White & Amber Atmospheric Transition Veil */}
+      <div
+        ref={finalLightVeilRef}
+        aria-hidden="true"
+        style={{
+          opacity: 0,
+          background:
+            'radial-gradient(circle at 50% 48%, rgba(255, 240, 214, 0.95) 0%, rgba(232, 201, 141, 0.78) 34%, rgba(242, 163, 58, 0.44) 64%, rgba(217, 92, 24, 0.20) 86%, rgba(8, 6, 4, 0.0) 100%)',
+        }}
+        className="absolute inset-0 z-20 pointer-events-none will-change-transform"
+      />
+
+      {/* Mobile Subtle Top Progress Hairline (hidden on md+ where vertical chapter rail renders) */}
+      <div
+        aria-hidden="true"
+        className="md:hidden absolute inset-x-0 top-0 z-40 h-[2px] bg-[#A98743]/20 pointer-events-none"
+      >
+        <div
+          ref={mobileProgressBarRef}
+          className="h-full w-full origin-left bg-gradient-to-r from-[#D95C18] via-[#F2A33A] to-[#FFC15A]"
+          style={{ transform: 'scaleX(0)' }}
+        />
+      </div>
+
       {/* Top Bar: Minimal Brand Wordmark & Skip Journey Control */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-6 sm:px-10 pt-5 sm:pt-7">
-        <div className="flex items-baseline gap-3">
-          <span className="font-display text-lg sm:text-xl font-semibold tracking-[0.14em] text-[#E9E1CC] whitespace-nowrap">
-            MOKSHA <span className="gold-foil-text font-bold">X</span>
-          </span>
-          <span className="hidden md:inline font-mono-meta text-[10px] tracking-[0.18em] uppercase text-[#A98743]">
-            THE PHOENIX · 3D FLIGHT
-          </span>
-        </div>
+      <div
+        ref={flightTopBarRef}
+        className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-4 sm:px-10 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-7 transition-opacity duration-200"
+      >
+        <span className="font-display text-base sm:text-xl font-medium tracking-[0.12em] text-[#FFF0D6] whitespace-nowrap">
+          MOKSHA <span className="text-gold">X</span>
+        </span>
 
         <button
           type="button"
@@ -280,89 +339,78 @@ export function CinematicFlightStage({
             soundEngine.playUiCue('chapter')
             onSkip()
           }}
-          className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] border border-[#A98743]/55 bg-[#06150B]/92 px-4 sm:px-5 min-h-[44px] text-xs font-semibold tracking-[0.06em] text-[#E9E1CC] hover:border-[#D3BA7A] hover:text-[#D3BA7A] transition-colors cursor-pointer whitespace-nowrap"
+          className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 rounded-[3px] border border-[#A98743]/55 bg-[#080604]/86 px-3 sm:px-5 min-h-[44px] text-xs font-medium tracking-[0.04em] text-[#E8C98D] hover:border-[#FFC15A] hover:text-[#FFF0D6] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           aria-label="Skip cinematic flight journey and go directly to the festival website"
         >
           <span>Skip Journey</span>
-          <FastForward className="w-3.5 h-3.5 text-[#A98743] shrink-0" />
+          <FastForward className="w-3.5 h-3.5 text-[#E8C98D] shrink-0" />
         </button>
       </div>
 
-      {/* CHAPTER 1 — THE AWAKENING (Top subtle edition tag) */}
+      {/* CHAPTER I — PARTICLE UNIVERSE OPENING (Top subtle edition tag) */}
       <div
         ref={awakeningTopRef}
-        className="absolute inset-x-0 top-20 sm:top-24 z-20 flex flex-col items-center text-center px-6 will-change-transform"
+        className="absolute inset-x-0 top-[4.75rem] sm:top-24 [@media(max-height:460px)]:top-14 z-20 flex flex-col items-center text-center px-4 sm:px-6 will-change-transform"
       >
-        <p className="font-mono-meta text-[11px] tracking-[0.26em] uppercase text-[#D3BA7A]">
-          NIT AGARTALA · THE TENTH EDITION
+        <p className="type-meta text-[#E8C98D]">
+          NIT Agartala · Tenth Edition
         </p>
       </div>
 
-      {/* CHAPTER 1 — THE AWAKENING (Lower-center monumental identity keeping Phoenix center clear) */}
+      {/* CHAPTER I — PARTICLE UNIVERSE OPENING (Lower-center monumental identity keeping particle center clear) */}
       <div
         ref={awakeningBottomRef}
-        className="absolute inset-x-0 bottom-8 sm:bottom-11 z-20 flex flex-col items-center text-center px-6 will-change-transform"
+        className="absolute inset-x-0 bottom-6 sm:bottom-11 z-20 flex flex-col items-center text-center px-4 sm:px-6 pb-[env(safe-area-inset-bottom)] will-change-transform"
       >
-        <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.6rem] font-semibold tracking-[0.12em] leading-none text-[#E9E1CC] drop-shadow-[0_6px_28px_rgba(6,21,11,0.92)]">
-          MOKSHA <span className="gold-foil-text font-bold">X</span>
+        <h1 className="type-major text-[#FFF0D6]">
+          MOKSHA <span className="text-gold">X</span>
         </h1>
-        <p className="mt-2.5 font-mono-meta text-[11px] sm:text-xs tracking-[0.26em] uppercase text-[#D3BA7A]">
-          THE CELEBRATION OF CULTURE
-        </p>
 
-        <div className="mt-5 flex flex-col items-center gap-1.5" aria-hidden="true">
-          <span className="font-mono-meta text-[10px] tracking-[0.2em] uppercase text-[#A98743]">
-            Scroll to Fly with the Phoenix
+        <div className="mt-4 sm:mt-5 flex flex-col items-center gap-1.5" aria-hidden="true">
+          <span className="type-meta text-[#D8C5A5]">
+            Scroll to begin
           </span>
-          <span className="block w-px h-7 bg-gradient-to-b from-[#A98743] to-transparent" />
-          <ArrowDown className="w-3.5 h-3.5 text-[#D3BA7A]" />
+          <span className="block w-px h-5 sm:h-6 bg-gradient-to-b from-[#E8C98D] to-transparent" />
+          <ArrowDown className="w-3.5 h-3.5 text-[#E8C98D]" />
         </div>
       </div>
 
-      {/* CHAPTERS 2..6 — RESTRAINED REALM CAPTION WHISPER */}
+      {/* CHAPTERS II..VI — RESTRAINED REALM CAPTION WHISPER */}
       <div
         ref={chapterCaptionRef}
         style={{ opacity: 0 }}
-        className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center text-center px-6 pb-7 sm:pb-9 pt-20 pointer-events-none bg-gradient-to-t from-[#06150B]/90 via-[#06150B]/42 to-transparent"
+        className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center text-center px-16 sm:px-10 pb-5 sm:pb-9 pt-14 sm:pt-20 pointer-events-none bg-gradient-to-t from-[#080604]/88 via-[#080604]/38 to-transparent"
       >
-        <div className="inline-flex items-center gap-2.5 border-b border-[#A98743]/45 pb-1.5">
+        <div className="inline-flex items-center gap-2.5 border-b border-[#A98743]/40 pb-1.5">
           <span
             ref={chapterRomanRef}
-            className="font-mono-meta text-[11px] tracking-[0.18em] text-[#D3BA7A]"
+            className="type-meta text-[#E8C98D]"
           >
             II
           </span>
           <span
             ref={chapterTitleRef}
-            className="font-display text-xl sm:text-2xl font-semibold tracking-[0.1em] uppercase text-[#F2E9D4] [text-shadow:0_2px_18px_rgba(6,21,11,0.98)]"
+            className="type-subheading text-[#FFF0D6] [text-shadow:0_2px_18px_rgba(8,6,4,0.82)]"
           >
-            The Ember Corridor
+            Phoenix Formation
           </span>
         </div>
         <span
           ref={chapterSubRef}
-          className="mt-1.5 font-mono-meta text-[10px] tracking-[0.18em] uppercase text-[#D3BA7A] [text-shadow:0_2px_12px_rgba(6,21,11,0.98)]"
-        >
-          Into the Living Sky
-        </span>
+          className="mt-1.5 type-meta text-[#D8C5A5] [text-shadow:0_2px_12px_rgba(8,6,4,0.9)]"
+        />
       </div>
 
-      {/* CHAPTER 6/7 — THE FINAL EXPANSE & MOKSHA REVEAL */}
+      {/* PHASE 5–6 — ETHEREAL EMERGENCE REVEAL INTO FINAL HERO */}
       <div
         ref={finalRevealRef}
         style={{ opacity: 0, pointerEvents: 'none' }}
-        className="absolute inset-x-0 bottom-0 z-30 flex flex-col items-center text-center px-6 pb-10 sm:pb-14 pt-24 will-change-transform bg-gradient-to-t from-[#06150B]/95 via-[#06150B]/74 to-transparent"
+        className="absolute inset-x-0 bottom-0 z-30 flex flex-col items-center text-center px-4 sm:px-6 pb-8 sm:pb-14 pt-16 sm:pt-20 will-change-transform bg-gradient-to-t from-[#080604]/78 via-[#080604]/34 to-transparent"
       >
-        <p className="font-mono-meta text-[11px] tracking-[0.26em] uppercase text-[#D3BA7A] [text-shadow:0_2px_14px_rgba(6,21,11,0.98)]">
-          THE FINAL EXPANSE · NIT AGARTALA
+        <p className="type-major text-[#FFF0D6]">
+          MOKSHA <span className="text-gold">X</span>
         </p>
-        <p className="mt-2 font-display text-5xl sm:text-7xl font-semibold tracking-[0.12em] leading-none text-[#F5EAD2] [text-shadow:0_6px_28px_rgba(6,21,11,0.98)]">
-          MOKSHA <span className="gold-foil-text font-bold">X</span>
-        </p>
-        <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#E9E1CC] max-w-md [text-shadow:0_2px_14px_rgba(6,21,11,0.98)]">
-          A decade of music, art, theatre, and nocturnal celebration rises into its tenth edition.
-        </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3.5">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => {
@@ -370,28 +418,28 @@ export function CinematicFlightStage({
               soundEngine.playUiCue('chapter')
               onSkip()
             }}
-            className="btn-primary-gold rounded-[3px] px-6 py-3 text-xs sm:text-sm font-bold tracking-[0.04em] min-h-[44px] cursor-pointer"
+            className="btn-primary-gold rounded-[3px] px-6 py-3 text-xs sm:text-sm font-semibold tracking-[0.03em] min-h-[44px] cursor-pointer"
           >
-            <span>Enter Festival Website</span>
+            <span>Enter Festival</span>
             <ArrowRight className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => onNavigate('arenas')}
-            className="btn-secondary-editorial rounded-[3px] px-5 py-3 text-xs sm:text-sm font-semibold tracking-[0.04em] min-h-[44px] cursor-pointer"
+            className="btn-secondary-editorial rounded-[3px] px-5 py-3 text-xs sm:text-sm font-medium tracking-[0.03em] min-h-[44px] cursor-pointer"
           >
-            <span>Explore Cultural Arenas</span>
+            <span>Arenas</span>
           </button>
         </div>
       </div>
 
       {/* RIGHT-EDGE MINIMAL 7-CHAPTER FLIGHT NAVIGATION RAIL (Desktop/Tablet) */}
       <aside
+        ref={flightRailRef}
         aria-label="Flight journey chapters"
-        className="hidden md:flex fixed right-5 lg:right-8 top-1/2 -translate-y-1/2 z-30 flex-col items-end gap-2.5 pointer-events-auto"
+        className="hidden md:flex fixed right-5 lg:right-8 top-1/2 -translate-y-1/2 z-30 flex-col items-end gap-2.5 pointer-events-auto transition-opacity duration-200"
       >
         <div className="relative flex flex-col items-end gap-2.5 pr-3.5">
-          {/* Track + live fill hairline */}
           <div
             className="absolute right-0 top-1 bottom-1 w-px bg-[#A98743]/25 overflow-hidden"
             aria-hidden="true"
@@ -410,7 +458,7 @@ export function CinematicFlightStage({
                 railDotRefs.current[ch.id] = el
               }}
               type="button"
-              data-active={ch.id === 'awakening' ? 'true' : 'false'}
+              data-active={ch.id === 'particles' ? 'true' : 'false'}
               onClick={() => jumpToChapter(ch.start + (ch.end - ch.start) * 0.35)}
               className="group inline-flex items-center gap-2 py-0.5 text-right cursor-pointer text-[#A98743]/70 hover:text-[#E9E1CC] data-[active=true]:text-[#E9E1CC] transition-colors"
               aria-label={`Jump to chapter ${ch.roman}: ${ch.label}`}

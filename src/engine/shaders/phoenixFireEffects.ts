@@ -98,26 +98,26 @@ const RIBBON_FRAGMENT = /* glsl */ `
     float n2 = noise2(vec2(along * 9.5 - uTime * 6.4, vUv.y * 5.0 - vSeed * 13.0));
     float turb = n1 * 0.68 + n2 * 0.32;
 
-    // Sculpted flickering flame width envelope: tight at attachment -> delicate ember tail
-    float headFade = smoothstep(0.0, 0.09, along);
-    float tailFade = pow(max(0.0001, 1.0 - along), 1.65);
-    float ribbonProfile = max(0.0, 1.0 - across - (turb - 0.44) * (0.34 + along * 0.62));
-    float core = pow(max(0.0001, ribbonProfile), 1.95) * headFade * tailFade;
+    // Sculpted flickering flame width envelope: tight at attachment -> delicate tapering ember wisp
+    float headFade = smoothstep(0.0, 0.11, along);
+    float tailFade = pow(max(0.0001, 1.0 - along), 2.35);
+    float ribbonProfile = max(0.0, 1.0 - across - (turb - 0.42) * (0.42 + along * 0.78));
+    float core = pow(max(0.0001, ribbonProfile), 2.15) * headFade * tailFade;
 
-    if (core <= 0.01) discard;
+    if (core <= 0.012) discard;
 
-    // Refined MOKSHA X ember spectrum: Deep Copper -> Phoenix Orange (#F36B2B) -> Warm Amber-Ivory
-    vec3 outerCopper = vec3(0.58, 0.11, 0.05);
-    vec3 phoenixOrange = vec3(1.04, 0.34, 0.07);
-    vec3 brightEmber = vec3(1.38, 0.62, 0.18);
-    vec3 warmIvoryCore = vec3(1.62, 1.12, 0.56);
+    // Refined MOKSHA X ember spectrum: Deep Copper -> Phoenix Orange (#F36B2B) -> Restrained Molten Gold
+    vec3 outerCopper = vec3(0.48, 0.09, 0.04);
+    vec3 phoenixOrange = vec3(0.96, 0.30, 0.06);
+    vec3 brightEmber = vec3(1.26, 0.56, 0.16);
+    vec3 warmIvoryCore = vec3(1.42, 0.98, 0.48);
 
-    float temp = clamp(core * (1.25 - along * 0.68) + (1.0 - across) * 0.28 * (1.0 - along), 0.0, 1.0);
-    vec3 col = mix(outerCopper, phoenixOrange, smoothstep(0.14, 0.48, temp));
-    col = mix(col, brightEmber, smoothstep(0.48, 0.80, temp));
-    col = mix(col, warmIvoryCore, smoothstep(0.82, 0.99, temp) * (1.0 - along * 0.72));
+    float temp = clamp(core * (1.18 - along * 0.72) + (1.0 - across) * 0.24 * (1.0 - along), 0.0, 1.0);
+    vec3 col = mix(outerCopper, phoenixOrange, smoothstep(0.16, 0.52, temp));
+    col = mix(col, brightEmber, smoothstep(0.52, 0.84, temp));
+    col = mix(col, warmIvoryCore, smoothstep(0.86, 0.99, temp) * (1.0 - along * 0.78));
 
-    float alpha = clamp(core * vIntensity * 0.48, 0.0, 0.54);
+    float alpha = clamp(core * vIntensity * 0.33, 0.0, 0.36);
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -338,26 +338,25 @@ const SHOCKWAVE_FRAGMENT = /* glsl */ `
     float fade = (1.0 - uProgress) * smoothstep(0.0, 0.16, uProgress);
 
     vec3 col = mix(vec3(0.86, 0.24, 0.06), vec3(1.24, 0.54, 0.14), ring);
-    float alpha = ring * fade * uStrength * 0.32;
+    float alpha = ring * fade * uStrength * 0.14;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(col, alpha);
   }
 `
 
+// Refined asymmetric calligraphic ember streams — delicate tapering wisps, never a bright cage
 const RIBBON_SPECS_DESKTOP = [
-  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.22, width: 0.082 },
-  { bone: 'Prim3_L', kind: 'wing' as const, tipExtend: 0.16, width: 0.064 },
-  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.22, width: 0.082 },
-  { bone: 'Prim3_R', kind: 'wing' as const, tipExtend: 0.16, width: 0.064 },
-  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.34, width: 0.106 },
-  { bone: 'Tail_L3', kind: 'tail' as const, tipExtend: 0.22, width: 0.072 },
-  { bone: 'Tail_R3', kind: 'tail' as const, tipExtend: 0.22, width: 0.072 },
+  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.2, width: 0.042 },
+  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.2, width: 0.042 },
+  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.34, width: 0.058 },
+  { bone: 'Tail_L3', kind: 'tail' as const, tipExtend: 0.2, width: 0.036 },
+  { bone: 'Tail_R3', kind: 'tail' as const, tipExtend: 0.2, width: 0.036 },
 ]
 
 const RIBBON_SPECS_MOBILE = [
-  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.2, width: 0.074 },
-  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.2, width: 0.074 },
-  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.3, width: 0.095 },
+  { bone: 'Prim5_L', kind: 'wing' as const, tipExtend: 0.18, width: 0.038 },
+  { bone: 'Prim5_R', kind: 'wing' as const, tipExtend: 0.18, width: 0.038 },
+  { bone: 'Tail_Ribbon_3', kind: 'tail' as const, tipExtend: 0.28, width: 0.052 },
 ]
 
 const WING_ANCHORS_DESKTOP = [
@@ -901,16 +900,18 @@ export class PhoenixFireEffects {
     const maxRibbons = RIBBON_SPECS_DESKTOP.length
     const activeCount = visibleNow ? Math.min(this.ribbonStreams.length, maxRibbons) : 0
 
-    // Back-draft wind speed + true 3D flight wake carry flame ribbons along curved trajectories
+    // Velocity-responsive trail advection: follows true curved 3D flight trajectory without rigid rods
     const thrustFactor = THREE.MathUtils.clamp(flightThrust, 0, 1)
+    const speedMag = flightVel ? Math.min(flightVel.length(), 14.0) : 0
+    const speedRatio = THREE.MathUtils.clamp(speedMag / 8.5, 0, 1)
     const trailAdvect =
-      (isGlide ? 2.55 : 2.15) * scale +
-      this.smoothWingEnergy * 1.15 * scale +
-      thrustFactor * 1.25 * scale
-    const followRate = 1.0 - Math.exp(-dt * (22.0 + thrustFactor * 8.0))
-    const fvx = flightVel ? THREE.MathUtils.clamp(flightVel.x, -4.5, 4.5) : 0
-    const fvy = flightVel ? THREE.MathUtils.clamp(flightVel.y, -4.5, 4.5) : 0
-    const fvz = flightVel ? THREE.MathUtils.clamp(flightVel.z, -3.5, 3.5) : 0
+      (isGlide ? 1.45 : 1.15) * scale +
+      this.smoothWingEnergy * 0.72 * scale +
+      thrustFactor * 0.65 * scale
+    const followRate = 1.0 - Math.exp(-dt * (20.0 + thrustFactor * 6.0 + speedRatio * 5.0))
+    const fvx = flightVel ? THREE.MathUtils.clamp(flightVel.x, -8.5, 8.5) : 0
+    const fvy = flightVel ? THREE.MathUtils.clamp(flightVel.y, -8.5, 8.5) : 0
+    const fvz = flightVel ? THREE.MathUtils.clamp(flightVel.z, -10.0, 10.0) : 0
 
     for (let r = 0; r < maxRibbons; r++) {
       const baseV = r * RIBBON_SEGMENTS * 2
@@ -942,33 +943,33 @@ export class PhoenixFireEffects {
         for (let s = 0; s < RIBBON_SEGMENTS; s++) {
           stream.points[s]
             .copy(this.tmpAnchorPos)
-            .addScaledVector(this.tmpForward, -s * 0.055 * scale)
+            .addScaledVector(this.tmpForward, -s * 0.042 * scale)
         }
         stream.initialized = true
       } else {
-        // Head segment stays welded directly to the live animated bone tip
+        // Head segment stays welded directly to the live animated feather tip
         stream.points[0].copy(this.tmpAnchorPos)
 
-        // Trailing segments advect smoothly along true 3D flight wake + rising thermal curl
+        // Trailing segments naturally inherit the curved 3D path of the bone + delicate thermal curl
         for (let s = RIBBON_SEGMENTS - 1; s >= 1; s--) {
           const prev = stream.points[s - 1]
           const cur = stream.points[s]
           cur.lerp(prev, followRate)
           const tFrac = s / (RIBBON_SEGMENTS - 1)
-          const wakeMul = (0.34 + tFrac * 0.52) * (0.52 + thrustFactor * 0.58)
-          const swirlX = Math.sin(elapsed * 5.8 - s * 0.52 + stream.seed * 18.0) * 0.16 * tFrac * scale
+          const wakeMul = (0.14 + tFrac * 0.24) * (0.35 + speedRatio * 0.55)
+          const swirlX = Math.sin(elapsed * 5.2 - s * 0.56 + stream.seed * 18.0) * 0.22 * tFrac * scale
           const swirlY =
-            (0.24 + Math.cos(elapsed * 4.8 - s * 0.45 + stream.seed * 11.0) * 0.12) * tFrac * scale
-          cur.x += (-this.tmpForward.x * trailAdvect - fvx * wakeMul + swirlX) * dt
-          cur.y += (-this.tmpForward.y * trailAdvect - fvy * wakeMul + swirlY) * dt
-          cur.z += (-this.tmpForward.z * trailAdvect - fvz * wakeMul) * dt
+            (0.28 + Math.cos(elapsed * 4.4 - s * 0.48 + stream.seed * 11.0) * 0.16) * tFrac * scale
+          cur.x += (-this.tmpForward.x * trailAdvect * (1.0 - speedRatio * 0.45) - fvx * wakeMul + swirlX) * dt
+          cur.y += (-this.tmpForward.y * trailAdvect * (1.0 - speedRatio * 0.45) - fvy * wakeMul + swirlY) * dt
+          cur.z += (-this.tmpForward.z * trailAdvect * (1.0 - speedRatio * 0.45) - fvz * wakeMul) * dt
         }
       }
 
       const kindIntensity =
-        (stream.kind === 'wing' ? this.smoothWingFireScale : this.smoothTailFireScale) *
-        (isGlide ? 1.08 : 0.96) *
-        (1.0 + thrustFactor * 0.18)
+        (stream.kind === 'wing' ? this.smoothWingFireScale * 0.86 : this.smoothTailFireScale * 0.96) *
+        (isGlide ? 0.88 : 0.96) *
+        (0.76 + thrustFactor * 0.22 + speedRatio * 0.26)
 
       for (let s = 0; s < RIBBON_SEGMENTS; s++) {
         const pt = stream.points[s]
@@ -993,8 +994,10 @@ export class PhoenixFireEffects {
         }
 
         const u = s / (RIBBON_SEGMENTS - 1)
-        const widthProfile = Math.sin(Math.pow(u, 0.55) * Math.PI * 0.92 + 0.18) * (1.0 - u * 0.65)
-        const halfW = stream.baseWidth * scale * (0.72 + 0.45 * kindIntensity) * widthProfile
+        // Delicate tapered calligraphy profile: fine tip -> graceful belly -> dissolving point
+        const leadIn = Math.min(1.0, u / 0.16)
+        const widthProfile = leadIn * Math.pow(Math.max(0.0, 1.0 - u), 1.48)
+        const halfW = stream.baseWidth * scale * (0.64 + 0.44 * kindIntensity) * widthProfile
 
         const vIdx = (r * RIBBON_SEGMENTS + s) * 2
         const p0 = vIdx * 3

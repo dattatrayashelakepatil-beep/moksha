@@ -13,12 +13,8 @@ interface UniverseManifestoSectionProps {
 
 const MANIFESTO_PARAGRAPHS = [
   {
-    text: 'Ten editions ago, a spark rose above the foothills of Tripura — transforming an engineering campus into a sanctuary of rhythm, verse, stagecraft, and fearless creative expression.',
-    goldWords: new Set(['ten', 'editions', 'spark', 'tripura', 'sanctuary', 'rhythm,', 'expression.']),
-  },
-  {
-    text: 'As the phoenix dissolves into golden embers, the universe opens onto Moksha X — honouring every artist, student creator, and night under the NIT Agartala sky that built this decade.',
-    goldWords: new Set(['phoenix', 'golden', 'embers,', 'moksha', 'x', 'nit', 'agartala', 'decade.']),
+    text: 'Ten editions above the foothills of Tripura — transforming NIT Agartala into a sanctuary of music, theatre, and midnight light. As the phoenix rises, Moksha X honours every artist and student who built this decade.',
+    goldWords: new Set(['ten', 'editions', 'tripura', 'sanctuary', 'phoenix', 'moksha', 'x', 'decade.']),
   },
 ]
 
@@ -60,7 +56,7 @@ export const UniverseManifestoSection = forwardRef<
         const illumination = Math.min(1, Math.max(0, (clamped - wordPosition * 0.78) / 0.22))
         el.style.opacity = (0.22 + illumination * 0.78).toFixed(3)
         if (isGold) {
-          el.style.color = `rgba(182, 141, 69, ${(0.52 + illumination * 0.48).toFixed(3)})`
+          el.style.color = `rgba(232, 201, 141, ${(0.55 + illumination * 0.45).toFixed(3)})`
         }
       }
     },
@@ -72,7 +68,7 @@ export const UniverseManifestoSection = forwardRef<
       data-scene="universe"
       className="relative section-shell"
     >
-      <div className="container-editorial space-y-20 sm:space-y-28 lg:space-y-32">
+      <div className="container-editorial space-y-24 sm:space-y-32">
         {/* Scroll-Driven Edition I -> X & Festival Calendar Odometer */}
         <div id="odometer-trigger" data-reveal="up">
           <EditionDateOdometer
@@ -87,20 +83,17 @@ export const UniverseManifestoSection = forwardRef<
         {/* Scroll-Illuminated Editorial Manifesto */}
         <div id="manifesto-trigger" className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-3 lg:sticky lg:top-28" data-reveal="up">
-            <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-3">
-              <span className="text-[#B68D45] font-semibold">02</span>
+            <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5]">
+              <span className="text-[#E8C98D]">02</span>
               <span>Manifesto</span>
             </div>
-            <p className="text-sm text-[#9A8C70] leading-relaxed max-w-[22ch]">
-              The Tenth Edition · NIT Agartala
-            </p>
           </div>
 
-          <div className="lg:col-span-9 space-y-7 sm:space-y-10">
+          <div className="lg:col-span-9">
             {TOKENIZED_MANIFESTO.paragraphs.map((tokens, pIdx) => (
               <p
                 key={pIdx}
-                className="font-display text-[clamp(1.75rem,3.4vw,3rem)] font-medium leading-[1.24] tracking-[-0.008em] text-balance"
+                className="font-body text-[clamp(1.25rem,2.1vw,1.625rem)] font-normal leading-[1.62] tracking-[0.005em] text-balance max-w-[44ch]"
               >
                 {tokens.map(({ word, isGold, idx }) => (
                   <span
@@ -109,10 +102,10 @@ export const UniverseManifestoSection = forwardRef<
                       wordRefs.current[idx] = node
                     }}
                     data-gold={isGold ? '1' : '0'}
-                    className={`inline-block mr-[0.26em] ${isGold ? 'italic font-semibold' : ''}`}
+                    className="inline-block mr-[0.28em]"
                     style={{
                       opacity: 0.24,
-                      color: isGold ? 'rgba(182, 141, 69, 0.52)' : '#E4CC96',
+                      color: isGold ? 'rgba(232, 201, 141, 0.55)' : '#FFF0D6',
                     }}
                   >
                     {word}
@@ -124,21 +117,16 @@ export const UniverseManifestoSection = forwardRef<
         </div>
 
         {/* Restrained Institutional Stewardship Colophon */}
-        <div className="border-y border-[#80643B]/32 py-10 sm:py-12" data-reveal="up">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-baseline">
-            <div className="lg:col-span-3 space-y-1">
-              <p className="type-meta text-[#B68D45]">Organised By</p>
-              <p className="type-meta text-[#9A8C70]">Board of Cultural Committee</p>
+        <div className="border-y border-[#A98743]/32 py-10 sm:py-12" data-reveal="up">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-12 items-baseline">
+            <div className="lg:col-span-3">
+              <p className="type-meta text-[#E8C98D]">Organised By</p>
             </div>
 
-            <div className="lg:col-span-9 space-y-3">
-              <h3 className="font-display text-[clamp(1.55rem,2.7vw,2.35rem)] font-semibold tracking-[-0.008em] leading-snug text-[#E4CC96]">
-                Gymkhana · National Institute of Technology Agartala
+            <div className="lg:col-span-9">
+              <h3 className="type-subheading text-[#FFF0D6]">
+                Gymkhana · Board of Cultural Committee, NIT Agartala
               </h3>
-              <p className="type-body text-[#BEB08F] max-w-[58ch]">
-                Ten years of student-led music, theatre, dance, and visual arts across Tripura and
-                Northeast India.
-              </p>
             </div>
           </div>
         </div>

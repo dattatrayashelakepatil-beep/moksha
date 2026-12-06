@@ -5,7 +5,7 @@ export const DEFAULT_PHOENIX_CONFIG: PhoenixAssetConfig = {
   fallbackImageUrl: '/assets/phoenix/phoenix-fallback.jpg',
   gltf: {
     url: '/assets/phoenix/phoenix_v2.glb',
-    fallbackUrl: '/assets/phoenix/phoenix-moksha-x.glb',
+    fallbackUrl: '/assets/phoenix/phoenix_v2.glb',
     dracoDecoderPath: '/draco/',
     useAnimationClip: true,
     clipIndex: 0,

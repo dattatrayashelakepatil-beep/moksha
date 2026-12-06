@@ -1,4 +1,5 @@
 import type { QualityTier, ViewportTier } from './types'
+export type { QualityTier, ViewportTier }
 
 export interface QualityAdaptationInput {
   fps: number

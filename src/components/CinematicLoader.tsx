@@ -314,7 +314,7 @@ export function CinematicLoader({
       aria-label="The Awakening — Loading MOKSHA X Tenth Edition"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden bg-[#080706] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))] select-none transition-[opacity,transform] duration-500 ease-out ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden bg-[#080604] px-4 sm:px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] select-none transition-[opacity,transform] duration-500 ease-out ${
         exiting
           ? 'opacity-0 scale-[1.03] pointer-events-none'
           : 'opacity-100 scale-100'
@@ -335,32 +335,32 @@ export function CinematicLoader({
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 46%, transparent 34%, rgba(8, 7, 6, 0.58) 76%, rgba(8, 7, 6, 0.94) 100%)',
+            'radial-gradient(circle at 50% 46%, transparent 34%, rgba(8, 6, 4, 0.62) 76%, rgba(8, 6, 4, 0.95) 100%)',
         }}
       />
 
-      {/* TOP IDENTITY HEADER — IBM Plex Mono metadata */}
+      {/* TOP IDENTITY HEADER */}
       <header className="relative z-10 flex flex-col items-center text-center pt-1 sm:pt-3">
-        <div className="flex items-center gap-3.5 type-meta text-[#BEB08F]">
+        <div className="flex items-center gap-3.5 font-display text-sm font-medium tracking-[0.14em] text-[#FFF0D6]">
           <span
             aria-hidden="true"
-            className="hidden sm:block h-[1px] w-10 bg-gradient-to-r from-transparent to-[#80643B]/80"
+            className="hidden sm:block h-[1px] w-10 bg-gradient-to-r from-transparent to-[#A98743]/70"
           />
           <span>
-            MOKSHA <span className="text-[#B68D45] font-semibold">X</span> — THE TENTH EDITION
+            MOKSHA <span className="text-gold">X</span>
           </span>
           <span
             aria-hidden="true"
-            className="hidden sm:block h-[1px] w-10 bg-gradient-to-l from-transparent to-[#80643B]/80"
+            className="hidden sm:block h-[1px] w-10 bg-gradient-to-l from-transparent to-[#A98743]/70"
           />
         </div>
       </header>
 
       {/* CENTERPIECE — ANCIENT CELESTIAL RING + AWAKENING PHOENIX SILHOUETTE */}
-      <div className="relative z-10 flex flex-1 w-full items-center justify-center my-2">
+      <div className="relative z-10 flex flex-1 w-full items-center justify-center my-1 sm:my-2 min-h-0">
         <div
           ref={stageBoxRef}
-          className="relative flex items-center justify-center w-[min(78vw,46svh,420px)] h-[min(78vw,46svh,420px)] sm:w-[min(64vw,52svh,440px)] sm:h-[min(64vw,52svh,440px)]"
+          className="relative flex items-center justify-center w-[min(74vw,44svh,420px)] h-[min(74vw,44svh,420px)] sm:w-[min(60vw,48svh,440px)] sm:h-[min(60vw,48svh,440px)]"
         >
           <div
             ref={parallaxGroupRef}
@@ -374,21 +374,21 @@ export function CinematicLoader({
             >
               <defs>
                 <linearGradient id="awakening-gold-arc" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#E4CC96" />
-                  <stop offset="35%" stopColor="#CFA85F" />
-                  <stop offset="72%" stopColor="#B68D45" />
-                  <stop offset="100%" stopColor="#80643B" />
+                  <stop offset="0%" stopColor="#E9E1CC" />
+                  <stop offset="35%" stopColor="#D3BA7A" />
+                  <stop offset="72%" stopColor="#A98743" />
+                  <stop offset="100%" stopColor="#A98743" />
                 </linearGradient>
 
                 <linearGradient id="awakening-crimson-arc" x1="100%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#80643B" stopOpacity="0.16" />
-                  <stop offset="52%" stopColor="#B68D45" stopOpacity="0.58" />
-                  <stop offset="100%" stopColor="#E4CC96" stopOpacity="0.86" />
+                  <stop offset="0%" stopColor="#A98743" stopOpacity="0.16" />
+                  <stop offset="52%" stopColor="#A98743" stopOpacity="0.58" />
+                  <stop offset="100%" stopColor="#E9E1CC" stopOpacity="0.86" />
                 </linearGradient>
 
                 {/* Warm molten-gold-to-Phoenix-ember silhouette gradient */}
                 <linearGradient id="awakening-phoenix-body" x1="50%" y1="0%" x2="50%" y2="100%">
-                  <stop offset="0%" stopColor="#E4CC96" />
+                  <stop offset="0%" stopColor="#E9E1CC" />
                   <stop offset="32%" stopColor="#D6A454" />
                   <stop offset="70%" stopColor="#D46F2A" />
                   <stop offset="100%" stopColor="#8F5524" />
@@ -397,15 +397,15 @@ export function CinematicLoader({
                 <linearGradient id="awakening-wing-left" x1="100%" y1="40%" x2="0%" y2="10%">
                   <stop offset="0%" stopColor="#8F5524" />
                   <stop offset="40%" stopColor="#C9732F" />
-                  <stop offset="76%" stopColor="#CFA85F" />
-                  <stop offset="100%" stopColor="#E4CC96" />
+                  <stop offset="76%" stopColor="#D3BA7A" />
+                  <stop offset="100%" stopColor="#E9E1CC" />
                 </linearGradient>
 
                 <linearGradient id="awakening-wing-right" x1="0%" y1="40%" x2="100%" y2="10%">
                   <stop offset="0%" stopColor="#8F5524" />
                   <stop offset="40%" stopColor="#C9732F" />
-                  <stop offset="76%" stopColor="#CFA85F" />
-                  <stop offset="100%" stopColor="#E4CC96" />
+                  <stop offset="76%" stopColor="#D3BA7A" />
+                  <stop offset="100%" stopColor="#E9E1CC" />
                 </linearGradient>
 
                 <filter id="awakening-soft-glow" x="-25%" y="-25%" width="150%" height="150%">
@@ -432,7 +432,7 @@ export function CinematicLoader({
                   cy="220"
                   r="194"
                   fill="none"
-                  stroke="rgba(128, 100, 59, 0.24)"
+                  stroke="rgba(169, 135, 67, 0.24)"
                   strokeWidth="0.9"
                 />
                 <circle
@@ -440,7 +440,7 @@ export function CinematicLoader({
                   cy="220"
                   r="194"
                   fill="none"
-                  stroke="rgba(182, 141, 69, 0.42)"
+                  stroke="rgba(169, 135, 67, 0.42)"
                   strokeWidth="1"
                   strokeDasharray={`${(OUTER_CIRCUMFERENCE * 0.14).toFixed(1)} ${(OUTER_CIRCUMFERENCE * 0.11).toFixed(1)}`}
                 />
@@ -455,10 +455,10 @@ export function CinematicLoader({
                     y2={t.y2.toFixed(1)}
                     stroke={
                       t.isCardinal
-                        ? 'rgba(182, 141, 69, 0.85)'
+                        ? 'rgba(169, 135, 67, 0.85)'
                         : t.isMajor
                           ? 'rgba(228, 204, 150, 0.34)'
-                          : 'rgba(128, 100, 59, 0.22)'
+                          : 'rgba(169, 135, 67, 0.22)'
                     }
                     strokeWidth={t.isCardinal ? '1.3' : t.isMajor ? '0.9' : '0.6'}
                   />
@@ -470,7 +470,7 @@ export function CinematicLoader({
                     {g.cardinal ? (
                       <polygon
                         points="0,-5 3.2,0 0,5 -3.2,0"
-                        fill="rgba(182, 141, 69, 0.86)"
+                        fill="rgba(169, 135, 67, 0.86)"
                         stroke="rgba(228, 204, 150, 0.55)"
                         strokeWidth="0.6"
                       />
@@ -494,7 +494,7 @@ export function CinematicLoader({
                 cy="220"
                 r="172"
                 fill="none"
-                stroke="rgba(128, 100, 59, 0.18)"
+                stroke="rgba(169, 135, 67, 0.18)"
                 strokeWidth="1"
               />
               <circle
@@ -518,7 +518,7 @@ export function CinematicLoader({
                 cx="220"
                 cy="48"
                 r="3.4"
-                fill="#E4CC96"
+                fill="#E9E1CC"
                 filter="url(#awakening-eye-flare)"
               />
 
@@ -529,7 +529,7 @@ export function CinematicLoader({
                   cy="220"
                   r="144"
                   fill="none"
-                  stroke="rgba(128, 100, 59, 0.36)"
+                  stroke="rgba(169, 135, 67, 0.36)"
                   strokeWidth="0.9"
                   strokeDasharray="6 9"
                 />
@@ -609,21 +609,21 @@ export function CinematicLoader({
                 <g ref={crownGlowRef} filter="url(#awakening-soft-glow)">
                   <path
                     d="M220 112 C215 127 215 142 220 157 C225 142 225 127 220 112 Z"
-                    fill="#E4CC96"
+                    fill="#E9E1CC"
                   />
                   <path
                     d="M206 124 C205 138 209 149 216 159 C212 147 211 135 206 124 Z"
-                    fill="#CFA85F"
+                    fill="#D3BA7A"
                   />
                   <path
                     d="M234 124 C235 138 231 149 224 159 C228 147 229 135 234 124 Z"
-                    fill="#CFA85F"
+                    fill="#D3BA7A"
                   />
                 </g>
 
                 <g ref={eyesGlowRef} filter="url(#awakening-eye-flare)" style={{ opacity: 0 }}>
-                  <ellipse cx="215.2" cy="166.5" rx="2.1" ry="1.2" transform="rotate(18 215.2 166.5)" fill="#E4CC96" />
-                  <ellipse cx="224.8" cy="166.5" rx="2.1" ry="1.2" transform="rotate(-18 224.8 166.5)" fill="#E4CC96" />
+                  <ellipse cx="215.2" cy="166.5" rx="2.1" ry="1.2" transform="rotate(18 215.2 166.5)" fill="#E9E1CC" />
+                  <ellipse cx="224.8" cy="166.5" rx="2.1" ry="1.2" transform="rotate(-18 224.8 166.5)" fill="#E9E1CC" />
                 </g>
               </g>
             </svg>
@@ -634,26 +634,20 @@ export function CinematicLoader({
       {/* BOTTOM CINEMATIC TITLE & REAL MILESTONE READOUT */}
       <footer className="relative z-10 flex flex-col items-center text-center max-w-xl w-full pb-2 sm:pb-4">
         <h2
-          className={`font-display text-3xl sm:text-5xl md:text-[3.15rem] font-semibold tracking-[0.14em] text-balance transition-all duration-500 ${
-            bursting
-              ? 'gold-foil-text'
-              : 'text-[#E4CC96] drop-shadow-[0_2px_18px_rgba(8,7,6,0.75)]'
+          className={`type-section text-balance transition-colors duration-500 ${
+            bursting ? 'text-[#E8C98D]' : 'text-[#FFF0D6]'
           }`}
         >
           THE AWAKENING
         </h2>
 
-        <p className="mt-2 font-body text-xs sm:text-sm font-medium tracking-[0.18em] uppercase text-[#BEB08F] text-balance">
-          TEN YEARS. ONE UNIVERSE. INFINITE POSSIBILITIES.
-        </p>
-
-        {/* Clean Real-Milestone Readout + Tabular Percentage (IBM Plex Mono) */}
-        <div className="mt-5 flex items-center justify-center gap-3 type-meta text-[#BEB08F]">
+        {/* Clean Real-Milestone Readout + Tabular Percentage */}
+        <div className="mt-4 flex items-center justify-center gap-3 type-meta text-[#D8C5A5]">
           <span className="max-w-[230px] sm:max-w-none truncate">
-            {loadState.error ? 'Cosmic link interrupted' : loadState.stage}
+            {loadState.error ? 'Connection interrupted' : loadState.stage}
           </span>
-          <span aria-hidden="true" className="h-3 w-[1px] bg-[#80643B]/60" />
-          <span className="text-[#B68D45] font-semibold tabular-nums min-w-[3.1ch] text-left">
+          <span aria-hidden="true" className="h-3 w-[1px] bg-[#A98743]/60" />
+          <span className="text-[#E8C98D] tabular-nums min-w-[3.1ch] text-left">
             {displayPct}%
           </span>
         </div>
@@ -662,7 +656,7 @@ export function CinematicLoader({
         {(loadState.error || showFallbackSkip) && !loadState.ready && (
           <div className="mt-5 flex flex-col items-center gap-3">
             {loadState.error && (
-              <p className="text-sm text-[#E4CC96] max-w-sm">
+              <p className="text-sm text-[#E9E1CC] max-w-sm">
                 {loadState.error}
               </p>
             )}

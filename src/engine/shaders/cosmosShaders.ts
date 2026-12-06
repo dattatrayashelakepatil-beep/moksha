@@ -85,6 +85,7 @@ export function createCosmicSkyMaterial(
       uMaxDistortStrength: { value: 0.0 },
       uForestAtmosphere: { value: 1.0 },
       uGoldenExpanse: { value: 0.0 },
+      uSpatialPassage: { value: 0.0 },
       uTrailPos: { value: trailPos || createDefaultTrailArray(false) },
       uTrailVel: { value: trailVel || createDefaultTrailArray(true) },
     },
@@ -113,6 +114,7 @@ export function createCosmicSkyMaterial(
       uniform float uMaxDistortStrength;
       uniform float uForestAtmosphere;
       uniform float uGoldenExpanse;
+      uniform float uSpatialPassage;
       uniform vec4 uTrailPos[${COSMIC_DISTURBANCE_SLOTS}];
       uniform vec4 uTrailVel[${COSMIC_DISTURBANCE_SLOTS}];
 
@@ -189,9 +191,20 @@ export function createCosmicSkyMaterial(
           }
         }
 
-        // Multi-speed parallax layers + fluid space warp
-        vec2 parallaxFar = uMouse * 0.018 + vec2(0.0, -uScroll * 0.15) + flowWarp * 0.42;
-        vec2 parallaxNear = uMouse * 0.036 + vec2(0.0, -uScroll * 0.32) + flowWarp * 1.08;
+        // Subtle Interstellar-inspired gravitational lensing warp during Chapter V Spatial Passage
+        vec2 lensWarp = vec2(0.0);
+        if (uSpatialPassage > 0.01) {
+          vec2 lensOrigin = vec2(0.06 * sin(uTime * 0.12), 0.04);
+          vec2 toLens = p - lensOrigin;
+          float rLens = length(toLens);
+          float bend = (0.048 * uSpatialPassage) / (rLens * rLens + 0.18);
+          vec2 tangentDir = vec2(-toLens.y, toLens.x) / max(rLens, 0.08);
+          lensWarp = (toLens * 0.28 + tangentDir * 0.42) * min(bend, 0.22);
+        }
+
+        // Multi-speed parallax layers + fluid space warp + gravitational lensing
+        vec2 parallaxFar = uMouse * 0.018 + vec2(0.0, -uScroll * 0.15) + flowWarp * 0.42 + lensWarp * 0.65;
+        vec2 parallaxNear = uMouse * 0.036 + vec2(0.0, -uScroll * 0.32) + flowWarp * 1.08 + lensWarp;
 
         // LAYER 1: 2-stage Domain-Warped Interstellar Nebula (Adaptive 2/3/4 octaves)
         float t = uTime * 0.022;
@@ -209,22 +222,33 @@ export function createCosmicSkyMaterial(
         float cobaltVeil = smoothstep(0.46, 0.92, q.x * 0.58 + n2 * 0.46);
         float burgundyCloud = smoothstep(0.42, 0.9, n2 * 0.72 + n1 * 0.34);
 
-        // MOKSHA X Midnight Forest & Antique Gold Calibrated Linear Colour System
-        // Midnight Forest (#06150B), Deep Forest (#07351A), Emerald (#10532B),
-        // Antique Gold (#A98743), Champagne Gold (#D3BA7A), Burnt Copper (#914B2C)
-        vec3 colObsidian   = mix(vec3(0.008, 0.008, 0.007), vec3(0.005, 0.020, 0.009), uForestAtmosphere);
-        vec3 colDeepForest = mix(vec3(0.020, 0.017, 0.012), vec3(0.010, 0.064, 0.026), uForestAtmosphere);
-        vec3 colEmeraldMist= mix(vec3(0.036, 0.028, 0.016), vec3(0.018, 0.118, 0.048), uForestAtmosphere);
-        vec3 colUmber      = vec3(0.088, 0.030, 0.013);    // Deep volcanic umber
-        vec3 colDeepCopper = vec3(0.275, 0.084, 0.026);    // Burnt Copper (#914B2C)
-        vec3 colEmber      = vec3(0.510, 0.280, 0.072);    // Antique Gold / Molten Ember
-        vec3 colWarmIvory  = vec3(0.840, 0.720, 0.480);    // Champagne Gold / Warm Ivory
+        // Unified MOKSHA X Obsidian, Burnt Umber, Phoenix Orange & Antique Gold Cosmos Palette (ZERO GREEN):
+        //   Tunnel (uForestAtmosphere = 0.0): Deep Obsidian (#080604), Dark Charcoal (#15100C), Burnt Orange (#A94312), Amber (#F2A33A)
+        //   Website Sky (uForestAtmosphere = 1.0): Deep Obsidian (#080604), Deep Ember Brown (#32190D), Burnt Umber (#26140C), Antique Gold (#A98743)
+        vec3 colObsidian   = mix(vec3(0.008, 0.005, 0.003), vec3(0.011, 0.007, 0.004), uForestAtmosphere);
+        vec3 colDeepForest = mix(vec3(0.028, 0.016, 0.009), vec3(0.042, 0.022, 0.011), uForestAtmosphere);
+        vec3 colEmeraldMist= mix(vec3(0.115, 0.042, 0.012), vec3(0.095, 0.040, 0.015), uForestAtmosphere);
+        vec3 colUmber      = vec3(0.088, 0.038, 0.014);    // Deep Burnt Umber (#26140C)
+        vec3 colDeepCopper = vec3(0.320, 0.118, 0.026);    // Burnt Orange (#A94312)
+        vec3 colEmber      = vec3(0.620, 0.340, 0.085);    // Phoenix Orange / Amber (#F2A33A)
+        vec3 colWarmIvory  = vec3(0.920, 0.780, 0.520);    // Champagne Gold (#E8C98D)
 
-        vec3 color = mix(colObsidian, colDeepForest, indigoCloud * 0.92);
-        color = mix(color, colEmeraldMist, violetCloud * 0.50);
-        color += colEmeraldMist * cobaltVeil * 0.28 * (0.65 + 0.35 * filamentNoise);
-        color = mix(color, colUmber, burgundyCloud * 0.38);
-        color += colDeepCopper * smoothstep(0.62, 0.94, n1 * n2 * 1.9) * (0.22 + 0.26 * uSolarIntensity);
+        vec3 color = mix(colObsidian, colDeepForest, indigoCloud * 0.94);
+        color = mix(color, colEmeraldMist, violetCloud * 0.56);
+        color += colEmeraldMist * cobaltVeil * 0.32 * (0.65 + 0.35 * filamentNoise);
+        color = mix(color, colUmber, burgundyCloud * 0.24);
+        color += colDeepCopper * smoothstep(0.62, 0.94, n1 * n2 * 1.85) * (0.20 + 0.24 * uSolarIntensity);
+
+        // Spatial Passage restrained asymmetric gravitational light-bending streaks (zero circular rings!)
+        if (uSpatialPassage > 0.01) {
+          float diagA = (p.x * 0.78 + p.y * 0.62) + lensWarp.x * 2.4;
+          float diagB = (p.x * -0.68 + p.y * 0.74) + lensWarp.y * 2.4;
+          float bandA = exp(-abs(diagA - 0.12) * 5.2) * (0.45 + 0.55 * filamentNoise);
+          float bandB = exp(-abs(diagB + 0.08) * 6.4) * (0.4 + 0.6 * n2);
+          float depthFade = smoothstep(1.25, 0.18, length(p));
+          vec3 gravCol = mix(colDeepCopper, colWarmIvory * 0.76, smoothstep(0.2, 0.85, bandA + bandB));
+          color += gravCol * (bandA * 0.24 + bandB * 0.18) * depthFade * uSpatialPassage;
+        }
 
         // Final Expanse vast golden horizon warmth (concentrated above lower text zone)
         if (uGoldenExpanse > 0.01) {
@@ -279,22 +303,23 @@ export function createCosmicSkyMaterial(
         float solarBloom = exp(-distCore * 2.95) * uSolarIntensity * (0.62 + 0.38 * n1);
         color += vec3(0.32, 0.11, 0.028) * solarBloom * 0.56;
 
-        // Deep obsidian planet horizon silhouette with refined Phoenix Orange / Warm Ivory eclipse rim
+        // Deep obsidian planet horizon silhouette with refined Amber & Champagne Gold eclipse rim
         vec2 planetCenter = vec2(0.0, uPlanetOffsetY);
         float planetRadius = 1.06;
         float dPlanet = length(p - planetCenter);
 
         float planetMask = 1.0 - smoothstep(planetRadius - 0.008, planetRadius + 0.01, dPlanet);
-        color = mix(color, vec3(0.006, 0.007, 0.010), planetMask * 0.95 * uPlanetIntensity);
+        vec3 planetBody = mix(vec3(0.007, 0.005, 0.003), vec3(0.010, 0.006, 0.004), uForestAtmosphere);
+        color = mix(color, planetBody, planetMask * 0.95 * uPlanetIntensity);
 
         float rimDist = abs(dPlanet - planetRadius);
         float thinRim = exp(-rimDist * 145.0) * 0.56;
         float outerGlow = exp(-max(dPlanet - planetRadius, 0.0) * 24.0) * 0.14;
         float topArcMask = smoothstep(-0.28, 0.32, (p.y - planetCenter.y) / planetRadius);
 
-        vec3 rimIvory = vec3(0.46, 0.36, 0.28);
-        vec3 rimOrange = vec3(0.92, 0.36, 0.11);
-        vec3 rimColor = mix(rimIvory, rimOrange, clamp(0.48 + uSolarIntensity * 0.44, 0.0, 0.92));
+        vec3 rimSecondary = mix(vec3(0.74, 0.32, 0.09), vec3(0.58, 0.28, 0.08), uForestAtmosphere);
+        vec3 rimChampagne = vec3(0.90, 0.76, 0.48);
+        vec3 rimColor = mix(rimSecondary, rimChampagne, clamp(0.56 + uSolarIntensity * 0.38, 0.0, 0.95));
         color += rimColor * (thinRim + outerGlow) * topArcMask * uPlanetIntensity;
 
         color *= uUniverseBrightness;
@@ -380,12 +405,12 @@ export function createStarfieldMaterial(): THREE.ShaderMaterial {
 
         float core = exp(-d * 9.5);
         float halo = smoothstep(0.5, 0.0, d) * (0.28 + 0.22 * vExcited);
-        vec3 ivoryStar = vec3(0.92, 0.88, 0.80);
-        vec3 emeraldStar = vec3(0.42, 0.72, 0.52);
-        vec3 bronzeGold = vec3(0.95, 0.76, 0.42);
+        vec3 ivoryStar = vec3(0.96, 0.90, 0.78);
+        vec3 amberStar = vec3(0.92, 0.62, 0.28);
+        vec3 bronzeGold = vec3(0.98, 0.76, 0.40);
 
         vec3 col = vTint < 0.5
-          ? mix(emeraldStar, ivoryStar, vTint * 2.0)
+          ? mix(amberStar, ivoryStar, vTint * 2.0)
           : mix(ivoryStar, bronzeGold, (vTint - 0.5) * 2.0);
         col = mix(col, vec3(1.12, 0.88, 0.52), vExcited * 0.55);
 
@@ -480,10 +505,10 @@ export function createCosmicDustMaterial(): THREE.ShaderMaterial {
         if (d > 0.5) discard;
         float edge = max(0.0, 1.0 - d * 2.0);
         float soft = edge * edge;
-        vec3 forestDust = vec3(0.16, 0.42, 0.24);
-        vec3 copperDust = vec3(0.68, 0.34, 0.18);
-        vec3 goldDust = vec3(0.96, 0.78, 0.42);
-        vec3 baseCol = mix(forestDust, copperDust, smoothstep(0.2, 0.85, vSeed));
+        vec3 warmCharcoalDust = vec3(0.56, 0.26, 0.10);
+        vec3 copperDust = vec3(0.82, 0.38, 0.14);
+        vec3 goldDust = vec3(0.98, 0.78, 0.42);
+        vec3 baseCol = mix(warmCharcoalDust, copperDust, smoothstep(0.2, 0.85, vSeed));
         vec3 col = mix(baseCol, goldDust, clamp(vEnergy * 0.78 + vSeed * 0.22, 0.0, 1.0));
         gl_FragColor = vec4(col, soft * vAlpha);
       }
@@ -579,12 +604,12 @@ export function createReactiveNebulaParticlesMaterial(): THREE.ShaderMaterial {
 
         float core = exp(-d * 9.0);
         float aura = pow(max(0.0001, 1.0 - d * 2.0), 2.1) * 0.45;
-        vec3 emeraldCalm = vec3(0.14, 0.44, 0.26);
-        vec3 bronzeCalm = vec3(0.56, 0.38, 0.18);
-        vec3 copperWarm = vec3(0.84, 0.38, 0.18);
-        vec3 champagneGold = vec3(1.22, 0.96, 0.54);
+        vec3 amberCalm = vec3(0.58, 0.28, 0.10);
+        vec3 bronzeCalm = vec3(0.76, 0.46, 0.18);
+        vec3 copperWarm = vec3(0.92, 0.44, 0.16);
+        vec3 champagneGold = vec3(1.18, 0.92, 0.52);
 
-        vec3 calmCol = mix(emeraldCalm, bronzeCalm, vSeed);
+        vec3 calmCol = mix(amberCalm, bronzeCalm, vSeed);
         vec3 activeCol = mix(copperWarm, champagneGold, smoothstep(0.25, 0.92, vExcite));
         vec3 col = mix(calmCol, activeCol, clamp(vExcite * 0.92, 0.0, 1.0));
 

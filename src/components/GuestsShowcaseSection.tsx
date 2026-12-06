@@ -107,12 +107,12 @@ function computeStageMetrics(width: number, height: number): StageMetrics {
     }
   }
 
-  // Mobile (360px - 639px: 360x800, 375x812, 390x844, 414x896, 430x932)
+  // Mobile (320px - 639px: 320x568, 360x800, 375x812, 390x844, 412x915, 430x932)
   // Large focused central portrait with gentle peeking neighbors
-  const maxCardH = Math.max(296, safeH - 22)
-  const targetW = Math.min(288, Math.max(236, safeW * 0.67))
-  const cardH = Math.round(Math.min(maxCardH, targetW * 1.25))
-  const cardW = Math.round(cardH / 1.25)
+  const maxCardH = Math.max(276, safeH - 22)
+  const targetW = Math.min(284, Math.max(208, safeW * 0.68))
+  const cardH = Math.round(Math.min(maxCardH, targetW * 1.24))
+  const cardW = Math.round(cardH / 1.24)
   return {
     width: safeW,
     height: safeH,
@@ -138,7 +138,7 @@ function ArcPortraitMedia({
   const showImage = canRenderPhoto(guest) && !imgFailed
 
   return (
-    <div className="relative w-full h-full overflow-hidden rounded-[inherit] bg-[#080706]">
+    <div className="relative w-full h-full overflow-hidden rounded-[inherit] bg-[#080604]">
       {showImage ? (
         <img
           src={guest.imageUrl}
@@ -151,15 +151,15 @@ function ArcPortraitMedia({
           draggable={false}
         />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative bg-[#15120D]">
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative bg-[#15100C]">
           <span
-            className={`font-display font-semibold text-[#E4CC96]/90 tracking-[0.18em] ${
-              large ? 'text-6xl' : 'text-4xl sm:text-5xl'
+            className={`font-display font-medium text-[#FFF0D6]/90 tracking-[0.14em] ${
+              large ? 'type-major' : 'type-section'
             }`}
           >
             {guest.monogram}
           </span>
-          <span className="mt-4 font-mono-meta text-[10px] tracking-[0.18em] uppercase text-[#9A8C70]">
+          <span className="mt-4 type-meta text-[#D8C5A5]">
             {guest.verifiedStatus === 'verified' ? 'Portrait Pending' : 'Archive Record'}
           </span>
         </div>
@@ -171,7 +171,7 @@ function ArcPortraitMedia({
         className="absolute inset-x-0 bottom-0 h-[40%] pointer-events-none"
         style={{
           background:
-            'linear-gradient(to top, rgba(8,7,6,0.95) 0%, rgba(8,7,6,0.64) 48%, rgba(8,7,6,0.14) 80%, transparent 100%)',
+            'linear-gradient(to top, rgba(8, 6, 4, 0.95) 0%, rgba(8, 6, 4, 0.64) 48%, rgba(8, 6, 4, 0.14) 80%, transparent 100%)',
         }}
       />
     </div>
@@ -513,25 +513,19 @@ export function GuestsShowcaseSection({
     >
       <div className="container-editorial flex flex-col flex-1 justify-between gap-3 sm:gap-4">
         {/* Compact Editorial Chapter Header */}
-        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4 pt-3 sm:pt-4">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pt-3 sm:pt-4">
           <div>
-            <div className="flex items-center gap-3 font-mono-meta text-[11px] tracking-[0.2em] uppercase text-[#BEB08F]">
-              <span className="text-[#B68D45] font-semibold">04</span>
-              <span>Guests &amp; Stage Legacy</span>
+            <div className="flex items-center gap-3 type-meta text-[#D8C5A5]">
+              <span className="text-[#E8C98D] font-semibold">04</span>
+              <span>Stage Legacy</span>
             </div>
-            <h2 className="font-display text-[clamp(2rem,3.9vw,3.35rem)] font-semibold tracking-[-0.012em] leading-[1.04] text-[#E4CC96] mt-1.5">
-              Legends who graced{' '}
-              <span className="italic font-medium gold-foil-text">our stage.</span>
+            <h2 className="type-section text-[#FFF0D6] mt-1.5">
+              Legends of <span className="text-gold">our stage.</span>
             </h2>
           </div>
 
-          <div className="flex items-center justify-between lg:justify-end gap-5">
-            <p className="font-body text-xs sm:text-[13.5px] text-[#BEB08F] max-w-[34ch] leading-relaxed hidden sm:block">
-              Scroll to rotate the archive, or select a portrait to inspect.
-            </p>
-            <div className="shrink-0 font-mono-meta text-xs tracking-[0.18em] text-[#E4CC96] tabular-nums font-semibold">
-              {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-            </div>
+          <div className="shrink-0 type-meta text-[#FFF0D6] tabular-nums font-semibold">
+            {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </div>
         </header>
 
@@ -545,7 +539,7 @@ export function GuestsShowcaseSection({
           onKeyDown={handleStageKeyDown}
           onTouchStart={handleStageTouchStart}
           onTouchEnd={handleStageTouchEnd}
-          className="relative w-full h-[clamp(335px,48svh,420px)] sm:h-[clamp(410px,53svh,490px)] lg:h-[clamp(440px,56svh,535px)] select-none outline-none focus-visible:ring-1 focus-visible:ring-[#B68D45]/75"
+          className="relative w-full h-[clamp(335px,48svh,420px)] sm:h-[clamp(410px,53svh,490px)] lg:h-[clamp(440px,56svh,535px)] select-none outline-none focus-visible:ring-1 focus-visible:ring-[#A98743]/75"
         >
           {/* Minimal Semicircular Orbital Guide (SVG) */}
           <svg
@@ -555,11 +549,11 @@ export function GuestsShowcaseSection({
           >
             <defs>
               <linearGradient id="moksha-arc-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#80643B" stopOpacity="0.06" />
-                <stop offset="30%" stopColor="#80643B" stopOpacity="0.32" />
-                <stop offset="50%" stopColor="#B68D45" stopOpacity="0.82" />
-                <stop offset="70%" stopColor="#80643B" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#80643B" stopOpacity="0.06" />
+                <stop offset="0%" stopColor="#A98743" stopOpacity="0.06" />
+                <stop offset="30%" stopColor="#A98743" stopOpacity="0.32" />
+                <stop offset="50%" stopColor="#A98743" stopOpacity="0.82" />
+                <stop offset="70%" stopColor="#A98743" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#A98743" stopOpacity="0.06" />
               </linearGradient>
             </defs>
 
@@ -577,7 +571,7 @@ export function GuestsShowcaseSection({
               cy={arcCy}
               r={innerTrackR}
               fill="none"
-              stroke="rgba(128, 100, 59, 0.16)"
+              stroke="rgba(169, 135, 67, 0.16)"
               strokeWidth="1"
             />
 
@@ -599,7 +593,7 @@ export function GuestsShowcaseSection({
                     y1={y1}
                     x2={x2}
                     y2={y2}
-                    stroke={major ? 'rgba(182,141,69,0.52)' : 'rgba(128,100,59,0.22)'}
+                    stroke={major ? 'rgba(169, 135, 67,0.52)' : 'rgba(169, 135, 67,0.22)'}
                     strokeWidth={major ? 1 : 0.75}
                   />
                 )
@@ -609,7 +603,7 @@ export function GuestsShowcaseSection({
             {/* Crisp Crown Pointer Notch directly above Active Center Card */}
             <polygon
               points={`${arcCx},${Math.max(2, metrics.crownTopY - 12)} ${arcCx - 5},${Math.max(0, metrics.crownTopY - 20)} ${arcCx + 5},${Math.max(0, metrics.crownTopY - 20)}`}
-              fill="#B68D45"
+              fill="#A98743"
             />
           </svg>
 
@@ -639,31 +633,31 @@ export function GuestsShowcaseSection({
                 }}
                 className={`group absolute top-0 left-0 rounded-lg overflow-hidden text-left cursor-pointer border transition-colors duration-200 ${
                   isCenter
-                    ? 'border-[#B68D45] bg-[#15120D]'
-                    : 'border-[#80643B]/35 bg-[#080706] hover:border-[#B68D45]/65'
+                    ? 'border-[#F2A33A] bg-[#15100C]'
+                    : 'border-[#A98743]/35 bg-[#080604] hover:border-[#F2A33A]/65'
                 }`}
               >
                 <ArcPortraitMedia guest={guest} />
 
                 {/* Minimal top corner index & status text (never obscures face) */}
-                <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2 font-mono-meta text-[10px] tracking-[0.18em] uppercase z-10 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                  <span className="text-[#B68D45] font-semibold">
+                <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2 type-meta z-10 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                  <span className="text-[#E8C98D] font-semibold">
                     {ROMAN_NUMERALS[idx] || String(idx + 1)}
                   </span>
-                  <span className={guest.verifiedStatus === 'verified' ? 'text-[#E4CC96]/92' : 'text-[#BEB08F]/85'}>
+                  <span className={guest.verifiedStatus === 'verified' ? 'text-[#FFF0D6]/92' : 'text-[#D8C5A5]/85'}>
                     {guest.verifiedStatus === 'verified' ? 'Verified' : 'Archive'}
                   </span>
                 </div>
 
                 {/* Clean Bottom Portrait Nameplate — positioned strictly below face */}
                 <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-4 sm:pb-5 pt-6 z-10">
-                  <p className="font-mono-meta text-[10px] tracking-[0.16em] uppercase text-[#B68D45] truncate">
+                  <p className="type-meta text-[#E8C98D] truncate">
                     {guest.edition}
                   </p>
-                  <h3 className="font-display font-semibold text-xl sm:text-2xl text-[#E4CC96] leading-tight mt-0.5 truncate">
+                  <h3 className="type-subheading text-[#FFF0D6] mt-0.5 truncate">
                     {guest.name}
                   </h3>
-                  <p className="font-body text-xs text-[#BEB08F] truncate mt-0.5">
+                  <p className="font-body text-xs text-[#D8C5A5] truncate mt-0.5">
                     {guest.profession}
                   </p>
                 </div>
@@ -673,48 +667,48 @@ export function GuestsShowcaseSection({
         </div>
 
         {/* ACTIVE FOREGROUND EDITORIAL STRIP (Unboxed architectural hairline framing) */}
-        <div className="relative border-t border-[#80643B]/35 bg-[#080706]/92 pt-4 pb-12 sm:pb-6 lg:pb-3 sm:pt-5 xl:pr-14">
+        <div className="relative border-t border-[#A98743]/35 bg-[#080604]/92 pt-4 pb-12 sm:pb-6 lg:pb-3 sm:pt-5 xl:pr-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
             {/* Active Guest Full Details */}
             <div className="lg:col-span-8 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-meta text-[10px] sm:text-[11px] tracking-[0.16em] uppercase">
-                <span className="text-[#B68D45] font-semibold">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-meta">
+                <span className="text-[#E8C98D] font-semibold">
                   {activeGuest.verifiedStatus === 'verified'
                     ? 'Verified Headliner'
                     : 'Archive Record'}
                 </span>
-                <span className="text-[#80643B]/60">·</span>
-                <span className="text-[#BEB08F]">{activeGuest.edition}</span>
-                <span className="text-[#80643B]/60 hidden sm:inline">·</span>
-                <span className="text-[#9A8C70] hidden sm:inline">
+                <span className="text-[#A98743]/60">·</span>
+                <span className="text-[#D8C5A5]">{activeGuest.edition}</span>
+                <span className="text-[#A98743]/60 hidden sm:inline">·</span>
+                <span className="text-[#D8C5A5]/80 hidden sm:inline">
                   {activeGuest.eventAssociation}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 className="font-display text-[clamp(1.6rem,2.7vw,2.35rem)] font-semibold tracking-[-0.008em] text-[#E4CC96] leading-tight">
+                <h3 className="type-subheading text-[#FFF0D6]">
                   {activeGuest.name}
                 </h3>
-                <span className="font-body text-xs sm:text-sm text-[#9A8C70]">
+                <span className="font-body text-xs sm:text-sm text-[#D8C5A5]">
                   {activeGuest.profession}
                 </span>
               </div>
 
-              <p className="font-body text-[13.5px] sm:text-[14.5px] leading-[1.65] text-[#BEB08F] max-w-[64ch] line-clamp-2 sm:line-clamp-none">
+              <p className="type-body text-[#D8C5A5] max-w-[60ch] line-clamp-2 sm:line-clamp-none">
                 {activeGuest.description}
               </p>
             </div>
 
             {/* Interactive Controls: Inspect Monograph + Prev/Next + Orbital Dots */}
-            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#80643B]/28">
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#A98743]/28">
               <div className="flex items-center justify-between sm:justify-start lg:justify-end gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => openModal(activeGuest)}
                   className="btn-secondary-editorial px-4 h-10 sm:h-11 rounded-[3px] text-[12.5px] font-medium tracking-[0.02em] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
                 >
-                  <Expand className="w-3.5 h-3.5 text-[#B68D45]" />
-                  <span>Full Monograph</span>
+                  <Expand className="w-3.5 h-3.5 text-[#E8C98D]" />
+                  <span>Monograph</span>
                 </button>
 
                 <div className="flex items-center gap-2">
@@ -755,8 +749,8 @@ export function GuestsShowcaseSection({
                       onClick={() => goToGuest(idx)}
                       className={`h-1.5 transition-all duration-200 cursor-pointer ${
                         selected
-                          ? 'w-7 bg-[#B68D45]'
-                          : 'w-2 bg-[#80643B]/45 hover:bg-[#B68D45]/75'
+                          ? 'w-7 bg-[#A98743]'
+                          : 'w-2 bg-[#A98743]/45 hover:bg-[#A98743]/75'
                       }`}
                     />
                   )
@@ -773,18 +767,18 @@ export function GuestsShowcaseSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="guest-monograph-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#080706]/92"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#080604]/92"
           onClick={closeModal}
         >
           <div
-            className="relative w-full max-w-3xl rounded-sm border border-[#80643B]/45 bg-[#15120D] overflow-hidden"
+            className="relative w-full max-w-3xl rounded-sm border border-[#A98743]/45 bg-[#15100C] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={closeModal}
               aria-label="Close monograph modal"
-              className="absolute top-4 right-4 z-20 w-10 h-10 rounded-[3px] border border-[#80643B]/50 bg-[#080706]/90 text-[#E4CC96] hover:border-[#B68D45] hover:text-[#CFA85F] flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute top-4 right-4 z-20 w-10 h-10 rounded-[3px] border border-[#A98743]/50 bg-[#080604]/90 text-[#FFF0D6] hover:border-[#F2A33A] hover:text-[#FFC15A] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -796,42 +790,42 @@ export function GuestsShowcaseSection({
 
               <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3.5">
-                  <div className="flex items-center gap-2 font-mono-meta text-[10px] tracking-[0.18em] uppercase">
-                    <span className={modalGuest.verifiedStatus === 'verified' ? 'text-[#B68D45] font-semibold' : 'text-[#BEB08F]'}>
+                  <div className="flex items-center gap-2 type-meta">
+                    <span className={modalGuest.verifiedStatus === 'verified' ? 'text-[#E8C98D] font-semibold' : 'text-[#D8C5A5]'}>
                       {modalGuest.verifiedStatus === 'verified'
-                        ? 'Verified Past Headliner'
-                        : 'Historical Archive Plate'}
+                        ? 'Verified Headliner'
+                        : 'Archive Record'}
                     </span>
-                    <span className="text-[#80643B]/60">·</span>
-                    <span className="text-[#BEB08F]">{modalGuest.edition}</span>
+                    <span className="text-[#A98743]/60">·</span>
+                    <span className="text-[#D8C5A5]">{modalGuest.edition}</span>
                   </div>
 
                   <h3
                     id="guest-monograph-title"
-                    className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.01em] text-[#E4CC96] leading-tight"
+                    className="type-section text-[#FFF0D6]"
                   >
                     {modalGuest.name}
                   </h3>
 
-                  <p className="font-mono-meta text-xs tracking-[0.16em] uppercase text-[#B68D45]">
+                  <p className="type-meta text-[#E8C98D]">
                     {modalGuest.profession}
                   </p>
 
-                  <p className="font-body font-medium text-base sm:text-lg text-[#E4CC96]/90">
+                  <p className="font-body font-medium text-base text-[#FFF0D6]/90">
                     {modalGuest.eventAssociation}
                   </p>
 
-                  <p className="font-body text-sm sm:text-[15px] leading-[1.75] text-[#BEB08F]">
+                  <p className="type-body text-[#D8C5A5]">
                     {modalGuest.description}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-[#80643B]/32 flex items-center justify-between gap-4 font-mono-meta text-[11px] text-[#9A8C70]">
-                  <span>MOKSHA · NIT Agartala Cultural Archive</span>
+                <div className="pt-4 border-t border-[#A98743]/32 flex items-center justify-between gap-4 type-meta text-[#D8C5A5]">
+                  <span>MOKSHA · NIT Agartala</span>
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="text-[#B68D45] hover:text-[#E4CC96] tracking-[0.16em] uppercase font-semibold cursor-pointer"
+                    className="text-[#E8C98D] hover:text-[#FFF0D6] font-semibold cursor-pointer"
                   >
                     Close
                   </button>

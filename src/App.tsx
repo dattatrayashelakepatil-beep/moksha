@@ -15,7 +15,6 @@ import {
   type UniverseManifestoHandle,
 } from './components/UniverseManifestoSection'
 import { CulturalArenasSection } from './components/CulturalArenasSection'
-import { AshesOfRebirthSection } from './components/AshesOfRebirthSection'
 import { GuestsShowcaseSection } from './components/GuestsShowcaseSection'
 import { PartnersTickerSection } from './components/PartnersTickerSection'
 import { LegacyAndVoicesSection } from './components/LegacyAndVoicesSection'
@@ -64,10 +63,10 @@ class StageErrorBoundary extends Component<
       return (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-0 pointer-events-none bg-[#080706]"
+          className="fixed inset-0 z-0 pointer-events-none bg-[#080604]"
           style={{
             background:
-              'radial-gradient(circle at 50% 34%, rgba(182, 141, 69, 0.12), #080706 68%)',
+              'radial-gradient(circle at 50% 34%, rgba(217, 92, 24, 0.20), #080604 68%)',
           }}
         />
       )
@@ -100,13 +99,12 @@ export function App() {
   const [loaderDismissed, setLoaderDismissed] = useState(() => autostartMode)
   const [isCompactJourney, setIsCompactJourney] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    return reduced || window.innerWidth < 768
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
   })
   const [initialInIntro] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    return !reduced && window.innerWidth >= 768 && window.scrollY < 80
+    return !reduced && window.scrollY < 80
   })
   const [engineLoadState, setEngineLoadState] = useState<EngineLoadState>({
     progress: 4,
@@ -147,15 +145,13 @@ export function App() {
     }
   }, [])
 
-  // Keep desktop vs compact/mobile journey layout in sync on viewport resize
+  // Keep reduced-motion compact fallback synchronized
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const syncCompact = () => setIsCompactJourney(mq.matches || window.innerWidth < 768)
-    window.addEventListener('resize', syncCompact, { passive: true })
+    const syncCompact = () => setIsCompactJourney(mq.matches)
     mq.addEventListener?.('change', syncCompact)
     return () => {
-      window.removeEventListener('resize', syncCompact)
       mq.removeEventListener?.('change', syncCompact)
     }
   }, [])
@@ -335,11 +331,13 @@ export function App() {
         introProgress: 1,
         inIntroZone: false,
       })
+      spatialCardsRef.current?.updateFrame([], 1, false)
       if (navChromeRef.current) {
         navChromeRef.current.style.opacity = '1'
         navChromeRef.current.style.pointerEvents = 'auto'
       }
       heroEl.scrollIntoView({ behavior: 'instant' as ScrollBehavior })
+      ScrollTrigger.update()
     })
     return () => window.cancelAnimationFrame(id)
   }, [])
@@ -579,6 +577,10 @@ export function App() {
       inIntroZone: false,
     })
 
+    if (!inZone) {
+      spatialCardsRef.current?.updateFrame([], progress, false)
+    }
+
     // Keep main Navbar & ChapterRail strictly hidden during the pinned 3D journey to prevent colliding chrome;
     // reveal them cleanly as soon as the visitor exits into the festival website (#hero).
     const navWrap = navChromeRef.current
@@ -596,6 +598,10 @@ export function App() {
     []
   )
 
+  const handleRelicReveal = useCallback((cardId: string, ratio: number) => {
+    engineRef.current?.setRelicReveal(cardId, ratio)
+  }, [])
+
   const handleSkipJourney = useCallback(() => {
     const heroEl = document.getElementById('hero')
     if (!heroEl) return
@@ -606,24 +612,25 @@ export function App() {
       introProgress: 1,
       inIntroZone: false,
     })
+    spatialCardsRef.current?.updateFrame([], 1, false)
     if (navChromeRef.current) {
       navChromeRef.current.style.opacity = '1'
       navChromeRef.current.style.pointerEvents = 'auto'
     }
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (lenisRef.current && !prefersReducedMotion) {
-      lenisRef.current.scrollTo(heroEl, { offset: 0, duration: 1.05 })
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(heroEl, { offset: 0, immediate: true })
     } else {
-      heroEl.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+      heroEl.scrollIntoView({ behavior: 'auto' })
     }
+    ScrollTrigger.update()
   }, [])
 
   return (
-    <div className="relative min-h-[100svh] bg-[#080706] text-[#E4CC96]">
+    <div className="relative min-h-[100svh] bg-[#080604] text-[#FFF0D6]">
       {/* Accessible Skip Link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-[3px] focus:bg-[#15120D] focus:border focus:border-[#B68D45] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:tracking-[0.14em] focus:uppercase focus:text-[#E4CC96]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-[3px] focus:bg-[#15100C] focus:border focus:border-[#A98743] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:tracking-[0.14em] focus:uppercase focus:text-[#FFF0D6]"
       >
         Skip to content
       </a>
@@ -651,16 +658,17 @@ export function App() {
         />
       </StageErrorBoundary>
 
-      {/* Camera-Synchronized 3D World-Space Floating Festival Cards (Desktop/Tablet only) */}
+      {/* Camera-Synchronized 3D World-Space Ashbound Ember Relics (Desktop/Tablet only) */}
       {!isCompactJourney && (
         <SpatialFestivalCards
           ref={spatialCardsRef}
           onNavigate={scrollToSection}
+          onRelicReveal={handleRelicReveal}
           mode="spatial-3d"
         />
       )}
 
-      {/* Fixed Editorial Navigation Chrome & Chapter Rail (emerges seamlessly after Chapter 6 Final Reveal) */}
+      {/* Fixed Editorial Navigation Chrome & Chapter Rail (emerges seamlessly after Chapter 7 Final Expanse) */}
       <div
         ref={navChromeRef}
         className="transition-opacity duration-200"
@@ -683,13 +691,14 @@ export function App() {
       {/* Unobtrusive Cinematic Web Audio Soundscape Toggle */}
       <AudioControl />
 
-      {/* Master 6-Chapter 3D Flight Journey + Complete Functional Festival Website */}
+      {/* Master 7-Chapter 3D Flight Journey + Complete Functional Festival Website */}
       <main id="main-content" className="relative z-10">
         <CinematicFlightStage
           onProgress={handleJourneyProgress}
           onSkip={handleSkipJourney}
           onNavigate={scrollToSection}
           onJumpToY={scrollToY}
+          onRelicReveal={handleRelicReveal}
         />
 
         <HeroSection
@@ -703,10 +712,6 @@ export function App() {
         <SectionDivider subtle />
 
         <CulturalArenasSection onRegisterClick={() => scrollToSection('excited')} />
-
-        <SectionDivider subtle />
-
-        <AshesOfRebirthSection />
 
         <SectionDivider subtle />
 

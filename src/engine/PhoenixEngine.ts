@@ -38,6 +38,7 @@ import {
   type ProjectedSpatialCard,
 } from './CinematicFlightTimeline'
 import { MultidimensionalRealms } from './MultidimensionalRealms'
+import { AshboundEmberRelics } from './AshboundEmberRelics'
 import type {
   EngineLoadState,
   PhoenixAssetConfig,
@@ -167,9 +168,16 @@ const _qDeltaA = new THREE.Quaternion()
 const _qDeltaB = new THREE.Quaternion()
 const _qJourneyTarget = new THREE.Quaternion()
 const _qJourneyTilt = new THREE.Quaternion()
+const _qHeroTarget = new THREE.Quaternion()
 const _eJourneyTilt = new THREE.Euler(0, 0, 0, 'XYZ')
+const _eHeroTarget = new THREE.Euler(0, 0, 0, 'XYZ')
 const _projPos = new THREE.Vector3()
 const _phoenixWorldPos = new THREE.Vector3()
+const _prevPhoenixWorldPos = new THREE.Vector3()
+const _phoenixWorldVel = new THREE.Vector3()
+const _combinedFireVel = new THREE.Vector3()
+const _tunnelHemiColor = new THREE.Color('#c9581a')
+const _heroHemiColor = new THREE.Color('#7c3a14')
 
 export class PhoenixEngine {
   private canvas: HTMLCanvasElement
@@ -218,6 +226,7 @@ export class PhoenixEngine {
   private particleAssembly: PhoenixParticleAssembly | null = null
   private portalTunnel: PhoenixPortalTunnel | null = null
   private realms: MultidimensionalRealms | null = null
+  private emberRelics: AshboundEmberRelics | null = null
   private cosmicDistortion: CosmicPointerDistortion
   private flightController: PhoenixFlightController
   private lastFlightFrame: FlightFrameOutput | null = null
@@ -226,9 +235,16 @@ export class PhoenixEngine {
   private introAwakenBurstFired = false
   private activeModelUrl = ''
   private lastFireState: FireProfileState | null = null
+  private hemiLight: THREE.HemisphereLight | null = null
   private warmFillLight: THREE.DirectionalLight | null = null
+  private shaftRimLight: THREE.DirectionalLight | null = null
+  private smoothShaftLight = 0
   private coreFireLight: THREE.PointLight | null = null
   private tmpChestWorld = new THREE.Vector3()
+  private hasPrevPhoenixPos = false
+  private prevPortalCrossed = false
+  private prevInJourneyZone = false
+  private journeyPoseBlend = 0
 
   private mediaMesh: THREE.Mesh | null = null
   private mediaGeo: THREE.PlaneGeometry | null = null
@@ -483,45 +499,59 @@ export class PhoenixEngine {
     this.camera.position.set(...this.currentComp.cameraPos)
     this.camera.lookAt(...this.currentComp.cameraLookAt)
 
-    // Mount Multidimensional 3D Flight Realms (Ember Corridor, Feather Monoliths, Spatial Passage, Final Expanse)
+    // Mount Multidimensional 3D Flight Realms (Layered Obsidian Debris, Volumetric Light Shafts, Final Expanse)
     this.realms = new MultidimensionalRealms(this.viewportTier, this.qualityTier)
     this.realms.setPixelRatio(dpr)
     this.scene.add(this.realms.group)
 
-    // Studio IBL environment for rich copper-gold feather specular depth
+    // Mount 3D World-Space Transparent Amber Glass Crystals inside rotating antique-gold geodesic cages
+    this.emberRelics = new AshboundEmberRelics(this.qualityTier, this.isSoftwareGl)
+    this.scene.add(this.emberRelics.group)
+
+    // Studio IBL environment for crisp transparent glass crystal reflections & copper-gold feather specular depth
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer)
       const roomEnv = new RoomEnvironment()
       this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04)
       this.scene.environment = this.envRenderTarget.texture
-      this.scene.environmentIntensity = 0.78
+      this.scene.environmentIntensity = 0.92
       roomEnv.dispose()
       pmrem.dispose()
     } catch (err) {
       console.warn('[PhoenixEngine] RoomEnvironment IBL skipped:', err)
     }
 
-    // Cinematic 6-point lighting rig calibrated for Midnight Forest / Antique Gold / Phoenix Fire contrast
+    // Cinematic 6-point lighting rig calibrated for warm Orange/Amber tunnel -> Deep Obsidian/Amber Hero handoff
     // + dedicated soft Facial Key Catchlight so raptor skull, hooked beak & glowing eyes stay razor-crisp
-    const hemiLight = new THREE.HemisphereLight('#1a5230', '#2b140a', 0.82)
-    const keyLight = new THREE.DirectionalLight('#f2d49b', 2.65)
+    const hemiLight = new THREE.HemisphereLight(
+      this.inJourneyZone ? '#c9581a' : '#7c3a14',
+      '#241007',
+      0.86
+    )
+    this.hemiLight = hemiLight
+    const keyLight = new THREE.DirectionalLight('#f6d79c', 2.55)
     keyLight.position.set(4.5, 5.8, 5.0)
 
-    const facialCatchlight = new THREE.DirectionalLight('#f5e5c4', 1.12)
+    const facialCatchlight = new THREE.DirectionalLight('#fff0d6', 1.12)
     facialCatchlight.position.set(1.1, 2.3, 6.4)
 
-    const rimLight = new THREE.DirectionalLight('#d3ba7a', 1.65)
+    const rimLight = new THREE.DirectionalLight('#f2a33a', 1.65)
     rimLight.position.set(-5.2, 1.4, -4.6)
 
-    const warmFill = new THREE.DirectionalLight('#e86224', 1.25)
+    const warmFill = new THREE.DirectionalLight('#f07822', 1.28)
     warmFill.position.set(0.2, -3.6, 3.8)
     this.warmFillLight = warmFill
 
-    const coreFire = new THREE.PointLight('#ff7b29', 1.65, 11.0, 1.55)
+    const coreFire = new THREE.PointLight('#ff842d', 1.65, 11.0, 1.55)
     coreFire.position.set(0, 0, 1.0)
     this.coreFireLight = coreFire
 
-    this.scene.add(hemiLight, keyLight, facialCatchlight, rimLight, warmFill, coreFire)
+    // Dynamic volumetric light-shaft rim & frontal light: bathes Phoenix in warm orange/amber/gold light
+    const shaftRim = new THREE.DirectionalLight('#ffbe66', 0.0)
+    shaftRim.position.set(4.0, 7.0, 3.0)
+    this.shaftRimLight = shaftRim
+
+    this.scene.add(hemiLight, keyLight, facialCatchlight, rimLight, warmFill, coreFire, shaftRim)
 
     const supportsFloatTarget = Boolean(
       gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
@@ -737,6 +767,7 @@ export class PhoenixEngine {
     if (mode === 'gltf') {
       const primaryUrl = this.config.gltf.url
       const okPrimary = await this.loadGltfPhoenix(primaryUrl, false)
+      if (this.isDisposed) return
       if (okPrimary) {
         this.assetStatus = 'ready'
         this.emitLoadProgress({
@@ -1114,15 +1145,28 @@ export class PhoenixEngine {
     const activeAction = this.gltfActiveClip ? this.gltfActions.get(this.gltfActiveClip) : null
     if (activeAction) {
       const motionMul = this.prefersReducedMotion ? 0.35 : 1.0
-      const scrollBoost = Math.min(0.48, this.scrollVelocity * 14.0)
+      const scrollBoost = Math.min(0.42, this.scrollVelocity * 12.0)
       const flightBoost = this.lastFlightFrame?.wingBeatBoost ?? 0
+      const journeyWingMul =
+        this.inJourneyZone && this.currentJourneySample
+          ? this.currentJourneySample.wingSpeedScale
+          : 1.0
       let speedScale =
         (this.gltfActiveClip === 'Fly'
-          ? 0.8 + Math.min(0.38, comp.wingBeatSpeed * 0.13) + scrollBoost + flightBoost
-          : 0.88 + scrollBoost * 0.45) * motionMul
+          ? (0.78 + Math.min(0.36, comp.wingBeatSpeed * 0.12)) * journeyWingMul +
+            scrollBoost +
+            flightBoost
+          : 0.86 * journeyWingMul + scrollBoost * 0.35) * motionMul
 
-      // During particle assembly handoff (Scene 2), ease smoothly from stable poised silhouette into living flight
-      if (this.inIntroZone && this.introProgress < 0.56) {
+      // During scroll-driven particle assembly handoff, hold poised silhouette steady then ease into living flight
+      if (this.inJourneyZone && this.journeyProgress < 0.34) {
+        const wakeScale = THREE.MathUtils.lerp(
+          0.12,
+          1.0,
+          THREE.MathUtils.smoothstep(this.journeyProgress, 0.22, 0.33)
+        )
+        speedScale *= wakeScale
+      } else if (this.inIntroZone && this.introProgress < 0.56) {
         const wakeScale = THREE.MathUtils.lerp(
           0.16,
           1.0,
@@ -1230,6 +1274,10 @@ export class PhoenixEngine {
 
   public setClipOverride(clipName: string | null): void {
     this.gltfClipOverride = clipName
+  }
+
+  public setRelicReveal(cardId: string, ratio: number): void {
+    this.emberRelics?.setRelicReveal(cardId, ratio)
   }
 
   public getDiagnosticsSnapshot() {
@@ -1449,7 +1497,7 @@ export class PhoenixEngine {
 
     // MASTER 6-CHAPTER SCROLL-DRIVEN 3D PHOENIX FLIGHT JOURNEY (0.0 -> 1.0)
     if (this.inJourneyZone) {
-      const sample = sampleFlightTimeline(this.journeyProgress, this.viewportTier)
+      const sample = sampleFlightTimeline(this.journeyProgress, this.viewportTier, this.camera.aspect)
       this.currentJourneySample = sample
       for (let i = 0; i < 3; i++) {
         dst.phoenixPos[i] = sample.phoenixPos[i]
@@ -1826,9 +1874,15 @@ export class PhoenixEngine {
           : this.inIntroZone && this.introProgress < 0.995
             ? 7.6
             : 4.6
+        const portalNow = Boolean(this.inJourneyZone && this.currentJourneySample?.portalCrossed)
+        const portalThresholdFlipped = this.inJourneyZone && portalNow !== this.prevPortalCrossed
+        this.prevPortalCrossed = portalNow
+        const journeyZoneFlipped = this.inJourneyZone !== this.prevInJourneyZone
+        this.prevInJourneyZone = this.inJourneyZone
+
         let lerpAmt = 1.0 - Math.exp(-dt * lerpRate)
-        if (this.inJourneyZone && camJumpDistSq > 576.0) {
-          // Large instant jump (>24 world units, e.g. chapter click or fast reverse jump): snap cleanly
+        if (portalThresholdFlipped || journeyZoneFlipped || camJumpDistSq > 576.0) {
+          // Hidden behind Phase 4 light veil, Skip Journey exit, or chapter jump >24 units: snap cleanly with zero tunnel bleed
           lerpAmt = 1.0
         } else if (this.inJourneyZone && camJumpDistSq > 100.0) {
           // Medium fast scrub (>10 world units): accelerate convergence smoothly
@@ -1853,12 +1907,22 @@ export class PhoenixEngine {
         c.emberIntensity = THREE.MathUtils.lerp(c.emberIntensity, dst.emberIntensity, lerpAmt)
         c.emberGather = THREE.MathUtils.lerp(c.emberGather, dst.emberGather, lerpAmt)
 
-        // Smooth deterministic spline quaternion & camera banking roll during 3D flight journey
+        // Smooth deterministic spline quaternion & seamless Final Expanse -> Hero handoff blend
+        const targetPoseBlend = this.inJourneyZone ? 1.0 : 0.0
+        this.journeyPoseBlend = journeyZoneFlipped
+          ? targetPoseBlend
+          : THREE.MathUtils.lerp(
+              this.journeyPoseBlend,
+              targetPoseBlend,
+              1.0 - Math.exp(-dt * (this.inJourneyZone ? 7.5 : 4.2))
+            )
+
         if (this.inJourneyZone && this.currentJourneySample) {
           _qJourneyTarget.set(...this.currentJourneySample.phoenixQuat)
           if (!this.journeyQuatInitialized) {
             this.currentJourneyQuat.copy(_qJourneyTarget)
             this.journeyQuatInitialized = true
+            this.journeyPoseBlend = 1.0
           } else {
             this.currentJourneyQuat.slerp(_qJourneyTarget, lerpAmt)
           }
@@ -1871,7 +1935,7 @@ export class PhoenixEngine {
           this.currentCameraRoll = THREE.MathUtils.lerp(this.currentCameraRoll, 0, lerpAmt)
         }
 
-        // Update camera first so raycasted 3D cursor flight, spatial card projection & nebula use live view-projection
+        // Update camera first so raycasted 3D cursor flight, Ember Relic projection & nebula use live view-projection
         const prevPtrX = this.lastFlightFrame?.smoothPointerX ?? 0
         const prevPtrY = this.lastFlightFrame?.smoothPointerY ?? 0
         const parallaxScale = this.viewportTier === 'desktop' ? 1.0 : 0.45
@@ -1892,7 +1956,7 @@ export class PhoenixEngine {
         }
         this.camera.updateMatrixWorld()
 
-        // Project world-space Floating Festival Cards directly from live Three.js camera matrix (zero React re-renders!)
+        // Project world-space Ashbound Ember Relics directly from live Three.js camera matrix (zero React re-renders!)
         if (this.onSpatialCardsUpdate) {
           projectSpatialCardsToViewport(
             this.camera,
@@ -1909,21 +1973,17 @@ export class PhoenixEngine {
           )
         }
 
-        // Update Multidimensional 3D Flight Realms (Ember Corridor, Feather Monoliths, Spatial Passage, Final Expanse)
-        if (this.realms && this.currentJourneySample) {
-          this.realms.update(
-            t,
-            this.inJourneyZone,
-            this.currentJourneySample.realmWeights,
-            this.prefersReducedMotion
-          )
-        } else if (this.realms) {
-          this.realms.group.visible = false
-        }
+        // Update 3D World-Space Authoritative crystal.glb Relics with unified orange-gold tunnel light & responsive aspect
+        this.emberRelics?.update(
+          dt,
+          t,
+          this.journeyProgress,
+          this.inJourneyZone && !portalNow,
+          this.smoothShaftLight,
+          this.camera.aspect
+        )
 
-        // 1. Advance 3D Raycast-Driven Phoenix Flight Controller (0.75x flight speed preserved!)
-        // Priority system: during 3D scroll journey, cursor provides bounded secondary gaze/sway;
-        // outside journey (Hero), full cursor-following 3D flight takes over cleanly!
+        // 1. Advance 3D Raycast-Driven Phoenix Flight Controller (restored original choreography)
         const journeySecondaryWeight =
           this.inJourneyZone && this.currentJourneySample
             ? this.currentJourneySample.cursorSecondaryWeight
@@ -1940,12 +2000,12 @@ export class PhoenixEngine {
         )
         this.lastFlightFrame = flight
 
-        // Compute true live 3D world position of the soaring Phoenix
-        const hoverAmp = this.prefersReducedMotion ? 0.012 : 0.058
+        // Compute true live 3D world position of the soaring Phoenix (restored natural buoyancy)
+        const hoverAmp = this.prefersReducedMotion ? 0.012 : 0.056
         const hoverBob = Math.sin(t * 1.55) * hoverAmp
-        const ambientBank = Math.sin(t * 0.85) * (this.prefersReducedMotion ? 0.008 : 0.032)
+        const ambientBank = Math.sin(t * 0.85) * (this.prefersReducedMotion ? 0.008 : 0.030)
         const glideDriftX =
-          Math.cos(t * 0.62) * (this.prefersReducedMotion ? 0.0 : 0.042 * (1.0 - flight.flightThrust * 0.65))
+          Math.cos(t * 0.62) * (this.prefersReducedMotion ? 0.0 : 0.04 * (1.0 - flight.flightThrust * 0.65))
 
         _phoenixWorldPos.set(
           c.phoenixPos[0] + glideDriftX + flight.posOffset.x,
@@ -1953,13 +2013,85 @@ export class PhoenixEngine {
           c.phoenixPos[2] + flight.posOffset.z
         )
 
+        // Compute real 3D world velocity along spline for organic ribbon & spark trajectory tracking
+        if (this.hasPrevPhoenixPos && dt > 0.0005) {
+          _phoenixWorldVel
+            .subVectors(_phoenixWorldPos, _prevPhoenixWorldPos)
+            .divideScalar(dt)
+          const velMag = _phoenixWorldVel.length()
+          if (velMag > 28) {
+            // Reset jump spikes cleanly during skip/chapter jumps
+            _phoenixWorldVel.set(0, 0, 0)
+          }
+        } else {
+          _phoenixWorldVel.set(0, 0, 0)
+          this.hasPrevPhoenixPos = true
+        }
+        _prevPhoenixWorldPos.copy(_phoenixWorldPos)
+
+        // Update Multidimensional 3-Layer Parallax Orange, Amber & Gold Phoenix Tunnel + Golden Opening
+        let targetShaftLight = 0
+        const sample = this.inJourneyZone ? this.currentJourneySample : null
+        const finalLightProg = sample ? sample.finalLightProgress : 0
+        const tunnelSpeedFac = sample ? sample.tunnelSpeedFactor : 1
+        const tunnelExitFade = sample ? sample.tunnelExitFade : 0
+        const tunnelExitStretch = sample ? sample.tunnelExitStretch : 0
+        const exitLightVeil = sample ? sample.exitLightVeil : 0
+        const heroEnvBlend = sample ? sample.heroEnvironmentBlend : 1.0
+
+        if (this.realms && sample) {
+          const realmLight = this.realms.update(
+            t,
+            sample.realmWeights,
+            this.inJourneyZone,
+            _phoenixWorldPos,
+            this.journeyProgress,
+            finalLightProg,
+            tunnelSpeedFac,
+            this.camera,
+            tunnelExitFade,
+            tunnelExitStretch
+          )
+          targetShaftLight = realmLight.shaftIntensity
+          if (this.shaftRimLight && targetShaftLight > 0.01) {
+            this.shaftRimLight.position.set(
+              _phoenixWorldPos.x + realmLight.shaftDirection.x * 12.0,
+              _phoenixWorldPos.y + realmLight.shaftDirection.y * 12.0,
+              _phoenixWorldPos.z + realmLight.shaftDirection.z * 12.0
+            )
+          }
+        } else if (this.realms) {
+          this.realms.group.visible = false
+        }
+
+        // Smooth, controlled warm orange-amber frontal & rim illumination (preserves feather detail!)
+        this.smoothShaftLight = THREE.MathUtils.lerp(
+          this.smoothShaftLight,
+          targetShaftLight,
+          1.0 - Math.exp(-dt * 4.5)
+        )
+        if (this.shaftRimLight) {
+          this.shaftRimLight.intensity = Math.min(
+            1.75,
+            this.smoothShaftLight * 1.22 + finalLightProg * tunnelExitFade * 0.62
+          )
+        }
+        if (this.hemiLight) {
+          this.hemiLight.color.lerpColors(_tunnelHemiColor, _heroHemiColor, heroEnvBlend)
+        }
+        // Controlled exposure swell during Phase 4 atmospheric transition — NEVER clips Phoenix to flat white!
+        this.renderer.toneMappingExposure = 1.08 + exitLightVeil * 0.14
+
         // 2. Advance Interactive Cosmic Nebula Fluid Distortion (cursor wake + independent Phoenix flight wake)
+        const effectiveFlightSpeed = this.inJourneyZone
+          ? Math.max(flight.speed, _phoenixWorldVel.length() * 0.28)
+          : flight.speed
         const cosmic = this.cosmicDistortion.update(
           dt,
           this.camera,
           this.activeSceneId,
           c.dissolve < 0.96 ? _phoenixWorldPos : undefined,
-          flight.speed
+          effectiveFlightSpeed
         )
 
         // Project live soaring Phoenix into NDC so cosmic nebula scatters dynamic fire light around its path
@@ -1971,14 +2103,40 @@ export class PhoenixEngine {
         this.skyMat.uniforms.uUniverseBrightness.value = c.universeBrightness
         this.skyMat.uniforms.uSolarIntensity.value = c.solarIntensity
         this.skyMat.uniforms.uPlanetOffsetY.value = c.planetOffsetY
-        this.skyMat.uniforms.uPlanetIntensity.value = c.planetIntensity
+        const tunnelHorizonFade =
+          this.inJourneyZone && sample
+            ? Math.max(
+                heroEnvBlend,
+                1 -
+                  THREE.MathUtils.clamp(
+                    (sample.realmWeights.formation * 0.95 +
+                      sample.realmWeights.emberCorridor +
+                      sample.realmWeights.spatialPassage +
+                      finalLightProg * tunnelExitFade) *
+                      1.35,
+                    0,
+                    1
+                  )
+              )
+            : 1.0
+        this.skyMat.uniforms.uPlanetIntensity.value = c.planetIntensity * tunnelHorizonFade
         this.skyMat.uniforms.uDistortIntensity.value = cosmic.sectionIntensity
         this.skyMat.uniforms.uMaxDistortStrength.value = cosmic.maxDistortStrength
-        this.skyMat.uniforms.uForestAtmosphere.value = this.inJourneyZone ? 1.0 : 0.55
+        // 0.0 (Obsidian, Charcoal & Burnt Orange) inside Phoenix tunnel -> 1.0 (Midnight Forest) emerging into Hero!
+        this.skyMat.uniforms.uForestAtmosphere.value = heroEnvBlend
         this.skyMat.uniforms.uGoldenExpanse.value =
-          this.inJourneyZone && this.currentJourneySample
-            ? this.currentJourneySample.realmWeights.finalExpanse
+          this.inJourneyZone && sample
+            ? Math.max(sample.realmWeights.finalExpanse * (1 - heroEnvBlend * 0.65), finalLightProg * tunnelExitFade * 0.72)
             : 0.0
+        this.skyMat.uniforms.uSpatialPassage.value =
+          this.inJourneyZone && sample ? sample.realmWeights.spatialPassage * tunnelExitFade : 0.0
+
+        // Combine spline flight velocity (during scroll journey) + cursor flight velocity (in Hero)
+        if (this.inJourneyZone) {
+          _combinedFireVel.copy(_phoenixWorldVel).multiplyScalar(0.32).addScaledVector(flight.velocity, 0.4)
+        } else {
+          _combinedFireVel.copy(flight.velocity)
+        }
 
         // Update reactive cosmic particle layers (Stars, 3D Cosmic Dust & Swirl Energy Particles)
         this.starMat.uniforms.uTime.value = t
@@ -1995,7 +2153,7 @@ export class PhoenixEngine {
         this.dustMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
         this.dustMat.uniforms.uCursorEnergy.value = cosmic.energy
         this.dustMat.uniforms.uPhoenixWorld.value.copy(_phoenixWorldPos)
-        this.dustMat.uniforms.uPhoenixVel.value.copy(flight.velocity)
+        this.dustMat.uniforms.uPhoenixVel.value.copy(_combinedFireVel)
 
         this.reactiveMat.uniforms.uTime.value = t
         this.reactiveMat.uniforms.uBrightness.value = c.universeBrightness
@@ -2003,7 +2161,7 @@ export class PhoenixEngine {
         this.reactiveMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
         this.reactiveMat.uniforms.uCursorEnergy.value = cosmic.energy
         this.reactiveMat.uniforms.uPhoenixWorld.value.copy(_phoenixWorldPos)
-        this.reactiveMat.uniforms.uPhoenixVel.value.copy(flight.velocity)
+        this.reactiveMat.uniforms.uPhoenixVel.value.copy(_combinedFireVel)
 
         this.emberMat.uniforms.uTime.value = t
         this.emberMat.uniforms.uEmberIntensity.value =
@@ -2011,19 +2169,27 @@ export class PhoenixEngine {
         this.emberMat.uniforms.uGatherFactor.value = c.emberGather
         this.emberMat.uniforms.uOrigin.value.copy(_phoenixWorldPos)
 
+        // Compute smooth Hero Euler target quaternion so exiting Final Expanse -> Hero NEVER snaps!
+        _eHeroTarget.set(
+          c.phoenixRot[0] + flight.bodyPitch,
+          c.phoenixRot[1] + flight.bodyYaw,
+          c.phoenixRot[2] + ambientBank + flight.bodyBankRoll,
+          'XYZ'
+        )
+        _qHeroTarget.setFromEuler(_eHeroTarget)
+
         if (this.proceduralHandle) {
           const g = this.proceduralHandle.group
           g.position.copy(_phoenixWorldPos)
-          if (this.inJourneyZone) {
-            _eJourneyTilt.set(flight.bodyPitch * 0.5, flight.bodyYaw * 0.5, ambientBank + flight.bodyBankRoll * 0.5)
+          if (this.journeyPoseBlend > 0.005) {
+            _eJourneyTilt.set(flight.bodyPitch * 0.45, flight.bodyYaw * 0.45, ambientBank + flight.bodyBankRoll * 0.45)
             _qJourneyTilt.setFromEuler(_eJourneyTilt)
             g.quaternion.copy(this.currentJourneyQuat).multiply(_qJourneyTilt).normalize()
+            if (this.journeyPoseBlend < 0.995) {
+              g.quaternion.slerp(_qHeroTarget, 1.0 - this.journeyPoseBlend)
+            }
           } else {
-            g.rotation.set(
-              c.phoenixRot[0] + flight.bodyPitch,
-              c.phoenixRot[1] + flight.bodyYaw,
-              c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
-            )
+            g.quaternion.copy(_qHeroTarget)
           }
           g.scale.setScalar(c.phoenixScale)
           this.proceduralHandle.update({
@@ -2036,25 +2202,24 @@ export class PhoenixEngine {
           })
           this.skyMat.uniforms.uFireScatter.value = (1.0 - c.dissolve) * 0.72
         } else if (this.gltfGroup) {
-          // True 3D flight position + spline quaternion orientation & aerodynamic banking
+          // True 3D flight position + spline quaternion orientation + seamless Hero slerp handoff
           this.gltfGroup.position.copy(_phoenixWorldPos)
-          if (this.inJourneyZone) {
+          if (this.journeyPoseBlend > 0.005) {
             _eJourneyTilt.set(
-              flight.bodyPitch * 0.45,
-              flight.bodyYaw * 0.45,
-              ambientBank + flight.bodyBankRoll * 0.45
+              flight.bodyPitch * 0.42,
+              flight.bodyYaw * 0.42,
+              ambientBank + flight.bodyBankRoll * 0.42
             )
             _qJourneyTilt.setFromEuler(_eJourneyTilt)
             this.gltfGroup.quaternion
               .copy(this.currentJourneyQuat)
               .multiply(_qJourneyTilt)
               .normalize()
+            if (this.journeyPoseBlend < 0.995) {
+              this.gltfGroup.quaternion.slerp(_qHeroTarget, 1.0 - this.journeyPoseBlend)
+            }
           } else {
-            this.gltfGroup.rotation.set(
-              c.phoenixRot[0] + flight.bodyPitch,
-              c.phoenixRot[1] + flight.bodyYaw,
-              c.phoenixRot[2] + ambientBank + flight.bodyBankRoll
-            )
+            this.gltfGroup.quaternion.copy(_qHeroTarget)
           }
           const effectiveScale = c.phoenixScale * (this.config.gltf.scale || 1)
           this.gltfGroup.scale.setScalar(effectiveScale)
@@ -2070,7 +2235,45 @@ export class PhoenixEngine {
           let portalIntensity = 0.0
           let portalPhase = 0.0
 
-          if (this.inIntroZone && this.introProgress < 0.995) {
+          if (this.inJourneyZone) {
+            const p = this.journeyProgress
+            // Stage I (0.00-0.12): Opening Particle Universe — thousands of drifting 3D particles, solid Phoenix hidden!
+            // Stage II (0.12-0.30): Scroll-Driven Phoenix Formation — progressive anatomical convergence + core-outward solidify
+            // Stage III (0.30-0.40): Awakening & Takeoff — eyes/crest ignite, wings unfold (Call), takeoff ember burst -> Fly
+            // Stage VI (0.80-0.96): Final Light Approach — warm golden-white front/rim light intensifies seamlessly
+            const universeDrift = THREE.MathUtils.smoothstep(p, 0.0, 0.12) * 0.12
+            const converge = THREE.MathUtils.smoothstep(p, 0.12, 0.295) * 0.88
+            assemblyProgress = universeDrift + converge
+            assemblyHandoff = THREE.MathUtils.smoothstep(p, 0.235, 0.345)
+            assemblyVisibility = 1.0 - THREE.MathUtils.smoothstep(p, 0.315, 0.385)
+            dissolveMode = p < 0.42 ? 1.0 : 0.0
+
+            // 100% pure particles at p <= 0.20, seamless core-outward GLB emergence across 0.205..0.305 (reversible!)
+            effectiveDissolve = 1.0 - THREE.MathUtils.smoothstep(p, 0.205, 0.305)
+
+            // Awakening ignition (0.27..0.38) + controlled warm orange/gold rim highlights (Phase 2–3)
+            // Carefully capped so Phoenix retains full feather detail without ever clipping to white!
+            const wakeGlow = THREE.MathUtils.smoothstep(p, 0.27, 0.36) * 0.82
+            const lightApproachGlow =
+              THREE.MathUtils.smoothstep(p, 0.80, 0.93) *
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.94, 0.985)) *
+              0.28
+            awakenGlow = Math.min(
+              0.88,
+              wakeGlow * (1.0 - THREE.MathUtils.smoothstep(p, 0.40, 0.55) * 0.35) + lightApproachGlow
+            )
+            entryEnergy =
+              THREE.MathUtils.smoothstep(p, 0.84, 0.932) *
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.94, 0.985)) *
+              0.22
+
+            if (p >= 0.32 && p < 0.48 && !this.introAwakenBurstFired) {
+              this.introAwakenBurstFired = true
+              this.fireEffects?.triggerTakeoffBurst(0.96)
+            } else if (p < 0.24 && this.introAwakenBurstFired) {
+              this.introAwakenBurstFired = false
+            }
+          } else if (this.inIntroZone && this.introProgress < 0.995) {
             const p = this.introProgress
             // Scene 1 (0.00-0.14): Distant drifting cosmic particle cloud with subtle primordial silhouette
             // Scene 2 (0.14-0.44): Progressive surface-sampled assembly -> seamless core-outward GLB takeover
@@ -2169,6 +2372,10 @@ export class PhoenixEngine {
           }
 
           if (this.fireEffects) {
+            const journeyThrustBoost =
+              this.inJourneyZone && this.currentJourneySample
+                ? this.currentJourneySample.speedNorm * 0.55
+                : 0
             const fireState = this.fireEffects.update(
               dt,
               t,
@@ -2178,8 +2385,8 @@ export class PhoenixEngine {
               this.gltfActiveClip,
               effectiveDissolve,
               this.inIntroZone ? this.introProgress : this.rebirthProgress,
-              flight.flightThrust + entryEnergy * 0.65,
-              flight.velocity
+              Math.min(1.0, flight.flightThrust + entryEnergy * 0.65 + journeyThrustBoost),
+              _combinedFireVel
             )
             this.lastFireState = fireState
             const introFireScale =
@@ -2333,6 +2540,7 @@ export class PhoenixEngine {
     this.particleAssembly?.dispose()
     this.portalTunnel?.dispose()
     this.realms?.dispose()
+    this.emberRelics?.dispose()
     this.anatomyHandle?.dispose()
     this.proceduralHandle?.dispose()
     if (this.gltfModelRoot) {

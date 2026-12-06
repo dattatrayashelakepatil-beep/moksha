@@ -25,11 +25,7 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
         }
         if (stageRef.current) {
           stageRef.current.textContent =
-            p < 0.34
-              ? 'Phase I — Embers Gather Into Constellation'
-              : p < 0.68
-                ? 'Phase II — Silhouette Forms From Ashes'
-                : 'Phase III — The Phoenix Returns'
+            p < 0.34 ? 'Embers Gather' : p < 0.68 ? 'Forming' : 'Reborn'
         }
         if (barRef.current) {
           barRef.current.style.transform = `scaleX(${p.toFixed(4)})`
@@ -48,36 +44,35 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
       >
         {/* Top-pinned minimalist cinema title card — leaves center 72%+ open for the soaring 3D Phoenix */}
         <div className="sticky top-20 sm:top-24 z-10 max-w-3xl mx-auto w-full text-center pointer-events-none">
-          <div className="inline-flex items-center gap-3 font-mono-meta text-[11px] tracking-[0.2em] uppercase text-[#BEB08F] mb-3 tabular-nums">
-            <span className="text-[#B68D45] font-semibold">07</span>
-            <span>Phoenix Rebirth</span>
-            <span className="text-[#80643B]/65">·</span>
-            <span ref={pctRef} className="text-[#E4CC96] font-semibold">
+          <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-3 tabular-nums">
+            <span className="text-[#E8C98D] font-semibold">07</span>
+            <span>Rebirth</span>
+            <span className="text-[#A98743]/65">·</span>
+            <span ref={pctRef} className="text-[#FFF0D6] font-semibold">
               0%
             </span>
           </div>
 
           <h2
             ref={headingRef}
-            className="font-display text-[clamp(2.6rem,5.8vw,4.95rem)] font-semibold leading-[1.0] tracking-[-0.012em] text-[#E4CC96] text-balance"
+            className="type-major text-[#FFF0D6] text-balance"
             style={{ opacity: 0.4 }}
           >
-            The Phoenix{' '}
-            <span className="italic font-medium gold-foil-text">returns.</span>
+            The Phoenix <span className="text-gold">returns.</span>
           </h2>
 
           <p
             ref={stageRef}
-            className="mt-3 font-body font-medium text-sm sm:text-base text-[#BEB08F]"
+            className="mt-3 type-meta text-[#D8C5A5]"
           >
-            Phase I — Embers Gather Into Constellation
+            Embers Gather
           </p>
 
           {/* Clean Antique Gold hairline progress rule */}
-          <div className="mt-4 max-w-[220px] mx-auto h-px bg-[#80643B]/35 overflow-hidden">
+          <div className="mt-4 max-w-[220px] mx-auto h-px bg-[#A98743]/35 overflow-hidden">
             <div
               ref={barRef}
-              className="h-full w-full origin-center bg-[#B68D45] will-change-transform"
+              className="h-full w-full origin-center bg-[#E8C98D] will-change-transform"
               style={{ transform: 'scaleX(0)' }}
             />
           </div>
@@ -89,9 +84,9 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
             <button
               type="button"
               onClick={onReplayAssembly}
-              className="btn-secondary-editorial pointer-events-auto rounded-[3px] px-5 py-2.5 min-h-[44px] text-xs font-semibold tracking-[0.06em] uppercase cursor-pointer"
+              className="btn-secondary-editorial pointer-events-auto rounded-[3px] px-5 py-2.5 min-h-[44px] type-meta font-semibold cursor-pointer"
             >
-              <span>Replay Particle Assembly</span>
+              <span>Replay Assembly</span>
             </button>
           )}
         </div>

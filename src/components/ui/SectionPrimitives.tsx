@@ -13,10 +13,10 @@ interface ChapterHeaderProps {
 }
 
 /**
- * Standardised editorial chapter header built on the MOKSHA X Black & Gold identity:
- * - Metadata index & kicker: IBM Plex Mono (#B68D45 Antique Gold index + #BEB08F Warm Sand label)
- * - Section heading: Cormorant Garamond (#E4CC96 Champagne Gold)
- * - Subtitle & aside: Manrope (#BEB08F Warm Sand)
+ * Standardised editorial chapter header built on the MOKSHA X Royal Gold & Ivory identity:
+ * - Metadata index & kicker: Manrope (#E8C98D Champagne Gold + #D8C5A5 Muted Champagne)
+ * - Section heading: Cinzel (#FFF0D6 Warm Ivory + #E8C98D Champagne Gold)
+ * - Subtitle & aside: Manrope (#D8C5A5 Muted Champagne)
  */
 export function ChapterHeader({
   index,
@@ -30,14 +30,14 @@ export function ChapterHeader({
   if (align === 'center') {
     return (
       <header className={`text-center max-w-3xl mx-auto ${className}`} data-reveal="up">
-        <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-4">
-          <span className="text-[#B68D45] font-semibold tabular-nums">{index}</span>
-          <span className="w-6 h-px bg-[#80643B]/75" aria-hidden="true" />
+        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
+          <span className="text-[#E8C98D] tabular-nums">{index}</span>
+          <span className="w-6 h-px bg-[#A98743]/70" aria-hidden="true" />
           <span>{kicker}</span>
         </div>
-        <h2 className="type-section text-[#E4CC96] text-balance">{title}</h2>
+        <h2 className="type-section text-[#FFF0D6] text-balance">{title}</h2>
         {subtitle && (
-          <p className="mt-4 type-body text-[#BEB08F] font-medium max-w-2xl mx-auto">
+          <p className="mt-4 type-body text-[#D8C5A5] max-w-2xl mx-auto">
             {subtitle}
           </p>
         )}
@@ -48,14 +48,14 @@ export function ChapterHeader({
   if (align === 'left') {
     return (
       <header className={`max-w-3xl ${className}`} data-reveal="up">
-        <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-3.5">
-          <span className="text-[#B68D45] font-semibold tabular-nums">{index}</span>
-          <span className="w-6 h-px bg-[#80643B]/75" aria-hidden="true" />
+        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
+          <span className="text-[#E8C98D] tabular-nums">{index}</span>
+          <span className="w-6 h-px bg-[#A98743]/70" aria-hidden="true" />
           <span>{kicker}</span>
         </div>
-        <h2 className="type-section text-[#E4CC96] text-balance">{title}</h2>
+        <h2 className="type-section text-[#FFF0D6] text-balance">{title}</h2>
         {subtitle && (
-          <p className="mt-3 type-meta text-[#9A8C70]">{subtitle}</p>
+          <p className="mt-3 type-meta text-[#D8C5A5]">{subtitle}</p>
         )}
       </header>
     )
@@ -67,20 +67,20 @@ export function ChapterHeader({
       data-reveal="up"
     >
       <div className="lg:col-span-7 xl:col-span-8">
-        <div className="inline-flex items-center gap-3 type-meta text-[#BEB08F] mb-3.5">
-          <span className="text-[#B68D45] font-semibold tabular-nums">{index}</span>
-          <span className="w-7 h-px bg-[#80643B]/75" aria-hidden="true" />
+        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
+          <span className="text-[#E8C98D] tabular-nums">{index}</span>
+          <span className="w-7 h-px bg-[#A98743]/70" aria-hidden="true" />
           <span>{kicker}</span>
         </div>
-        <h2 className="type-section text-[#E4CC96] text-balance">{title}</h2>
+        <h2 className="type-section text-[#FFF0D6] text-balance">{title}</h2>
         {subtitle && (
-          <p className="mt-3 type-body text-[#BEB08F] font-medium">{subtitle}</p>
+          <p className="mt-3 type-body text-[#D8C5A5]">{subtitle}</p>
         )}
       </div>
 
       {aside && (
         <div className="lg:col-span-5 xl:col-span-4 lg:pb-1">
-          <p className="text-sm sm:text-[15px] text-[#BEB08F] leading-[1.7] max-w-[42ch]">
+          <p className="type-body text-[#D8C5A5] max-w-[40ch]">
             {aside}
           </p>
         </div>
@@ -103,8 +103,7 @@ interface ChapterRailProps {
 }
 
 /**
- * Desktop vertical chapter progress rail using Warm Sand defaults, Muted Bronze hairlines,
- * and Antique Gold active states.
+ * Desktop vertical chapter progress rail using Muted Champagne defaults and Champagne Gold active states.
  */
 export function ChapterRail({ activeScene, onNavigate }: ChapterRailProps) {
   return (
@@ -124,17 +123,17 @@ export function ChapterRail({ activeScene, onNavigate }: ChapterRailProps) {
             className="group flex items-center gap-2.5 py-1 cursor-pointer focus-visible:outline-none"
           >
             <span
-              className={`font-mono-meta text-[10px] tracking-[0.16em] uppercase transition-all duration-300 ${
+              className={`type-meta transition-all duration-300 ${
                 isActive
-                  ? 'opacity-100 translate-x-0 text-[#E4CC96]'
-                  : 'opacity-0 translate-x-1.5 text-[#9A8C70] group-hover:opacity-100 group-hover:translate-x-0'
+                  ? 'opacity-100 translate-x-0 text-[#FFF0D6]'
+                  : 'opacity-0 translate-x-1.5 text-[#D8C5A5]/70 group-hover:opacity-100 group-hover:translate-x-0'
               }`}
             >
               {item.shortLabel}
             </span>
             <span
-              className={`font-mono-meta text-[10px] tracking-[0.12em] transition-colors ${
-                isActive ? 'text-[#B68D45] font-semibold' : 'text-[#9A8C70] group-hover:text-[#E4CC96]'
+              className={`type-meta transition-colors ${
+                isActive ? 'text-[#E8C98D]' : 'text-[#D8C5A5]/70 group-hover:text-[#FFF0D6]'
               }`}
             >
               {item.roman}
@@ -143,8 +142,8 @@ export function ChapterRail({ activeScene, onNavigate }: ChapterRailProps) {
               aria-hidden="true"
               className={`h-[1.5px] transition-all duration-300 ${
                 isActive
-                  ? 'w-7 bg-[#B68D45]'
-                  : 'w-2.5 bg-[#80643B]/45 group-hover:w-5 group-hover:bg-[#B68D45]/80'
+                  ? 'w-7 bg-[#E8C98D]'
+                  : 'w-2.5 bg-[#A98743]/45 group-hover:w-5 group-hover:bg-[#E8C98D]/80'
               }`}
             />
           </button>

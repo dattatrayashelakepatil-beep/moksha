@@ -135,6 +135,7 @@ export class PhoenixParticleAssembly {
         uniform float uHandoff;
         uniform float uPixelRatio;
         uniform float uMaxPointSize;
+        uniform float uMobileBoost;
 
         varying vec3 vTargetColor;
         varying float vHeat;
@@ -202,18 +203,20 @@ export class PhoenixParticleAssembly {
           float emberDissolve = 1.0 - smoothstep(0.55, 1.0, uHandoff);
           float handoffAlpha = mix(surfaceDissolve, emberDissolve * 0.72, isResidualEmber);
 
-          // Always gently visible even at progress = 0 (Scene 1 distant cosmic silhouette)
-          float basePresence = mix(0.46, 1.0, smoothstep(0.0, 0.22, uProgress));
-          vAlpha = uVisibility * basePresence * handoffAlpha * (0.58 + 0.42 * tRaw + lockFlash * 0.32);
+          // Richly visible thousands of distinct drifting 3D particles from scroll = 0;
+          // gently attenuate additive density as points lock together so plumage stays sculpted copper & gold (zero whiteout!)
+          float basePresence = mix(0.82, 0.96, smoothstep(0.0, 0.22, uProgress));
+          float settleDamp = mix(1.0, 0.36, vSettle);
+          vAlpha = uVisibility * basePresence * handoffAlpha * settleDamp * (0.68 + 0.32 * tRaw + lockFlash * 0.22);
 
           vec4 mvPosition = modelViewMatrix * vec4(assembledPos, 1.0);
           gl_Position = projectionMatrix * mvPosition;
 
           float dist = max(-mvPosition.z, 0.45);
           // Particles tighten seamlessly from soft cosmic sparks to fine feather-scale glints as they lock
-          float settledScale = mix(1.32, 0.58, ease) * (1.0 - 0.28 * uHandoff * (1.0 - isResidualEmber));
-          float basePt = aSize * settledScale * (1.0 + lockFlash * 0.45);
-          gl_PointSize = clamp((basePt * uPixelRatio * 40.0) / dist, 1.25, uMaxPointSize);
+          float settledScale = mix(1.30, 0.50, ease) * (1.0 - 0.28 * uHandoff * (1.0 - isResidualEmber));
+          float basePt = aSize * settledScale * uMobileBoost * (1.0 + lockFlash * 0.35);
+          gl_PointSize = clamp((basePt * uPixelRatio * 42.0) / dist, 1.35, uMaxPointSize);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -233,18 +236,19 @@ export class PhoenixParticleAssembly {
           float halo = exp(-d * d * 6.8) * 0.48;
           float shape = core + halo;
 
-          // Cosmic ember palette calibrated strictly to MOKSHA X (Deep Copper -> Phoenix Orange -> Warm Ivory)
-          vec3 copperOuter = vec3(0.76, 0.16, 0.06);
-          vec3 phoenixOrange = vec3(1.24, 0.38, 0.09);
-          vec3 brightEmber = vec3(1.56, 0.64, 0.22);
-          vec3 ivoryHot = vec3(1.95, 1.66, 1.32);
+          // Opening particle universe palette calibrated strictly to MOKSHA X:
+          // Burnt Orange (#A94312), Phoenix Orange (#D95C18), Bright Amber (#F2A33A), Molten Gold (#FFC15A), Warm White (#FFF0D6)
+          vec3 burntOrange = vec3(0.76, 0.28, 0.08);
+          vec3 phoenixOrange = vec3(0.96, 0.44, 0.12);
+          vec3 moltenAmber = vec3(1.18, 0.78, 0.34);
+          vec3 warmWhiteHot = vec3(1.85, 1.66, 1.32);
 
-          vec3 flightCol = mix(copperOuter, phoenixOrange, smoothstep(0.0, 0.48, vHeat));
-          flightCol = mix(flightCol, brightEmber, smoothstep(0.46, 0.90, vHeat));
+          vec3 flightCol = mix(burntOrange, phoenixOrange, smoothstep(0.10, 0.52, vHeat));
+          flightCol = mix(flightCol, moltenAmber, smoothstep(0.48, 0.92, vHeat));
 
-          // Smoothly transition into the actual Phoenix feather material colors as particles settle!
-          vec3 col = mix(flightCol, vTargetColor * 1.24, vSettle * 0.80);
-          col = mix(col, ivoryHot, clamp(core * 0.42 * (1.0 - vSettle * 0.58) + vLockFlash * 0.34, 0.0, 1.0));
+          // Smoothly transition into the actual Phoenix feather material colors as particles lock onto the surface!
+          vec3 col = mix(flightCol, vTargetColor * 1.24, vSettle * 0.82);
+          col = mix(col, warmWhiteHot, clamp(core * 0.48 * (1.0 - vSettle * 0.54) + vLockFlash * 0.36, 0.0, 1.0));
 
           gl_FragColor = vec4(col, shape * vAlpha);
         }

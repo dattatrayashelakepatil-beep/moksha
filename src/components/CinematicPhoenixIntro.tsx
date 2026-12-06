@@ -228,8 +228,8 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
     >
       {/* Subtle top-left wordmark during deep cosmic entry (transitions naturally into Navbar on reveal) */}
       <div className="absolute top-5 left-5 sm:top-7 sm:left-10 z-20 flex items-center">
-        <span className="font-display text-lg sm:text-xl font-semibold tracking-[0.12em] text-[#E4CC96] whitespace-nowrap">
-          MOKSHA <span className="gold-foil-text font-bold">X</span>
+        <span className="font-display text-lg sm:text-xl font-medium tracking-[0.12em] text-[#FFF0D6] whitespace-nowrap">
+          MOKSHA <span className="text-gold">X</span>
         </span>
       </div>
 

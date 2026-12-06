@@ -124,7 +124,7 @@ function bakeVolcanicAshSurface(
   ctx.fillStyle = baseGrad
   ctx.fillRect(0, 0, width, height)
 
-  // Subtle midnight-forest charred shadow depth at perimeter corners (harmonizes MOKSHA palette)
+  // Subtle obsidian charred shadow depth at perimeter corners (harmonizes MOKSHA fire-gold palette)
   const cornerShadow = ctx.createRadialGradient(
     width * 0.5,
     height * 0.5,
@@ -134,8 +134,8 @@ function bakeVolcanicAshSurface(
     Math.max(width, height) * 0.78
   )
   cornerShadow.addColorStop(0, 'rgba(26, 22, 18, 0.16)')
-  cornerShadow.addColorStop(0.65, 'rgba(11, 13, 10, 0.28)')
-  cornerShadow.addColorStop(1, 'rgba(6, 21, 11, 0.42)')
+  cornerShadow.addColorStop(0.65, 'rgba(15, 11, 8, 0.28)')
+  cornerShadow.addColorStop(1, 'rgba(8, 6, 4, 0.44)')
   ctx.fillStyle = cornerShadow
   ctx.fillRect(0, 0, width, height)
 
@@ -145,7 +145,7 @@ function bakeVolcanicAshSurface(
     'rgba(52, 42, 34, 0.22)',
     'rgba(18, 16, 14, 0.44)',
     'rgba(66, 56, 46, 0.14)',
-    'rgba(24, 30, 22, 0.16)',
+    'rgba(38, 20, 12, 0.18)',
   ]
   for (let i = 0; i < 20; i++) {
     const px = rng() * width
@@ -267,8 +267,8 @@ function bakeVolcanicAshSurface(
   ctx.lineTo(width * 0.5 + lineW * 0.5, height * 0.5 + 16)
   ctx.stroke()
 
-  ctx.fillStyle = 'rgba(211, 186, 122, 0.34)'
-  ctx.font = '500 18px "Cormorant Garamond", Georgia, serif'
+  ctx.fillStyle = 'rgba(232, 201, 141, 0.34)'
+  ctx.font = '500 18px "Cinzel", Georgia, serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(roman, width * 0.5, height * 0.5 - 2)
@@ -848,7 +848,7 @@ export function AshRevealCard({ entry }: AshRevealCardProps) {
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 82% 18%, rgba(145, 75, 44, 0.09), transparent 54%), radial-gradient(circle at 12% 88%, rgba(6, 21, 11, 0.34), transparent 58%)',
+            'radial-gradient(circle at 82% 18%, rgba(217, 92, 24, 0.10), transparent 54%), radial-gradient(circle at 12% 88%, rgba(8, 6, 4, 0.38), transparent 58%)',
         }}
       />
 
@@ -857,14 +857,14 @@ export function AshRevealCard({ entry }: AshRevealCardProps) {
         {/* Top Schedule Block: PERFORMANCE DATE */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-3">
-            <span className="font-mono-meta text-[10px] tracking-[0.2em] uppercase text-[#A98743]">
-              Performance Date
+            <span className="type-meta text-[#E8C98D]">
+              Edition
             </span>
-            <span className="font-mono-meta text-[10px] tracking-[0.16em] uppercase text-[#9A8C70] tabular-nums">
+            <span className="type-meta text-[#D8C5A5] tabular-nums">
               {entry.indexLabel}
             </span>
           </div>
-          <p className="font-body text-[13.5px] sm:text-[14.5px] font-medium tracking-[0.04em] text-[#D3BA7A]">
+          <p className="font-body text-[13.5px] sm:text-[14.5px] font-medium tracking-[0.04em] text-[#E8C98D]">
             {entry.performanceDate}
           </p>
         </div>
@@ -877,18 +877,15 @@ export function AshRevealCard({ entry }: AshRevealCardProps) {
 
         {/* Primary Focal Block: PERFORMER */}
         <div className="space-y-1.5 pb-10">
-          <p className="font-mono-meta text-[10px] tracking-[0.2em] uppercase text-[#A98743]">
-            Performer
-          </p>
-          <h3 className="font-display text-[clamp(2rem,3.3vw,2.85rem)] font-semibold tracking-[-0.01em] text-[#E9E1CC] leading-[1.04]">
+          <h3 className="type-subheading text-[#FFF0D6]">
             {entry.performerName}
           </h3>
-          <p className="font-body text-[13px] text-[#E9E1CC]/75 leading-relaxed pt-0.5">
+          <p className="font-body text-[13px] text-[#D8C5A5] leading-relaxed pt-0.5">
             {entry.profession}
             <span className="mx-2 text-[#A98743]/60" aria-hidden="true">
               ·
             </span>
-            <span className="text-[#D3BA7A]/85">{entry.eventAssociation}</span>
+            <span className="text-[#E8C98D]">{entry.eventAssociation}</span>
           </p>
         </div>
       </div>
@@ -910,7 +907,7 @@ export function AshRevealCard({ entry }: AshRevealCardProps) {
               ? `Restore ash over ${entry.performerName}`
               : `Reveal performer ${entry.performerName}`
           }
-          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-[2px] font-mono-meta text-[10px] tracking-[0.16em] uppercase text-[#D3BA7A]/80 hover:text-[#E9E1CC] bg-[#080706]/72 hover:bg-[#15120D]/90 border border-[#80643B]/35 hover:border-[#A98743]/65 transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-[2px] type-meta text-[#E8C98D] hover:text-[#FFF0D6] bg-[#080706]/72 hover:bg-[#15120D]/90 border border-[#80643B]/35 hover:border-[#A98743]/65 transition-colors cursor-pointer whitespace-nowrap"
         >
           {isRevealed ? (
             <>

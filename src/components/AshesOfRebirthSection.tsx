@@ -41,14 +41,13 @@ export function AshesOfRebirthSection() {
       <div className="container-editorial">
         <ChapterHeader
           index="X"
-          kicker="Phoenix · Ashes of Rebirth"
+          kicker="Ashes of Rebirth"
           title={
             <>
-              From ashes, the stage{' '}
-              <em className="gold-foil-text italic font-medium">awakens.</em>
+              From ashes, the stage <span className="text-gold">awakens.</span>
             </>
           }
-          aside="Six voices from the Moksha archive rest beneath scorched ash — sweep across the surface to wake the embers and uncover each performance."
+          aside="Sweep across the ash surface to reveal each archive performance."
           className="mb-14 sm:mb-16"
         />
 

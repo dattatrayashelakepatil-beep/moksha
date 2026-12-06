@@ -93,7 +93,7 @@ export const ASH_PALETTE = [
   '#4B3D32',
   '#5C5046',
   '#6E6155', // fine matte volcanic cinder highlight
-  '#262B24', // subtle charred forest-soot undertone
+  '#26140C', // warm charred burnt-umber undertone
 ] as const
 
 export const EMBER_PALETTE = [
