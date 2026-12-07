@@ -1,8 +1,11 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import {
   RUINED_BUILDING_OBSTACLES,
   TUNNEL_CONSTANTS,
   WORLD_BOUNDS,
+  type BuildingArchetype,
   type BuildingObstacleDef,
 } from './risesFromAshesLogic'
 
@@ -113,6 +116,12 @@ export class RuinedCityEnvironment {
   private readonly renewalSunLight: THREE.DirectionalLight
   private readonly centralEmberLight: THREE.PointLight
   private readonly interiorEmberLights: THREE.PointLight[] = []
+  private readonly legacyRuinGroup = new THREE.Group()
+  private readonly blenderKitGroup = new THREE.Group()
+  private readonly emberKitMaterials: THREE.MeshStandardMaterial[] = []
+  private readonly rubblePlacements: THREE.Matrix4[] = []
+  private kitReadyPromise: Promise<void> = Promise.resolve()
+  private disposed = false
 
   private readonly geometries: THREE.BufferGeometry[] = []
   private readonly materials: THREE.Material[] = []
@@ -120,6 +129,10 @@ export class RuinedCityEnvironment {
 
   constructor(isSoftwareGl = false, isMobileQuality = false) {
     this.group.name = 'RisesFromAshes_RuinedCity'
+    this.legacyRuinGroup.name = 'RisesFromAshes_LegacyFallbackRuins'
+    this.blenderKitGroup.name = 'RisesFromAshes_BlenderKitRuins'
+    this.blenderKitGroup.visible = false
+    this.group.add(this.legacyRuinGroup, this.blenderKitGroup)
     const rng = seededRandom(108941)
     const lowBudget = isSoftwareGl || isMobileQuality
 
@@ -306,7 +319,7 @@ export class RuinedCityEnvironment {
         inst.setMatrixAt(i, matrices[i])
       }
       inst.instanceMatrix.needsUpdate = true
-      this.group.add(inst)
+      this.legacyRuinGroup.add(inst)
     }
 
     // 4. Layer 2 — Medium-Detail Mid-Ring Ruined Blocks + Fixed Boundary Perimeter Wall (InstancedMesh)
@@ -452,10 +465,14 @@ export class RuinedCityEnvironment {
       dummy.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI)
       dummy.scale.set(0.6 + rng() * 2.2, 0.35 + rng() * 1.1, 0.55 + rng() * 1.9)
       dummy.updateMatrix()
+      this.rubblePlacements.push(dummy.matrix.clone())
       rubbleInst.setMatrixAt(i, dummy.matrix)
     }
     rubbleInst.instanceMatrix.needsUpdate = true
-    this.group.add(rubbleInst)
+    this.legacyRuinGroup.add(rubbleInst)
+
+    // Progressive enhancement: swap primitive ruins for sculpted Blender obsidian-gold architecture
+    this.kitReadyPromise = this.loadBlenderRuinKit(lowBudget)
 
     // 8. Soft Atmospheric Smoke Haze Layers (renderOrder = 1, depthWrite = false)
     const smokeGeo = new THREE.PlaneGeometry(58, 22)
@@ -853,6 +870,10 @@ export class RuinedCityEnvironment {
     }
   }
 
+  public whenReady(): Promise<void> {
+    return this.kitReadyPromise
+  }
+
   public update(
     time: number,
     params: {
@@ -899,12 +920,127 @@ export class RuinedCityEnvironment {
       const flicker = 0.78 + 0.22 * Math.sin(time * (2.6 + i * 0.7) + i * 2.1)
       this.interiorEmberLights[i].intensity = (0.75 + cityVisibility * 0.9) * flicker
     }
+
+    if (this.emberKitMaterials.length > 0) {
+      const emberPulse = 1.65 + 0.55 * Math.sin(time * 2.4) + ashAscension * 0.8 + renewalWarmth * 0.9
+      for (const m of this.emberKitMaterials) {
+        m.emissiveIntensity = emberPulse
+      }
+    }
+  }
+
+  private async loadBlenderRuinKit(lowBudget: boolean): Promise<void> {
+    const dracoLoader = new DRACOLoader()
+    dracoLoader.setDecoderPath('/draco/')
+    const gltfLoader = new GLTFLoader()
+    gltfLoader.setDRACOLoader(dracoLoader)
+
+    try {
+      const gltf = await gltfLoader.loadAsync('/assets/world/moksha_ruins_kit.glb')
+      dracoLoader.dispose()
+      if (this.disposed) return
+
+      const archetypeToKit: Record<BuildingArchetype, string> = {
+        collapsed_tower: 'Ruin_Tower',
+        arched_hall: 'Ruin_TempleHall',
+        shattered_dome: 'Ruin_RotundaDome',
+        broken_apartment: 'Ruin_Monolith',
+        skeletal_frame: 'Ruin_IronSpire',
+        half_wall: 'Ruin_HalfWall',
+      }
+
+      const placementsByKit = new Map<string, THREE.Matrix4[]>()
+      const addPlacement = (kitName: string, m: THREE.Matrix4) => {
+        let list = placementsByKit.get(kitName)
+        if (!list) {
+          list = []
+          placementsByKit.set(kitName, list)
+        }
+        list.push(m)
+      }
+
+      const d = new THREE.Object3D()
+      for (const b of RUINED_BUILDING_OBSTACLES) {
+        d.position.set(b.x, 0, b.z)
+        d.rotation.set(0, b.rotationY, 0)
+        d.scale.set(b.halfWidth * 2, b.height, b.halfDepth * 2)
+        d.updateMatrix()
+        addPlacement(archetypeToKit[b.archetype], d.matrix.clone())
+      }
+
+      // Ceremonial obsidian-gold Phoenix Braziers flanking the plaza & North Tunnel approach
+      const brazierSpots: ReadonlyArray<readonly [number, number]> = lowBudget
+        ? [
+            [-9.5, -26],
+            [9.5, -26],
+            [-11.5, -60],
+            [11.5, -60],
+          ]
+        : [
+            [-9.5, -24],
+            [9.5, -24],
+            [-10.5, -44],
+            [10.5, -44],
+            [-11.5, -62],
+            [11.5, -62],
+          ]
+      for (const [bx, bz] of brazierSpots) {
+        d.position.set(bx, 0, bz)
+        d.rotation.set(0, bx < 0 ? 0.35 : -0.35, 0)
+        d.scale.set(2.5, 4.2, 2.5)
+        d.updateMatrix()
+        addPlacement('Prop_PhoenixBrazier', d.matrix.clone())
+      }
+
+      for (const rm of this.rubblePlacements) {
+        addPlacement('Prop_BasaltRock', rm)
+      }
+
+      const subMatrix = new THREE.Matrix4()
+      for (const [kitName, worldMatrices] of placementsByKit.entries()) {
+        const rootNode = gltf.scene.getObjectByName(kitName)
+        if (!rootNode || worldMatrices.length === 0) continue
+
+        rootNode.updateMatrixWorld(true)
+        rootNode.traverse((child) => {
+          if (!(child as THREE.Mesh).isMesh) return
+          const mesh = child as THREE.Mesh
+          const geo = mesh.geometry
+          this.geometries.push(geo)
+
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          const primaryMat = mats[0]
+          if (!primaryMat) return
+          this.materials.push(primaryMat)
+          if (primaryMat instanceof THREE.MeshStandardMaterial && primaryMat.name.includes('OW_EmberFissure')) {
+            this.emberKitMaterials.push(primaryMat)
+          }
+
+          const inst = new THREE.InstancedMesh(geo, primaryMat, worldMatrices.length)
+          for (let i = 0; i < worldMatrices.length; i++) {
+            subMatrix.multiplyMatrices(worldMatrices[i], mesh.matrix)
+            inst.setMatrixAt(i, subMatrix)
+          }
+          inst.instanceMatrix.needsUpdate = true
+          this.blenderKitGroup.add(inst)
+        })
+      }
+
+      this.legacyRuinGroup.visible = false
+      this.blenderKitGroup.visible = true
+    } catch (err) {
+      dracoLoader.dispose()
+      console.warn('[RuinedCityEnvironment] Blender ruins kit unavailable, keeping procedural ruins:', err)
+    }
   }
 
   public dispose(): void {
+    this.disposed = true
     for (const g of this.geometries) g.dispose()
     for (const m of this.materials) m.dispose()
     for (const t of this.textures) t.dispose()
+    this.emberKitMaterials.length = 0
+    this.rubblePlacements.length = 0
     this.interiorEmberLights.length = 0
     this.group.clear()
   }

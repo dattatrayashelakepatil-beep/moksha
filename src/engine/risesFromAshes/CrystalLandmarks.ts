@@ -100,14 +100,19 @@ export class CrystalLandmarks {
   private readonly loadedGeometries: THREE.BufferGeometry[] = []
   private readonly loadAbortController = new AbortController()
   private readonly isMobileQuality: boolean
+  private crystalReadyPromise: Promise<void> = Promise.resolve()
   private disposed = false
 
   constructor(isMobileQuality = false) {
     this.isMobileQuality = isMobileQuality
     this.group.name = 'RisesFromAshes_CrystalLandmarks'
     this.buildLandmarks()
-    this.loadCrystalAsset()
+    this.crystalReadyPromise = this.loadCrystalAsset()
     this.refreshFontsWhenReady()
+  }
+
+  public whenReady(): Promise<void> {
+    return this.crystalReadyPromise
   }
 
   private refreshFontsWhenReady(): void {
@@ -718,8 +723,8 @@ export class CrystalLandmarks {
     return mat
   }
 
-  private loadCrystalAsset(): void {
-    void loadSharedCrystalGltf(this.loadAbortController.signal)
+  private loadCrystalAsset(): Promise<void> {
+    return loadSharedCrystalGltf(this.loadAbortController.signal)
       .then((gltf) => {
         if (this.disposed) {
           gltf.scene.traverse((obj) => {

@@ -229,6 +229,17 @@ export class RisesFromAshesWorld {
     this.emitSnapshot(true)
   }
 
+  public whenAssetsReady(onMilestone?: (milestone: 'ruins' | 'crystals') => void): Promise<void> {
+    return Promise.all([
+      this.city.whenReady().then(() => {
+        onMilestone?.('ruins')
+      }),
+      this.crystals.whenReady().then(() => {
+        onMilestone?.('crystals')
+      }),
+    ]).then(() => undefined)
+  }
+
   private releaseAllKeys(): void {
     this.input.forward = false
     this.input.backward = false

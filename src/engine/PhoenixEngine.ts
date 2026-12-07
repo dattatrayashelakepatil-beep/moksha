@@ -278,6 +278,9 @@ export class PhoenixEngine {
   private ashesSlowFpsStreak = 0
   private ashesContextLostExit: (() => void) | null = null
   private ashesPerformanceFallback: (() => void) | null = null
+  private phoenixAssetLoaded = false
+  private openworldRuinsReady = false
+  private openworldCrystalsReady = false
   private readonly ashesFog = new THREE.FogExp2('#090706', 0.0155)
   private tmpChestWorld = new THREE.Vector3()
   private hasPrevPhoenixPos = false
@@ -841,15 +844,8 @@ export class PhoenixEngine {
       const okPrimary = await this.loadGltfPhoenix(primaryUrl, false)
       if (this.isDisposed) return
       if (okPrimary) {
-        this.assetStatus = 'ready'
-        this.emitLoadProgress({
-          progress: 100,
-          stage: 'Preparing the experience',
-          phase: 'ready',
-          ready: true,
-          error: null,
-        })
-        this.emitDiagnostics()
+        this.phoenixAssetLoaded = true
+        this.finishAssetReady(false)
         return
       }
 
@@ -866,16 +862,8 @@ export class PhoenixEngine {
         })
         const okBackup = await this.loadGltfPhoenix(backupUrl, true)
         if (okBackup) {
-          this.assetStatus = 'ready'
-          this.emitLoadProgress({
-            progress: 100,
-            stage: 'Preparing the experience',
-            phase: 'ready',
-            ready: true,
-            error: null,
-            usedFallback: true,
-          })
-          this.emitDiagnostics()
+          this.phoenixAssetLoaded = true
+          this.finishAssetReady(true)
           return
         }
       }
@@ -883,18 +871,16 @@ export class PhoenixEngine {
     } else if (mode === 'video') {
       const ok = await this.loadVideoPhoenix()
       if (ok) {
-        this.assetStatus = 'ready'
-        this.emitLoadProgress({ progress: 100, stage: 'Preparing the experience', phase: 'ready', ready: true, error: null })
-        this.emitDiagnostics()
+        this.phoenixAssetLoaded = true
+        this.finishAssetReady(false)
         return
       }
       console.warn('[PhoenixEngine] Video asset unavailable, falling back to procedural 3D phoenix.')
     } else if (mode === 'sequence') {
       const ok = await this.loadSequencePhoenix()
       if (ok) {
-        this.assetStatus = 'ready'
-        this.emitLoadProgress({ progress: 100, stage: 'Preparing the experience', phase: 'ready', ready: true, error: null })
-        this.emitDiagnostics()
+        this.phoenixAssetLoaded = true
+        this.finishAssetReady(false)
         return
       }
       console.warn('[PhoenixEngine] Sequence frames unavailable, falling back to procedural 3D phoenix.')
@@ -903,16 +889,55 @@ export class PhoenixEngine {
     if (this.isDisposed) return
     this.proceduralHandle = createProceduralPhoenix(this.isMobile)
     this.scene.add(this.proceduralHandle.group)
+    this.phoenixAssetLoaded = true
+    this.finishAssetReady(true)
+  }
+
+  private finishAssetReady(usedFallback: boolean): void {
+    if (
+      this.ashesIntroActive &&
+      this.ashesWorld &&
+      (!this.openworldRuinsReady || !this.openworldCrystalsReady)
+    ) {
+      this.syncOpenworldLoadProgress(usedFallback)
+      return
+    }
     this.assetStatus = 'ready'
     this.emitLoadProgress({
       progress: 100,
-      stage: 'Preparing the experience',
+      stage: this.ashesIntroActive ? 'Entering the Ashes Realm' : 'Preparing the experience',
       phase: 'ready',
       ready: true,
       error: null,
-      usedFallback: true,
+      ...(usedFallback ? { usedFallback: true } : {}),
     })
     this.emitDiagnostics()
+  }
+
+  private syncOpenworldLoadProgress(usedFallback: boolean): void {
+    if (this.isDisposed || !this.ashesIntroActive) return
+    if (this.openworldRuinsReady && this.openworldCrystalsReady) {
+      this.finishAssetReady(usedFallback)
+      return
+    }
+    const stage = !this.openworldRuinsReady && !this.openworldCrystalsReady
+      ? 'Sculpting the sunken sanctuaries'
+      : this.openworldRuinsReady
+        ? 'Crystallizing the six embers'
+        : 'Raising the ancient pillars'
+    const progress = !this.openworldRuinsReady && !this.openworldCrystalsReady
+      ? 72
+      : this.openworldRuinsReady
+        ? 84
+        : 88
+    this.emitLoadProgress({
+      progress,
+      stage,
+      phase: progress >= 84 ? 'ignite' : 'reconstruct',
+      ready: false,
+      error: null,
+      ...(usedFallback ? { usedFallback: true } : {}),
+    })
   }
 
   private async loadGltfPhoenix(url: string, isLegacyBackup: boolean): Promise<boolean> {
@@ -1380,6 +1405,25 @@ export class PhoenixEngine {
       isSoftwareGl: this.isSoftwareGl,
       isMobileQuality: this.ashesMobileQuality,
     })
+    this.openworldRuinsReady = false
+    this.openworldCrystalsReady = false
+    void this.ashesWorld
+      .whenAssetsReady((milestone) => {
+        if (this.isDisposed) return
+        if (milestone === 'ruins') this.openworldRuinsReady = true
+        if (milestone === 'crystals') this.openworldCrystalsReady = true
+        if (this.phoenixAssetLoaded) {
+          this.syncOpenworldLoadProgress(false)
+        }
+      })
+      .then(() => {
+        if (this.isDisposed) return
+        this.openworldRuinsReady = true
+        this.openworldCrystalsReady = true
+        if (this.phoenixAssetLoaded) {
+          this.syncOpenworldLoadProgress(false)
+        }
+      })
     this.scene.add(this.ashesWorld.root)
     this.ashesIntroActive = true
     this.inJourneyZone = false

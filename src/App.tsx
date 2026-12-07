@@ -649,6 +649,7 @@ export function App() {
           onRetry={handleRetryLoad}
           onDismissFallback={handleDismissLoader}
           forceReducedMotion={loaderTestMode === 'reduced'}
+          isOpenworld={ashesIntroActive}
         />
       )}
 

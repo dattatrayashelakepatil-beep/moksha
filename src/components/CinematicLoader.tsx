@@ -13,6 +13,8 @@ interface CinematicLoaderProps {
   forceReducedMotion?: boolean
   /** Notifies engine when the opaque loader covers the canvas so asset load has full GPU/CPU priority */
   onOpaqueChange?: (opaque: boolean) => void
+  /** Highlights openworld sanctuary/crystal milestones when entering Rises From The Ashes */
+  isOpenworld?: boolean
 }
 
 const OUTER_CIRCUMFERENCE = 2 * Math.PI * 194
@@ -70,6 +72,7 @@ export function CinematicLoader({
   onDismissFallback,
   forceReducedMotion = false,
   onOpaqueChange,
+  isOpenworld = false,
 }: CinematicLoaderProps) {
   const [systemReducedMotion, setSystemReducedMotion] = useState(() => {
     if (typeof window === 'undefined') return false
@@ -306,6 +309,11 @@ export function CinematicLoader({
     pointerRef.current.active = false
   }
 
+  // Notify parent when opaque loader covers the viewport
+  useEffect(() => {
+    onOpaqueChange?.(!exiting && !unmounted)
+  }, [exiting, unmounted, onOpaqueChange])
+
   if (unmounted) return null
 
   return (
@@ -340,6 +348,17 @@ export function CinematicLoader({
         }}
       />
 
+      {/* Ambient Ember Aura Behind the Celestial Ring */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 transition-opacity duration-700"
+        style={{
+          opacity: bursting ? 0.95 : 0.35 + (displayPct / 100) * 0.45,
+          background:
+            'radial-gradient(circle at 50% 47%, rgba(240, 120, 34, 0.14) 0%, rgba(169, 67, 18, 0.06) 28%, transparent 56%)',
+        }}
+      />
+
       {/* TOP IDENTITY HEADER */}
       <header className="relative z-10 flex flex-col items-center text-center pt-1 sm:pt-3">
         <div className="flex items-center gap-3.5 font-display text-sm font-medium tracking-[0.14em] text-[#FFF0D6]">
@@ -355,6 +374,9 @@ export function CinematicLoader({
             className="hidden sm:block h-[1px] w-10 bg-gradient-to-l from-transparent to-[#A98743]/70"
           />
         </div>
+        <p className="mt-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-[#A98743]/90">
+          {isOpenworld ? 'Ashes Realm · NIT Agartala' : 'Tenth Edition · NIT Agartala'}
+        </p>
       </header>
 
       {/* CENTERPIECE — ANCIENT CELESTIAL RING + AWAKENING PHOENIX SILHOUETTE */}
@@ -639,11 +661,59 @@ export function CinematicLoader({
             bursting ? 'text-[#E8C98D]' : 'text-[#FFF0D6]'
           }`}
         >
-          THE AWAKENING
+          {isOpenworld ? 'RISES FROM THE ASHES' : 'THE AWAKENING'}
         </h2>
 
+        {/* Openworld 4-Subsystem Readiness Strip */}
+        {isOpenworld && (
+          <div
+            aria-label="Openworld asset readiness"
+            className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 sm:gap-x-6"
+          >
+            {[
+              { label: 'Cosmos', done: displayPct >= 14 || loadState.ready },
+              { label: 'Phoenix', done: displayPct >= 62 || loadState.ready },
+              { label: 'Sanctuaries', done: displayPct >= 78 || loadState.ready },
+              { label: 'Crystals', done: displayPct >= 92 || loadState.ready },
+            ].map((item) => (
+              <div key={item.label} className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rotate-45 transition-all duration-300 ${
+                    item.done
+                      ? 'bg-[#FFC15A] shadow-[0_0_8px_rgba(242,163,58,0.85)]'
+                      : 'bg-[#A98743]/30'
+                  }`}
+                />
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-300 ${
+                    item.done ? 'text-[#E8C98D]' : 'text-[#A98743]/55'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Molten Gold Hairline Progress Bar */}
+        <div
+          aria-hidden="true"
+          className="mt-3.5 h-[2px] w-48 sm:w-64 overflow-hidden rounded-full bg-[#15100C] ring-1 ring-[#A98743]/20"
+        >
+          <div
+            className="h-full rounded-full transition-[width] duration-150 ease-out"
+            style={{
+              width: `${displayPct}%`,
+              background: 'linear-gradient(90deg, #A94312 0%, #F07822 45%, #FFC15A 82%, #FFF0D6 100%)',
+              boxShadow: '0 0 10px rgba(242, 163, 58, 0.55)',
+            }}
+          />
+        </div>
+
         {/* Clean Real-Milestone Readout + Tabular Percentage */}
-        <div className="mt-4 flex items-center justify-center gap-3 type-meta text-[#D8C5A5]">
+        <div className="mt-3 flex items-center justify-center gap-3 type-meta text-[#D8C5A5]">
           <span className="max-w-[230px] sm:max-w-none truncate">
             {loadState.error ? 'Connection interrupted' : loadState.stage}
           </span>
