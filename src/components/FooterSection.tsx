@@ -1,6 +1,7 @@
 import { ArrowUp } from 'lucide-react'
 import type { FestivalConfigData } from '../config/festivalData'
 import { CHAPTER_INDEX_ITEMS } from '../config/chapters'
+import { MokshaButton, MokshaLinkButton } from './ui/MokshaButton'
 
 interface FooterSectionProps {
   festival: FestivalConfigData
@@ -21,14 +22,15 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
             MOKSHA <span className="text-gold">{festival.edition.roman}</span>
           </h2>
 
-          <button
-            type="button"
+          <MokshaButton
+            variant="secondary"
+            size="sm"
             onClick={() => onNavigate('hero')}
-            className="btn-secondary-editorial self-start sm:self-auto rounded-[3px] px-4 py-2.5 type-meta font-semibold min-h-[44px] cursor-pointer whitespace-nowrap"
+            className="self-start sm:self-auto uppercase whitespace-nowrap"
           >
             <span>Top</span>
-            <ArrowUp className="w-3.5 h-3.5 text-[#E8C98D]" />
-          </button>
+            <ArrowUp className="w-3.5 h-3.5 text-[#FFC15A]" />
+          </MokshaButton>
         </div>
 
         {/* Structured Institutional Colophon Grid */}
@@ -84,39 +86,43 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
               <br />
               Jirania, Agartala, Tripura — 799046, India
             </p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-2 type-meta text-[#D8C5A5]">
-              <a
+            <div className="flex flex-wrap gap-x-5 gap-y-1 pt-2 type-meta">
+              <MokshaLinkButton
                 href={festival.links.instagram}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-[#FFF0D6] transition-colors py-1"
+                variant="text"
+                size="sm"
               >
                 Instagram
-              </a>
-              <a
+              </MokshaLinkButton>
+              <MokshaLinkButton
                 href={festival.links.youtube}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-[#FFF0D6] transition-colors py-1"
+                variant="text"
+                size="sm"
               >
                 YouTube
-              </a>
-              <a
+              </MokshaLinkButton>
+              <MokshaLinkButton
                 href={festival.links.facebook}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-[#FFF0D6] transition-colors py-1"
+                variant="text"
+                size="sm"
               >
                 Facebook
-              </a>
-              <a
+              </MokshaLinkButton>
+              <MokshaLinkButton
                 href={festival.links.officialWebsite}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-[#FFF0D6] transition-colors py-1"
+                variant="text"
+                size="sm"
               >
                 nita.ac.in
-              </a>
+              </MokshaLinkButton>
             </div>
           </div>
         </div>

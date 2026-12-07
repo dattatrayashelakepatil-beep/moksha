@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, X } from 'lucide-react'
 import { CULTURAL_ARENAS, type FestivalConfigData } from '../config/festivalData'
 import { soundEngine } from '../engine/SoundEngine'
+import { MokshaButton, MokshaLinkButton } from './ui/MokshaButton'
 
 interface ExcitedCtaSectionProps {
   festival: FestivalConfigData
@@ -53,44 +54,48 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
           Moksha X <span className="text-gold">is calling.</span>
         </h2>
 
-        {/* Primary Antique Gold & Secondary Deep Charcoal Action Hierarchy */}
+        {/* Primary Molten Gold & Secondary Deep Charcoal 3D Action Hierarchy */}
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4 sm:gap-5">
           {festival.links.registerUrl.startsWith('#') ? (
-            <button
-              type="button"
+            <MokshaButton
+              variant="primary"
+              size="lg"
               onClick={() => {
                 soundEngine.playUiCue('cta')
                 setModalMode('register')
               }}
-              className="btn-primary-gold rounded-[3px] px-7 sm:px-8 py-3.5 text-xs sm:text-sm font-bold tracking-[0.04em] uppercase min-h-[48px] cursor-pointer whitespace-nowrap"
+              className="uppercase whitespace-nowrap"
             >
               <span>Register</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" />
-            </button>
+            </MokshaButton>
           ) : (
-            <a
+            <MokshaLinkButton
               href={festival.links.registerUrl}
               target="_blank"
               rel="noreferrer"
+              variant="primary"
+              size="lg"
               onClick={() => soundEngine.playUiCue('cta')}
-              className="btn-primary-gold rounded-[3px] px-7 sm:px-8 py-3.5 text-xs sm:text-sm font-bold tracking-[0.04em] uppercase min-h-[48px] whitespace-nowrap"
+              className="uppercase whitespace-nowrap"
             >
               <span>Register</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" />
-            </a>
+            </MokshaLinkButton>
           )}
 
-          <button
-            type="button"
+          <MokshaButton
+            variant="secondary"
+            size="lg"
             onClick={() => {
               soundEngine.playUiCue('cta')
               setModalMode('events')
             }}
-            className="btn-secondary-editorial rounded-[3px] px-6 sm:px-7 py-3.5 text-xs sm:text-sm font-semibold tracking-[0.04em] uppercase min-h-[48px] cursor-pointer whitespace-nowrap"
+            className="uppercase whitespace-nowrap"
           >
             <span>Arenas</span>
-            <ArrowUpRight className="w-4 h-4 text-[#E8C98D] shrink-0" />
-          </button>
+            <ArrowUpRight className="w-4 h-4 text-[#FFC15A] shrink-0" />
+          </MokshaButton>
         </div>
 
         {/* Honest Festival Participation & Logistics Strip */}
@@ -124,39 +129,43 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
         </div>
 
         {/* Official Channels */}
-        <div className="mt-6 w-full max-w-md flex flex-wrap items-center justify-center gap-x-6 gap-y-2 type-meta text-[#D8C5A5]">
-          <a
+        <div className="mt-6 w-full max-w-md flex flex-wrap items-center justify-center gap-x-6 gap-y-2 type-meta">
+          <MokshaLinkButton
             href={festival.links.instagram}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[#FFF0D6] transition-colors py-2 min-h-[40px] inline-flex items-center"
+            variant="text"
+            size="sm"
           >
             Instagram
-          </a>
-          <a
+          </MokshaLinkButton>
+          <MokshaLinkButton
             href={festival.links.youtube}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[#FFF0D6] transition-colors py-2 min-h-[40px] inline-flex items-center"
+            variant="text"
+            size="sm"
           >
             YouTube
-          </a>
-          <a
+          </MokshaLinkButton>
+          <MokshaLinkButton
             href={festival.links.facebook}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[#FFF0D6] transition-colors py-2 min-h-[40px] inline-flex items-center"
+            variant="text"
+            size="sm"
           >
             Facebook
-          </a>
-          <a
+          </MokshaLinkButton>
+          <MokshaLinkButton
             href={festival.links.officialWebsite}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[#FFF0D6] transition-colors py-2 min-h-[40px] inline-flex items-center"
+            variant="text"
+            size="sm"
           >
             nita.ac.in
-          </a>
+          </MokshaLinkButton>
         </div>
       </div>
 
@@ -174,14 +183,15 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
           }}
         >
           <div className="editorial-surface max-w-xl w-full rounded-sm p-6 sm:p-9 relative my-auto">
-            <button
-              type="button"
+            <MokshaButton
+              variant="icon"
+              size="sm"
               onClick={() => setModalMode('none')}
               aria-label="Close modal"
-              className="btn-secondary-editorial absolute top-4 right-4 w-10 h-10 rounded-[3px] cursor-pointer"
+              className="absolute top-4 right-4"
             >
               <X className="w-4 h-4" />
-            </button>
+            </MokshaButton>
 
             {modalMode === 'register' ? (
               <div className="space-y-4 pr-10">

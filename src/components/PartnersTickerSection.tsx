@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { SPONSOR_PLACEHOLDERS, type FestivalConfigData, type SponsorItem } from '../config/festivalData'
 import { ChapterHeader } from './ui/SectionPrimitives'
+import { MokshaLinkButton } from './ui/MokshaButton'
 
 interface PartnersTickerSectionProps {
   festival: FestivalConfigData
@@ -78,13 +79,15 @@ export function PartnersTickerSection({ festival }: PartnersTickerSectionProps) 
         <p className="type-body text-[#D8C5A5]">
           Collaborate with Moksha X.
         </p>
-        <a
+        <MokshaLinkButton
           href={`mailto:${festival.links.contactEmail}?subject=MOKSHA%20X%20Partnership%20Enquiry`}
-          className="link-editorial py-1.5 text-sm font-semibold text-[#FFF0D6] whitespace-nowrap"
+          variant="text"
+          size="md"
+          className="whitespace-nowrap"
         >
           <span>Partnership Enquiries</span>
-          <ArrowUpRight className="w-4 h-4 text-[#E8C98D]" />
-        </a>
+          <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" />
+        </MokshaLinkButton>
       </div>
     </section>
   )

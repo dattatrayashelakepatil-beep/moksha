@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { TESTIMONIAL_PLACEHOLDERS, type TestimonialItem } from '../config/festivalData'
+import { MokshaButton } from './ui/MokshaButton'
 
 type VoiceFilter = 'ALL' | TestimonialItem['category']
 
@@ -43,29 +44,23 @@ export function LegacyAndVoicesSection() {
           <div
             role="tablist"
             aria-label="Filter community voices"
-            className="flex flex-wrap items-center gap-x-6 sm:gap-x-8 gap-y-2"
+            className="flex flex-wrap items-center gap-2.5"
           >
             {CATEGORIES.map((cat) => {
               const active = filter === cat.key
               return (
-                <button
+                <MokshaButton
                   key={cat.key}
-                  type="button"
                   role="tab"
                   aria-selected={active}
+                  variant="secondary"
+                  size="sm"
+                  active={active}
                   onClick={() => setFilter(cat.key)}
-                  className={`relative pb-2 pt-2 font-body font-semibold text-xs sm:text-[13px] tracking-[0.06em] uppercase transition-colors duration-150 min-h-[44px] cursor-pointer whitespace-nowrap ${
-                    active ? 'text-[#E8C98D]' : 'text-[#D8C5A5]/75 hover:text-[#FFF0D6]'
-                  }`}
+                  className="whitespace-nowrap"
                 >
                   {cat.label}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-0 h-px bg-[#E8C98D] transition-opacity duration-150 ${
-                      active ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                </button>
+                </MokshaButton>
               )
             })}
           </div>

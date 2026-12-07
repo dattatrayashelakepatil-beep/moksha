@@ -33,6 +33,7 @@ import { FooterSection } from './components/FooterSection'
 import { AudioControl } from './components/AudioControl'
 import { CinematicLoader } from './components/CinematicLoader'
 import { ChapterRail, SectionDivider } from './components/ui/SectionPrimitives'
+import { MokshaButton } from './components/ui/MokshaButton'
 import { soundEngine } from './engine/SoundEngine'
 import { DEFAULT_PHOENIX_CONFIG, loadPhoenixAssetConfig } from './config/phoenixConfig'
 import {
@@ -635,7 +636,7 @@ export function App() {
       {/* Accessible Skip Link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-[3px] focus:bg-[#15100C] focus:border focus:border-[#A98743] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:tracking-[0.14em] focus:uppercase focus:text-[#FFF0D6]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 moksha-btn-secondary px-4 py-2.5 text-xs font-semibold tracking-[0.12em] uppercase"
       >
         Skip to content
       </a>
@@ -671,39 +672,35 @@ export function App() {
         />
       )}
 
-      {/* Fixed Editorial Navigation Chrome & Chapter Rail (emerges seamlessly after Portal Transition or Skip) */}
-      <div
-        ref={navChromeRef}
-        className="transition-opacity duration-300"
-        style={{
-          opacity: ashesIntroActive ? 0 : 1,
-          pointerEvents: ashesIntroActive ? 'none' : 'auto',
-        }}
-      >
-        <Navbar
-          festival={festival}
-          activeScene={activeScene}
-          onNavigate={scrollToSection}
-          onMenuOpenChange={handleNavMenuChange}
-        />
+      {/* Fixed Editorial Navigation Chrome & Chapter Rail (mounted strictly when website is active so only one Sound control exists) */}
+      {!ashesIntroActive && (
+        <div ref={navChromeRef} className="transition-opacity duration-300">
+          <Navbar
+            festival={festival}
+            activeScene={activeScene}
+            onNavigate={scrollToSection}
+            onMenuOpenChange={handleNavMenuChange}
+          />
 
-        {/* Desktop Right-Edge Editorial Chapter Progress Rail */}
-        <ChapterRail activeScene={activeScene} onNavigate={scrollToSection} />
-      </div>
+          {/* Desktop Right-Edge Editorial Chapter Progress Rail */}
+          <ChapterRail activeScene={activeScene} onNavigate={scrollToSection} />
+        </div>
+      )}
 
-      {/* Unobtrusive Cinematic Web Audio Soundscape Toggle (deferred to Pause menu on touch devices during intro so bottom-left stays clear for joystick) */}
-      {!(ashesIntroActive && touchIntroDevice) && <AudioControl />}
+      {/* Single Sound Control for Desktop 3D Intro only (Website uses Navbar Sound control; touch intro uses Pause menu) */}
+      {ashesIntroActive && !touchIntroDevice && <AudioControl />}
 
       {/* Discreet Relaunch Trigger for the interactive Rises From The Ashes 3D flight */}
       {!ashesIntroActive && ashesCapable && (
-        <button
-          type="button"
+        <MokshaButton
+          variant="secondary"
+          size="sm"
           data-testid="relaunch-ashes-flight"
           onClick={handleReplayAshesIntro}
-          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] z-[110] inline-flex min-h-[42px] items-center gap-2 rounded-[3px] border border-[#A98743]/45 bg-[#080604]/90 px-3.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#e6cc93] transition-colors duration-150 hover:border-[#F2A33A] hover:text-[#FFF0D6] cursor-pointer"
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] z-[110] text-[10px] uppercase tracking-[0.14em]"
         >
           Fly Phoenix
-        </button>
+        </MokshaButton>
       )}
 
       {/* Complete Functional Festival Website (strictly concealed while 3D intro is active to prevent text bleed) */}

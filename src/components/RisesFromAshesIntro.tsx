@@ -502,10 +502,10 @@ export function RisesFromAshesIntro({
               e.currentTarget.blur()
               finishIntro(true)
             }}
-            className={`order-3 shrink-0 whitespace-nowrap cursor-pointer border border-[#e6cc93]/40 bg-[#0d0907]/85 font-medium uppercase text-[#e6cc93] transition-all active:scale-95 active:bg-[#2a1c10] hover:border-[#e6cc93]/85 hover:bg-[#1a120c] hover:text-[#FFF5DF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e6cc93] ${
+            className={`moksha-btn-secondary order-3 shrink-0 whitespace-nowrap uppercase ${
               isTouchMode
-                ? 'min-h-[56px] px-3 sm:px-4 text-[10px] sm:text-[11px] tracking-[0.15em] sm:tracking-[0.2em]'
-                : 'px-4 py-1.5 text-[11px] tracking-[0.22em]'
+                ? 'min-h-[56px] px-3.5 sm:px-4 text-[10px] sm:text-[11px] tracking-[0.14em] sm:tracking-[0.18em]'
+                : 'h-8 px-3.5 text-[11px] tracking-[0.16em]'
             }`}
           >
             Skip Intro
@@ -521,7 +521,7 @@ export function RisesFromAshesIntro({
                 e.currentTarget.blur()
                 engineRef.current?.setRisesFromAshesPaused(!snapshot.paused)
               }}
-              className="order-2 flex shrink-0 min-h-[56px] min-w-[56px] cursor-pointer items-center justify-center border border-[#e6cc93]/45 bg-[#0d0907]/85 text-[#e6cc93] transition-all active:scale-95 active:border-[#ffd484] active:bg-[#2a1c10] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e6cc93]"
+              className="moksha-btn-icon order-2 shrink-0 min-h-[56px] min-w-[56px]"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
@@ -579,7 +579,7 @@ export function RisesFromAshesIntro({
               type="button"
               aria-label="Dismiss rotate suggestion"
               onClick={() => setLandscapeHintDismissed(true)}
-              className="min-h-[30px] min-w-[30px] shrink-0 cursor-pointer border border-[#e6cc93]/30 px-1.5 text-[11px] text-[#FFF0D6] active:scale-95"
+              className="moksha-btn-icon min-h-[34px] min-w-[34px] shrink-0 px-1.5 text-[12px]"
             >
               ×
             </button>
@@ -867,8 +867,8 @@ export function RisesFromAshesIntro({
                   e.currentTarget.blur()
                   engineRef.current?.setRisesFromAshesPaused(false)
                 }}
-                className={`w-full cursor-pointer border border-[#e6cc93]/70 bg-[#1a120b] px-4 text-xs font-medium uppercase tracking-[0.24em] text-[#FFF0D6] transition-all active:scale-95 hover:bg-[#2a1c10] ${
-                  isTouchMode ? 'min-h-[56px]' : 'py-2.5'
+                className={`moksha-btn-primary w-full px-4 text-xs uppercase tracking-[0.18em] ${
+                  isTouchMode ? 'min-h-[56px]' : 'h-9'
                 }`}
               >
                 Resume
@@ -882,8 +882,8 @@ export function RisesFromAshesIntro({
                     e.currentTarget.blur()
                     engineRef.current?.jumpRisesFromAshesToCheckpoint()
                   }}
-                  className={`w-full cursor-pointer border border-[#e6cc93]/35 bg-[#110c08] px-4 text-xs uppercase tracking-[0.22em] text-[#f2b35e] transition-all active:scale-95 hover:border-[#e6cc93]/75 hover:bg-[#1a120b] ${
-                    isTouchMode ? 'min-h-[56px]' : 'py-2.5'
+                  className={`moksha-btn-secondary w-full px-4 text-xs uppercase tracking-[0.16em] text-[#E8C98D] ${
+                    isTouchMode ? 'min-h-[56px]' : 'h-9'
                   }`}
                 >
                   Return to Checkpoint
@@ -897,15 +897,15 @@ export function RisesFromAshesIntro({
                   e.currentTarget.blur()
                   setShowPauseControls((v) => !v)
                 }}
-                className={`w-full cursor-pointer border border-[#e6cc93]/30 bg-transparent px-4 text-xs uppercase tracking-[0.22em] text-[#e6cc93] transition-all active:scale-95 hover:border-[#e6cc93]/70 hover:text-[#FFF0D6] ${
-                  isTouchMode ? 'min-h-[56px]' : 'py-2'
-                }`}
+                className={`moksha-btn-secondary w-full px-4 text-xs uppercase tracking-[0.16em] ${
+                  showPauseControls ? 'is-active' : ''
+                } ${isTouchMode ? 'min-h-[56px]' : 'h-9'}`}
               >
                 {showPauseControls ? 'Hide Controls' : 'Controls'}
               </button>
 
               {showPauseControls && (
-                <div className="border border-[#e6cc93]/20 bg-[#080604] px-4 py-3 text-left text-[11px] leading-relaxed tracking-[0.08em] text-[#e6cc93]/85">
+                <div className="rounded-[2px] bg-[#080604] px-4 py-3 text-left text-[11px] leading-relaxed tracking-[0.08em] text-[#e6cc93]/85">
                   {isTouchMode ? (
                     <>
                       <p>
@@ -950,8 +950,8 @@ export function RisesFromAshesIntro({
                   e.currentTarget.blur()
                   void soundEngine.toggle()
                 }}
-                className={`w-full cursor-pointer border border-[#e6cc93]/30 bg-transparent px-4 text-xs uppercase tracking-[0.22em] text-[#e6cc93] transition-all active:scale-95 hover:border-[#e6cc93]/70 hover:text-[#FFF0D6] ${
-                  isTouchMode ? 'min-h-[56px]' : 'py-2'
+                className={`moksha-btn-secondary w-full px-4 text-xs uppercase tracking-[0.16em] ${
+                  isTouchMode ? 'min-h-[56px]' : 'h-9'
                 }`}
               >
                 {soundEnabled ? 'Mute Sound' : 'Enable Sound'}
@@ -964,8 +964,8 @@ export function RisesFromAshesIntro({
                   e.currentTarget.blur()
                   finishIntro(true)
                 }}
-                className={`w-full cursor-pointer border border-[#e6cc93]/25 bg-transparent px-4 text-xs uppercase tracking-[0.22em] text-[#e6cc93]/75 transition-all active:scale-95 hover:border-[#e6cc93]/65 hover:text-[#FFF0D6] ${
-                  isTouchMode ? 'min-h-[56px]' : 'py-2'
+                className={`moksha-btn-secondary w-full px-4 text-xs uppercase tracking-[0.16em] ${
+                  isTouchMode ? 'min-h-[56px]' : 'h-9'
                 }`}
               >
                 Skip Intro

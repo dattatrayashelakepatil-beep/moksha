@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
+import { MokshaButton } from './ui/MokshaButton'
 
 export interface PhoenixRebirthHandle {
   setProgress: (progress: number) => void
@@ -81,13 +82,14 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
         {/* Interactive GPU Particle Assembly Replay */}
         <div className="relative z-10 max-w-xl mx-auto text-center pb-6">
           {onReplayAssembly && (
-            <button
-              type="button"
+            <MokshaButton
+              variant="secondary"
+              size="md"
               onClick={onReplayAssembly}
-              className="btn-secondary-editorial pointer-events-auto rounded-[3px] px-5 py-2.5 min-h-[44px] type-meta font-semibold cursor-pointer"
+              className="pointer-events-auto uppercase tracking-[0.1em]"
             >
               <span>Replay Assembly</span>
-            </button>
+            </MokshaButton>
           )}
         </div>
       </section>

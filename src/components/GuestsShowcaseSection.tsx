@@ -1,834 +1,738 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, BookOpen, X } from 'lucide-react'
 import {
-  ChevronLeft,
-  ChevronRight,
-  Expand,
-  X,
-} from 'lucide-react'
-import { VERIFIED_AND_ARCHIVE_GUESTS, type GuestProfile } from '../config/festivalData'
-import { soundEngine } from '../engine/SoundEngine'
-import {
-  GUESTS_ACTIVE_ARC_SPAN,
-  SCROLL_MEDIA_QUERIES,
-  computeGuestsScrollConfig,
-  createScrollTriggerSnapConfig,
-  markProgrammaticScroll,
-} from '../config/scrollCalibration'
-
-gsap.registerPlugin(ScrollTrigger)
-
-const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
-
-function canRenderPhoto(guest: GuestProfile): boolean {
-  if (!guest.imageUrl) return false
-  return Boolean(guest.hasLocalPhoto || guest.imageUrl.startsWith('http'))
-}
-
-interface StageMetrics {
-  width: number
-  height: number
-  cardW: number
-  cardH: number
-  radiusX: number
-  radiusY: number
-  stepAngle: number
-  maxVisibleDelta: number
-  tiltDegPerStep: number
-  crownTopY: number
-}
-
-function computeStageMetrics(width: number, height: number): StageMetrics {
-  const safeW = Math.max(width, 320)
-  const safeH = Math.max(height, 300)
-
-  // Desktop (>= 1180px: 1440x900, 1600x900, 1920x1080)
-  // Central card: ~340-386px wide x ~432-490px tall (4:5 portrait), capped to stage height
-  if (safeW >= 1180) {
-    const maxCardH = Math.max(360, safeH - 36)
-    const targetW = Math.min(386, Math.max(340, safeW * 0.275))
-    const cardH = Math.round(Math.min(maxCardH, Math.min(492, targetW * 1.265)))
-    const cardW = Math.round(cardH / 1.265)
-    // Keep outermost visible cards cleanly inside horizontal container bounds
-    const maxSafeRadiusX = Math.max(280, safeW * 0.5 - cardW * 0.36)
-    return {
-      width: safeW,
-      height: safeH,
-      cardW,
-      cardH,
-      radiusX: Math.min(maxSafeRadiusX, Math.max(cardW * 1.24, safeW * 0.415)),
-      radiusY: Math.min(safeH * 0.42, 195),
-      stepAngle: 0.48,
-      maxVisibleDelta: 2.35,
-      tiltDegPerStep: 10.5,
-      crownTopY: Math.max(12, Math.round((safeH - cardH) * 0.28)),
-    }
-  }
-
-  // Compact desktop & landscape tablet (900px - 1179px: 1024x768)
-  if (safeW >= 900) {
-    const maxCardH = Math.max(330, safeH - 30)
-    const targetW = Math.min(334, Math.max(284, safeW * 0.31))
-    const cardH = Math.round(Math.min(maxCardH, targetW * 1.26))
-    const cardW = Math.round(cardH / 1.26)
-    const maxSafeRadiusX = Math.max(240, safeW * 0.5 - cardW * 0.38)
-    return {
-      width: safeW,
-      height: safeH,
-      cardW,
-      cardH,
-      radiusX: Math.min(maxSafeRadiusX, safeW * 0.41),
-      radiusY: Math.min(safeH * 0.38, 160),
-      stepAngle: 0.52,
-      maxVisibleDelta: 2.15,
-      tiltDegPerStep: 9.5,
-      crownTopY: Math.max(10, Math.round((safeH - cardH) * 0.26)),
-    }
-  }
-
-  // Portrait tablet (640px - 899px: 768x1024, 820x1180)
-  if (safeW >= 640) {
-    const maxCardH = Math.max(320, safeH - 28)
-    const targetW = Math.min(312, Math.max(264, safeW * 0.39))
-    const cardH = Math.round(Math.min(maxCardH, targetW * 1.26))
-    const cardW = Math.round(cardH / 1.26)
-    return {
-      width: safeW,
-      height: safeH,
-      cardW,
-      cardH,
-      radiusX: Math.min(safeW * 0.43, cardW * 1.15),
-      radiusY: Math.min(safeH * 0.34, 138),
-      stepAngle: 0.58,
-      maxVisibleDelta: 1.9,
-      tiltDegPerStep: 8.5,
-      crownTopY: Math.max(10, Math.round((safeH - cardH) * 0.26)),
-    }
-  }
-
-  // Mobile (320px - 639px: 320x568, 360x800, 375x812, 390x844, 412x915, 430x932)
-  // Large focused central portrait with gentle peeking neighbors
-  const maxCardH = Math.max(276, safeH - 22)
-  const targetW = Math.min(284, Math.max(208, safeW * 0.68))
-  const cardH = Math.round(Math.min(maxCardH, targetW * 1.24))
-  const cardW = Math.round(cardH / 1.24)
-  return {
-    width: safeW,
-    height: safeH,
-    cardW,
-    cardH,
-    radiusX: Math.max(cardW * 0.88, safeW * 0.56),
-    radiusY: Math.min(safeH * 0.26, 86),
-    stepAngle: 0.78,
-    maxVisibleDelta: 1.45,
-    tiltDegPerStep: 7.5,
-    crownTopY: Math.max(8, Math.round((safeH - cardH) * 0.3)),
-  }
-}
-
-function ArcPortraitMedia({
-  guest,
-  large = false,
-}: {
-  guest: GuestProfile
-  large?: boolean
-}) {
-  const [imgFailed, setImgFailed] = useState(false)
-  const showImage = canRenderPhoto(guest) && !imgFailed
-
-  return (
-    <div className="relative w-full h-full overflow-hidden rounded-[inherit] bg-[#080604]">
-      {showImage ? (
-        <img
-          src={guest.imageUrl}
-          alt={guest.name}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover object-[50%_18%] select-none pointer-events-none transition-transform duration-500 group-hover:scale-[1.02] [filter:sepia(0.12)_contrast(1.06)_saturate(0.92)_brightness(0.97)]"
-          draggable={false}
-        />
-      ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative bg-[#15100C]">
-          <span
-            className={`font-display font-medium text-[#FFF0D6]/90 tracking-[0.14em] ${
-              large ? 'type-major' : 'type-section'
-            }`}
-          >
-            {guest.monogram}
-          </span>
-          <span className="mt-4 type-meta text-[#D8C5A5]">
-            {guest.verifiedStatus === 'verified' ? 'Portrait Pending' : 'Archive Record'}
-          </span>
-        </div>
-      )}
-
-      {/* Measured Obsidian bottom contrast scrim only — leaves guest face and upper 62% completely clear */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-[40%] pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(to top, rgba(8, 6, 4, 0.95) 0%, rgba(8, 6, 4, 0.64) 48%, rgba(8, 6, 4, 0.14) 80%, transparent 100%)',
-        }}
-      />
-    </div>
-  )
-}
+  buildLegacyArchiveEntries,
+  computeArchiveSlotTransform,
+  DEFAULT_FEATURED_GUEST_ID,
+  filterArchiveEntries,
+  LEGACY_EDITION_FILTERS,
+  resolveSelectedIndex,
+  stepArchiveIndex,
+  type LegacyArchiveEntry,
+  type LegacyEditionFilter,
+} from '../config/legacyArchiveLogic'
+import { MokshaButton } from './ui/MokshaButton'
 
 interface GuestsShowcaseSectionProps {
   onModalOpenChange?: (open: boolean) => void
   onScrollToY?: (targetY: number) => void
 }
 
-export function GuestsShowcaseSection({
-  onModalOpenChange,
-  onScrollToY,
-}: GuestsShowcaseSectionProps) {
-  const guests = VERIFIED_AND_ARCHIVE_GUESTS
-  const total = guests.length
+interface ArchivalPlateMediaProps {
+  entry: LegacyArchiveEntry
+  featured: boolean
+  imageFailed: boolean
+  onImageError: (id: string) => void
+  monograph?: boolean
+}
 
-  const sectionRef = useRef<HTMLElement | null>(null)
-  const stageRef = useRef<HTMLDivElement | null>(null)
-  const cardRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const orbitRingRef = useRef<SVGGElement | null>(null)
-  const scrollTriggerRef = useRef<ScrollTrigger | null>(null)
+function ArchivalPlateMedia({
+  entry,
+  featured,
+  imageFailed,
+  onImageError,
+  monograph = false,
+}: ArchivalPlateMediaProps) {
+  const showPhoto = entry.hasAuthenticPhoto && Boolean(entry.profile.imageUrl) && !imageFailed
 
-  const progressRef = useRef(0)
-  const activeIndexRef = useRef(0)
-  const reducedMotionRef = useRef(false)
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
-  const tweenRef = useRef<gsap.core.Tween | null>(null)
+  if (showPhoto && entry.profile.imageUrl) {
+    return (
+      <div
+        className="legacy-print-mat relative w-full"
+        style={{ aspectRatio: monograph ? entry.aspectRatioCss : '4 / 5' }}
+      >
+        <img
+          src={entry.profile.imageUrl}
+          alt={`${entry.profile.name} — ${entry.editionTitle}`}
+          loading={featured || monograph ? 'eager' : 'lazy'}
+          decoding="async"
+          onError={() => onImageError(entry.profile.id)}
+          className="h-full w-full object-cover transition-transform duration-700 ease-out"
+          style={{
+            objectPosition: entry.focalPoint,
+            filter: entry.imageFilter,
+            transform: featured ? 'scale(1.015)' : 'scale(1)',
+          }}
+        />
 
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [modalGuest, setModalGuest] = useState<GuestProfile | null>(null)
-  const [metrics, setMetrics] = useState<StageMetrics>(() =>
-    computeStageMetrics(
-      typeof window !== 'undefined' ? Math.min(window.innerWidth - 32, 1340) : 1240,
-      typeof window !== 'undefined' && window.innerWidth < 640 ? 360 : 510
+        {/* Warm archival tungsten glaze harmonizing diverse press/stage photographs into obsidian */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `linear-gradient(180deg, rgba(18, 12, 8, ${
+              entry.warmGlazeOpacity * 0.45
+            }) 0%, rgba(169, 67, 18, ${entry.warmGlazeOpacity * 0.28}) 52%, rgba(8, 6, 4, ${
+              0.42 + entry.warmGlazeOpacity * 0.4
+            }) 100%)`,
+          }}
+        />
+
+        {/* Subtle museum dark-room edge vignette */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 84% 78% at 50% 42%, transparent 48%, rgba(8, 6, 4, 0.54) 100%)',
+          }}
+        />
+      </div>
     )
+  }
+
+  // Honest museum typographic archival plate for performers without a verified local photograph
+  return (
+    <div
+      className="legacy-print-mat relative flex w-full flex-col justify-between p-5 sm:p-6"
+      style={{
+        aspectRatio: monograph ? '4 / 5' : '4 / 5',
+        background:
+          'radial-gradient(circle at 50% 24%, rgba(217, 92, 24, 0.14) 0%, rgba(21, 16, 12, 0.96) 58%, #0c0907 100%)',
+      }}
+    >
+      <div className="flex items-center justify-between text-[10px] font-medium tracking-[0.18em] text-[#B9A482] uppercase">
+        <span>{entry.catalogCode}</span>
+        <span>{entry.yearDisplay}</span>
+      </div>
+
+      <div className="my-auto flex flex-col items-center text-center py-4">
+        <span className="font-display text-5xl sm:text-6xl font-medium tracking-[0.16em] text-[#E8C98D]/85 select-none">
+          {entry.profile.monogram}
+        </span>
+        <div className="my-4 h-px w-12 bg-gradient-to-r from-transparent via-[#F2A33A]/55 to-transparent" />
+        <p className="font-display text-lg sm:text-xl font-medium text-[#FFF0D6] leading-snug">
+          {entry.profile.name}
+        </p>
+        <p className="mt-1.5 text-[11px] text-[#C8B698] leading-snug max-w-[20ch]">
+          {entry.categoryLabel}
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between pt-3 border-t border-[#FFF0D6]/[0.07] text-[10px] tracking-[0.14em] text-[#9E8B6E] uppercase">
+        <span>{entry.editionTitle}</span>
+        <span>Archive Plate</span>
+      </div>
+    </div>
   )
-  const metricsRef = useRef<StageMetrics>(metrics)
+}
 
-  // Imperative zero-re-render semicircular arc positioning engine
-  const applyArcPositions = useCallback(
-    (progressVal: number) => {
-      const clamped = Math.max(0, Math.min(total - 1, progressVal))
-      progressRef.current = clamped
-
-      const m = metricsRef.current
-      const centerX = m.width * 0.5
-
-      for (let idx = 0; idx < total; idx++) {
-        const el = cardRefs.current[idx]
-        if (!el) continue
-
-        const delta = idx - clamped
-        const absDelta = Math.abs(delta)
-        const angle = delta * m.stepAngle
-
-        const x = centerX + m.radiusX * Math.sin(angle)
-        const y = m.crownTopY + m.radiusY * (1 - Math.cos(angle))
-
-        const isVisible = absDelta <= m.maxVisibleDelta + 0.18
-        const focusFactor = Math.max(0, 1 - absDelta)
-        // Smooth continuous scale: center = 1.00 (340-386px), immediate neighbors = 0.76 (~260-293px -> 1.31x focal ratio)
-        const scale =
-          absDelta <= 1
-            ? 1.0 - absDelta * 0.24
-            : Math.max(0.58, 0.76 - (absDelta - 1) * 0.14)
-        const rotateDeg = delta * m.tiltDegPerStep
-        const opacity = !isVisible
-          ? 0
-          : absDelta <= 1
-            ? 1.0 - absDelta * 0.14
-            : Math.max(0, 0.86 * (1 - Math.pow((absDelta - 1) / Math.max(m.maxVisibleDelta - 0.82, 0.4), 1.65)))
-        const zIndex = Math.round(40 - absDelta * 10)
-
-        el.style.transform = `translate3d(${(x - m.cardW * 0.5).toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rotateDeg.toFixed(2)}deg)`
-        el.style.opacity = opacity.toFixed(3)
-        el.style.zIndex = String(zIndex)
-        el.style.pointerEvents = opacity > 0.12 ? 'auto' : 'none'
-
-        // Clean photographic depth shadow on active center portrait (no artificial neon halo)
-        el.style.boxShadow =
-          focusFactor > 0.35
-            ? '0 26px 56px -14px rgba(0,0,0,0.94)'
-            : '0 16px 32px -12px rgba(0,0,0,0.85)'
-      }
-
-      // Gently rotate decorative outer orbital astrolabe ticks in sync with carousel motion
-      if (orbitRingRef.current) {
-        const arcCx = m.width * 0.5
-        const arcCy = m.crownTopY + m.cardH * 0.52 + m.radiusY
-        const rotDeg = -(clamped / Math.max(total - 1, 1)) * 56
-        orbitRingRef.current.setAttribute('transform', `rotate(${rotDeg.toFixed(2)} ${arcCx} ${arcCy})`)
-      }
-
-      const nearest = Math.max(0, Math.min(total - 1, Math.round(clamped)))
-      if (nearest !== activeIndexRef.current) {
-        activeIndexRef.current = nearest
-        setActiveIndex(nearest)
-      }
-    },
-    [total]
+export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSectionProps) {
+  const allEntries = useMemo(() => buildLegacyArchiveEntries(), [])
+  const [activeFilter, setActiveFilter] = useState<LegacyEditionFilter>('all')
+  const [selectedId, setSelectedId] = useState<string>(DEFAULT_FEATURED_GUEST_ID)
+  const [monographOpen, setMonographOpen] = useState(false)
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
+  const [stageWidth, setStageWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.min(1240, window.innerWidth) : 1200
   )
 
-  // Observe live stage dimensions across all screen sizes & orientations
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null)
+
+  const filteredEntries = useMemo(
+    () => filterArchiveEntries(allEntries, activeFilter),
+    [allEntries, activeFilter]
+  )
+
+  const activeIndex = useMemo(
+    () => resolveSelectedIndex(filteredEntries, selectedId),
+    [filteredEntries, selectedId]
+  )
+
+  const activeEntry = filteredEntries[activeIndex] ?? allEntries[0]
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<LegacyEditionFilter, number> = {
+      all: allEntries.length,
+      verified: 0,
+      'pre-2015': 0,
+      honours: 0,
+    }
+    for (const item of allEntries) {
+      counts[item.editionGroup] += 1
+    }
+    return counts
+  }, [allEntries])
+
+  const handleImageError = useCallback((id: string) => {
+    setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }))
+  }, [])
+
+  // Measure actual exhibition stage width for crisp desktop / tablet / mobile 3D geometry
   useEffect(() => {
-    const stageEl = stageRef.current
-    if (!stageEl) return
+    const el = stageRef.current
+    if (!el) return
 
-    const updateSize = () => {
-      const rect = stageEl.getBoundingClientRect()
-      if (rect.width < 100) return
-      const next = computeStageMetrics(rect.width, rect.height)
-      metricsRef.current = next
-      setMetrics(next)
-      applyArcPositions(progressRef.current)
+    const updateWidth = () => {
+      const w = el.clientWidth
+      if (w > 0) setStageWidth(w)
     }
 
-    updateSize()
-
+    updateWidth()
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => {
-        updateSize()
-      })
-      ro.observe(stageEl)
+      const ro = new ResizeObserver(updateWidth)
+      ro.observe(el)
       return () => ro.disconnect()
     }
+    window.addEventListener('resize', updateWidth)
+    return () => window.removeEventListener('resize', updateWidth)
+  }, [])
 
-    window.addEventListener('resize', updateSize, { passive: true })
-    return () => window.removeEventListener('resize', updateSize)
-  }, [applyArcPositions])
+  const selectEntryByIndex = useCallback(
+    (nextIndex: number) => {
+      const target = filteredEntries[nextIndex]
+      if (target) setSelectedId(target.profile.id)
+    },
+    [filteredEntries]
+  )
 
-  // Re-apply positions whenever card dimensions change
-  useEffect(() => {
-    metricsRef.current = metrics
-    applyArcPositions(progressRef.current)
-  }, [metrics, applyArcPositions])
+  const handleStep = useCallback(
+    (delta: -1 | 1) => {
+      const nextIndex = stepArchiveIndex(activeIndex, filteredEntries.length, delta)
+      selectEntryByIndex(nextIndex)
+    },
+    [activeIndex, filteredEntries.length, selectEntryByIndex]
+  )
 
-  // Responsive GSAP matchMedia + ScrollTrigger scroll-pinned semicircular carousel
-  // with dynamic guest-count snapping and final-actor visibility dwell
-  useEffect(() => {
-    const sectionEl = sectionRef.current
-    if (!sectionEl) return
-
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    reducedMotionRef.current = prefersReducedMotion
-
-    if (prefersReducedMotion) {
-      applyArcPositions(0)
-      return undefined
-    }
-
-    const mm = gsap.matchMedia()
-
-    const mountCarouselTrigger = () => {
-      const getLiveConfig = () =>
-        computeGuestsScrollConfig(
-          total,
-          window.innerWidth,
-          window.innerHeight,
-          metricsRef.current.cardW
-        )
-
-      const initialCfg = getLiveConfig()
-      const activeSpan = initialCfg.activeArcSpan
-
-      const st = ScrollTrigger.create({
-        id: 'guests-radial-carousel',
-        trigger: sectionEl,
-        start: 'top top',
-        end: () => `+=${getLiveConfig().scrollDistancePx}`,
-        pin: true,
-        pinSpacing: true,
-        scrub: initialCfg.scrub,
-        anticipatePin: 1,
-        invalidateOnRefresh: true,
-        snap: createScrollTriggerSnapConfig(
-          () => getLiveConfig().snapPoints,
-          initialCfg.snap,
-          {
-            allowTailRelease: true,
-            tailReleaseThreshold: 0.968,
-          }
-        ),
-        onUpdate: (self) => {
-          // Map 0..activeSpan (0.90) smoothly across guests 0..(total-1), then hold
-          // the final guest dead-center during the release tail (0.90..1.00).
-          const normalized =
-            activeSpan > 0 ? Math.min(1, Math.max(0, self.progress / activeSpan)) : 1
-          applyArcPositions(normalized * Math.max(0, total - 1))
-        },
-      })
-
-      scrollTriggerRef.current = st
-      const initNorm = activeSpan > 0 ? Math.min(1, Math.max(0, st.progress / activeSpan)) : 0
-      applyArcPositions(initNorm * Math.max(0, total - 1))
-
-      // Ensure downstream ScrollTriggers account for this pin-spacer height immediately
-      const refreshId = window.requestAnimationFrame(() => {
-        ScrollTrigger.sort()
-        ScrollTrigger.refresh()
-      })
-
-      return () => {
-        window.cancelAnimationFrame(refreshId)
-        tweenRef.current?.kill()
-        st.kill()
-        if (scrollTriggerRef.current === st) {
-          scrollTriggerRef.current = null
-        }
+  const handleFilterChange = useCallback(
+    (nextFilter: LegacyEditionFilter) => {
+      setActiveFilter(nextFilter)
+      const nextList = filterArchiveEntries(allEntries, nextFilter)
+      const keepExisting = nextList.some((e) => e.profile.id === selectedId)
+      if (!keepExisting && nextList.length > 0) {
+        const preferred =
+          nextList.find((e) => e.profile.id === DEFAULT_FEATURED_GUEST_ID) ?? nextList[0]
+        setSelectedId(preferred.profile.id)
       }
-    }
+    },
+    [allEntries, selectedId]
+  )
 
-    mm.add(SCROLL_MEDIA_QUERIES.desktop, mountCarouselTrigger)
-    mm.add(SCROLL_MEDIA_QUERIES.tablet, mountCarouselTrigger)
-    mm.add(SCROLL_MEDIA_QUERIES.mobile, mountCarouselTrigger)
-    mm.add(SCROLL_MEDIA_QUERIES.reducedMotion, () => {
-      reducedMotionRef.current = true
-      applyArcPositions(0)
-    })
-
+  // Sync scroll lock when Monograph opens or closes
+  useEffect(() => {
+    onModalOpenChange?.(monographOpen)
     return () => {
-      tweenRef.current?.kill()
-      mm.revert()
-      scrollTriggerRef.current = null
+      if (monographOpen) onModalOpenChange?.(false)
     }
-  }, [applyArcPositions, total])
+  }, [monographOpen, onModalOpenChange])
 
-  // Navigate to a specific guest index cleanly (scrolls pinned range OR animates directly in reduced-motion)
-  const goToGuest = useCallback(
-    (targetIdx: number) => {
-      const clamped = Math.max(0, Math.min(total - 1, targetIdx))
-      soundEngine.playUiCue('activate')
-
-      const st = scrollTriggerRef.current
-      if (st && !reducedMotionRef.current) {
-        const activeSpan = total > 1 ? GUESTS_ACTIVE_ARC_SPAN : 1.0
-        const frac = total > 1 ? (clamped / (total - 1)) * activeSpan : 0
-        const targetScrollY = st.start + frac * (st.end - st.start)
-        markProgrammaticScroll(950)
-        if (onScrollToY) {
-          onScrollToY(targetScrollY)
-        } else {
-          window.scrollTo({
-            top: targetScrollY,
-            behavior: 'smooth',
-          })
-        }
-      } else {
-        tweenRef.current?.kill()
-        const proxy = { val: progressRef.current }
-        tweenRef.current = gsap.to(proxy, {
-          val: clamped,
-          duration: reducedMotionRef.current ? 0.01 : 0.65,
-          ease: 'power3.out',
-          onUpdate: () => applyArcPositions(proxy.val),
-        })
-      }
-    },
-    [applyArcPositions, onScrollToY, total]
-  )
-
-  const stepGuest = useCallback(
-    (dir: -1 | 1) => {
-      const next = (activeIndexRef.current + dir + total) % total
-      goToGuest(next)
-    },
-    [goToGuest, total]
-  )
-
-  // Modal lifecycle & Esc close handling
-  const openModal = useCallback(
-    (guest: GuestProfile) => {
-      soundEngine.playUiCue('chapter')
-      setModalGuest(guest)
-      onModalOpenChange?.(true)
-    },
-    [onModalOpenChange]
-  )
-
-  const closeModal = useCallback(() => {
-    setModalGuest(null)
-    onModalOpenChange?.(false)
-  }, [onModalOpenChange])
-
+  // Keyboard navigation while Monograph modal is open
   useEffect(() => {
-    if (!modalGuest) return undefined
+    if (!monographOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeModal()
+      if (e.key === 'Escape') {
+        setMonographOpen(false)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        handleStep(1)
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        handleStep(-1)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [modalGuest, closeModal])
+  }, [monographOpen, handleStep])
 
-  // Horizontal touch swipe support on the radial stage (never blocks vertical scroll)
-  const handleStageTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1) return
-    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-  }
+  const progressRatio =
+    filteredEntries.length > 0 ? ((activeIndex + 1) / filteredEntries.length) * 100 : 100
 
-  const handleStageTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    const start = touchStartRef.current
-    touchStartRef.current = null
-    if (!start || e.changedTouches.length === 0) return
-    const dx = e.changedTouches[0].clientX - start.x
-    const dy = e.changedTouches[0].clientY - start.y
-    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-      stepGuest(dx < 0 ? 1 : -1)
-    }
-  }
-
-  // Keyboard arrow navigation when focused inside the radial carousel stage
   const handleStageKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowRight') {
       e.preventDefault()
-      stepGuest(1)
+      handleStep(1)
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      stepGuest(-1)
+      handleStep(-1)
     }
   }
 
-  const activeGuest = guests[activeIndex] || guests[0]
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0]
+    if (!touch) return
+    swipeStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }
 
-  // Geometry for SVG celestial orbital semicircle guide
-  const arcCx = metrics.width * 0.5
-  const arcCy = metrics.crownTopY + metrics.cardH * 0.52 + metrics.radiusY
-  const outerTrackR = Math.max(metrics.radiusX, metrics.radiusY) + 18
-  const innerTrackR = Math.max(120, outerTrackR - 44)
-  const tickCount = 36
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current
+    swipeStartRef.current = null
+    const touch = e.changedTouches[0]
+    if (!start || !touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      handleStep(dx < 0 ? 1 : -1)
+    }
+  }
 
   return (
     <section
-      ref={sectionRef}
       id="guests"
       data-scene="guests"
-      aria-label="Guests and Stage Legacy Semicircular Showcase"
-      className="relative min-h-[100svh] flex flex-col justify-between py-12 sm:py-14 lg:py-16 overflow-hidden"
+      aria-labelledby="legacy-archive-heading"
+      className="relative overflow-x-clip bg-[#080604] py-16 sm:py-24 lg:py-28"
     >
-      <div className="container-editorial flex flex-col flex-1 justify-between gap-3 sm:gap-4">
-        {/* Compact Editorial Chapter Header */}
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pt-3 sm:pt-4">
+      {/* Subtle overhead museum spotlight illuminating the gallery wall */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[560px]"
+        style={{
+          background:
+            'radial-gradient(ellipse 58% 46% at 50% 34%, rgba(217, 92, 24, 0.11) 0%, rgba(169, 67, 18, 0.04) 44%, transparent 78%)',
+        }}
+      />
+
+      <div className="relative z-10 mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
+        {/* Editorial Section Header */}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="flex items-center gap-3 type-meta text-[#D8C5A5]">
-              <span className="text-[#E8C98D] font-semibold">04</span>
-              <span>Stage Legacy</span>
-            </div>
-            <h2 className="type-section text-[#FFF0D6] mt-1.5">
-              Legends of <span className="text-gold">our stage.</span>
+            <h2
+              id="legacy-archive-heading"
+              className="font-display text-3xl sm:text-5xl lg:text-[3.4rem] font-medium tracking-[0.06em] text-[#FFF0D6] leading-[1.06]"
+            >
+              THE LEGACY ARCHIVE
             </h2>
+            <p className="mt-3 font-sans text-base sm:text-lg text-[#E8C98D] font-normal tracking-[0.01em]">
+              Legends Who Have Graced Our Stage.
+            </p>
           </div>
 
-          <div className="shrink-0 type-meta text-[#FFF0D6] tabular-nums font-semibold">
-            {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-          </div>
-        </header>
+          <p className="max-w-md text-sm text-[#B8A68B] leading-relaxed lg:text-right">
+            A curated exhibition of headline musicians, writers, poets, and distinguished guests
+            from past editions of MOKSHA at NIT Agartala.
+          </p>
+        </div>
 
-        {/* SEMICIRCULAR RADIAL CAROUSEL STAGE — generously sized for large 4:5 portrait plates */}
+        {/* Truthful Edition Filter Strip */}
+        <div
+          role="tablist"
+          aria-label="Filter archive by edition category"
+          className="mt-8 sm:mt-10 flex flex-wrap items-center gap-2.5 sm:gap-3"
+        >
+          {LEGACY_EDITION_FILTERS.map((option) => {
+            const isSelected = activeFilter === option.id
+            return (
+              <MokshaButton
+                key={option.id}
+                role="tab"
+                aria-selected={isSelected}
+                variant="secondary"
+                size="sm"
+                active={isSelected}
+                onClick={() => handleFilterChange(option.id)}
+              >
+                <span>{option.label}</span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    isSelected ? 'text-[#FFC15A]' : 'text-[#9E8B6E]'
+                  }`}
+                >
+                  {filterCounts[option.id]}
+                </span>
+              </MokshaButton>
+            )
+          })}
+        </div>
+
+        {/* 3D Museum Exhibition Wall */}
         <div
           ref={stageRef}
           tabIndex={0}
           role="region"
-          aria-roledescription="carousel"
-          aria-label="Semicircular guest legacy carousel"
+          aria-roledescription="exhibition gallery"
+          aria-label="The Legacy Archive 3D Exhibition"
           onKeyDown={handleStageKeyDown}
-          onTouchStart={handleStageTouchStart}
-          onTouchEnd={handleStageTouchEnd}
-          className="relative w-full h-[clamp(335px,48svh,420px)] sm:h-[clamp(410px,53svh,490px)] lg:h-[clamp(440px,56svh,535px)] select-none outline-none focus-visible:ring-1 focus-visible:ring-[#A98743]/75"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="legacy-exhibition-stage relative mt-10 sm:mt-12 h-[420px] sm:h-[500px] lg:h-[560px] w-full select-none focus-visible:outline-2 focus-visible:outline-[#FFF0D6] focus-visible:outline-offset-4"
         >
-          {/* Minimal Semicircular Orbital Guide (SVG) */}
-          <svg
+          {/* Quiet architectural wall baseline behind prints */}
+          <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
-            viewBox={`0 0 ${metrics.width} ${metrics.height}`}
-          >
-            <defs>
-              <linearGradient id="moksha-arc-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#A98743" stopOpacity="0.06" />
-                <stop offset="30%" stopColor="#A98743" stopOpacity="0.32" />
-                <stop offset="50%" stopColor="#A98743" stopOpacity="0.82" />
-                <stop offset="70%" stopColor="#A98743" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#A98743" stopOpacity="0.06" />
-              </linearGradient>
-            </defs>
+            className="pointer-events-none absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-[#FFF0D6]/[0.07] to-transparent"
+          />
 
-            {/* Primary Semicircular Orbital Track */}
-            <circle
-              cx={arcCx}
-              cy={arcCy}
-              r={outerTrackR}
-              fill="none"
-              stroke="url(#moksha-arc-stroke)"
-              strokeWidth="1"
-            />
-            <circle
-              cx={arcCx}
-              cy={arcCy}
-              r={innerTrackR}
-              fill="none"
-              stroke="rgba(169, 135, 67, 0.16)"
-              strokeWidth="1"
-            />
+          {/* Warm stage plinth glow directly beneath featured center print */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 left-1/2 h-16 w-[320px] sm:w-[460px] -translate-x-1/2 rounded-full"
+            style={{
+              background:
+                'radial-gradient(ellipse at center, rgba(242, 163, 58, 0.14) 0%, rgba(169, 67, 18, 0.05) 45%, transparent 74%)',
+            }}
+          />
 
-            {/* Subtle Rotating Degree Ticks synced to Carousel Angle */}
-            <g ref={orbitRingRef}>
-              {Array.from({ length: tickCount }).map((_, idx) => {
-                const theta = -Math.PI + (idx / (tickCount - 1)) * Math.PI
-                const major = idx % 3 === 0
-                const r1 = outerTrackR - (major ? 8 : 4)
-                const r2 = outerTrackR + (major ? 4 : 1)
-                const x1 = arcCx + Math.cos(theta) * r1
-                const y1 = arcCy + Math.sin(theta) * r1
-                const x2 = arcCx + Math.cos(theta) * r2
-                const y2 = arcCy + Math.sin(theta) * r2
-                return (
-                  <line
-                    key={idx}
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke={major ? 'rgba(169, 135, 67,0.52)' : 'rgba(169, 135, 67,0.22)'}
-                    strokeWidth={major ? 1 : 0.75}
-                  />
-                )
-              })}
-            </g>
+          {filteredEntries.map((entry, idx) => {
+            const slot = computeArchiveSlotTransform(
+              idx,
+              activeIndex,
+              filteredEntries.length,
+              stageWidth
+            )
+            const isFeatured = slot.offset === 0
 
-            {/* Crisp Crown Pointer Notch directly above Active Center Card */}
-            <polygon
-              points={`${arcCx},${Math.max(2, metrics.crownTopY - 12)} ${arcCx - 5},${Math.max(0, metrics.crownTopY - 20)} ${arcCx + 5},${Math.max(0, metrics.crownTopY - 20)}`}
-              fill="#A98743"
-            />
-          </svg>
-
-          {/* Dynamically Positioned Semicircular Actor Cards */}
-          {guests.map((guest, idx) => {
-            const isCenter = idx === activeIndex
             return (
               <button
-                key={guest.id}
-                ref={(el) => {
-                  cardRefs.current[idx] = el
-                }}
+                key={entry.profile.id}
                 type="button"
+                aria-current={isFeatured ? 'true' : undefined}
+                aria-label={
+                  isFeatured
+                    ? `${entry.profile.name}, featured portrait. Open monograph`
+                    : `Focus ${entry.profile.name}, ${entry.editionTitle}`
+                }
+                tabIndex={slot.visible ? 0 : -1}
                 onClick={() => {
-                  if (isCenter) {
-                    openModal(guest)
+                  if (isFeatured) {
+                    setMonographOpen(true)
                   } else {
-                    goToGuest(idx)
+                    setSelectedId(entry.profile.id)
                   }
                 }}
-                aria-label={`${guest.name}, ${guest.profession}, ${guest.edition}${isCenter ? ' — open full monograph' : ' — bring into focus'}`}
-                aria-current={isCenter ? 'true' : undefined}
+                className="group absolute left-1/2 top-1/2 w-[238px] sm:w-[292px] lg:w-[324px] cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-[#FFF0D6] focus-visible:outline-offset-6"
                 style={{
-                  width: `${metrics.cardW}px`,
-                  height: `${metrics.cardH}px`,
-                  willChange: 'transform, opacity',
+                  zIndex: slot.zIndex,
+                  opacity: slot.opacity,
+                  pointerEvents: slot.visible ? 'auto' : 'none',
+                  transform: `translate3d(calc(-50% + ${slot.xPx}px), calc(-50% + ${slot.yPx}px), ${slot.zPx}px) rotateY(${slot.rotateYDeg}deg) rotateX(${slot.rotateXDeg}deg) scale(${slot.scale})`,
+                  transition:
+                    'transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), filter 520ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  filter: `brightness(${slot.brightness})`,
+                  transformStyle: 'preserve-3d',
                 }}
-                className={`group absolute top-0 left-0 rounded-lg overflow-hidden text-left cursor-pointer border transition-colors duration-200 ${
-                  isCenter
-                    ? 'border-[#F2A33A] bg-[#15100C]'
-                    : 'border-[#A98743]/35 bg-[#080604] hover:border-[#F2A33A]/65'
-                }`}
               >
-                <ArcPortraitMedia guest={guest} />
+                <div
+                  className={`legacy-print-plate p-3 sm:p-3.5 ${
+                    isFeatured
+                      ? 'is-featured'
+                      : 'group-hover:brightness-110 transition-all duration-300'
+                  }`}
+                >
+                  {/* Mounted Archival Photograph or Typographic Plate */}
+                  <ArchivalPlateMedia
+                    entry={entry}
+                    featured={isFeatured}
+                    imageFailed={Boolean(failedImages[entry.profile.id])}
+                    onImageError={handleImageError}
+                  />
 
-                {/* Minimal top corner index & status text (never obscures face) */}
-                <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2 type-meta z-10 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                  <span className="text-[#E8C98D] font-semibold">
-                    {ROMAN_NUMERALS[idx] || String(idx + 1)}
-                  </span>
-                  <span className={guest.verifiedStatus === 'verified' ? 'text-[#FFF0D6]/92' : 'text-[#D8C5A5]/85'}>
-                    {guest.verifiedStatus === 'verified' ? 'Verified' : 'Archive'}
-                  </span>
-                </div>
-
-                {/* Clean Bottom Portrait Nameplate — positioned strictly below face */}
-                <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-4 sm:pb-5 pt-6 z-10">
-                  <p className="type-meta text-[#E8C98D] truncate">
-                    {guest.edition}
-                  </p>
-                  <h3 className="type-subheading text-[#FFF0D6] mt-0.5 truncate">
-                    {guest.name}
-                  </h3>
-                  <p className="font-body text-xs text-[#D8C5A5] truncate mt-0.5">
-                    {guest.profession}
-                  </p>
+                  {/* Physical Museum Plate Engraving beneath the framed photograph */}
+                  <div className="mt-3 flex items-baseline justify-between gap-3 px-0.5">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm sm:text-[15px] font-medium text-[#FFF0D6] tracking-[0.03em]">
+                        {entry.profile.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#B8A68B]">
+                        {entry.editionTitle} · {entry.yearDisplay}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[10px] font-semibold tracking-[0.14em] text-[#E8C98D] uppercase">
+                      {isFeatured ? 'Monograph' : entry.catalogCode}
+                    </span>
+                  </div>
                 </div>
               </button>
             )
           })}
         </div>
 
-        {/* ACTIVE FOREGROUND EDITORIAL STRIP (Unboxed architectural hairline framing) */}
-        <div className="relative border-t border-[#A98743]/35 bg-[#080604]/92 pt-4 pb-12 sm:pb-6 lg:pb-3 sm:pt-5 xl:pr-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
-            {/* Active Guest Full Details */}
-            <div className="lg:col-span-8 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-meta">
-                <span className="text-[#E8C98D] font-semibold">
-                  {activeGuest.verifiedStatus === 'verified'
-                    ? 'Verified Headliner'
-                    : 'Archive Record'}
-                </span>
-                <span className="text-[#A98743]/60">·</span>
-                <span className="text-[#D8C5A5]">{activeGuest.edition}</span>
-                <span className="text-[#A98743]/60 hidden sm:inline">·</span>
-                <span className="text-[#D8C5A5]/80 hidden sm:inline">
-                  {activeGuest.eventAssociation}
-                </span>
-              </div>
+        {/* Integrated Editorial Information Panel */}
+        {activeEntry && (
+          <div className="mt-8 sm:mt-10 border-t border-[#FFF0D6]/[0.09] pt-8 sm:pt-10">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
+              {/* Performer Record Copy */}
+              <div className="lg:col-span-8">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium tracking-[0.12em] uppercase">
+                  <span className="text-[#F2A33A]">{activeEntry.editionTitle}</span>
+                  <span aria-hidden="true" className="text-[#6F5E48]">
+                    ·
+                  </span>
+                  <span className="text-[#D8C6AA] tabular-nums">{activeEntry.yearDisplay}</span>
+                  <span aria-hidden="true" className="text-[#6F5E48]">
+                    ·
+                  </span>
+                  <span
+                    className={
+                      activeEntry.isVerified ? 'text-[#FFC15A]' : 'text-[#9E8B6E]'
+                    }
+                  >
+                    {activeEntry.statusLabel}
+                  </span>
+                </div>
 
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 className="type-subheading text-[#FFF0D6]">
-                  {activeGuest.name}
+                <h3 className="mt-2.5 font-display text-2xl sm:text-3xl lg:text-[2.35rem] font-medium tracking-[0.03em] text-[#FFF0D6] leading-tight">
+                  {activeEntry.profile.name}
                 </h3>
-                <span className="font-body text-xs sm:text-sm text-[#D8C5A5]">
-                  {activeGuest.profession}
-                </span>
+
+                <p className="mt-1.5 text-sm sm:text-[15px] font-medium text-[#E8C98D]">
+                  {activeEntry.categoryLabel}
+                  {activeEntry.profile.eventAssociation
+                    ? ` — ${activeEntry.profile.eventAssociation}`
+                    : ''}
+                </p>
+
+                <p className="mt-4 max-w-2xl text-sm sm:text-[15px] leading-relaxed text-[#C8B698]">
+                  {activeEntry.profile.description}
+                </p>
               </div>
 
-              <p className="type-body text-[#D8C5A5] max-w-[60ch] line-clamp-2 sm:line-clamp-none">
-                {activeGuest.description}
-              </p>
-            </div>
+              {/* Navigation Controls & Progress Indicator */}
+              <div className="flex flex-col gap-5 lg:col-span-4 lg:items-end">
+                {/* Progress Indicator */}
+                <div className="w-full max-w-xs">
+                  <div className="flex items-center justify-between text-xs font-medium tabular-nums text-[#C8B698]">
+                    <span className="tracking-[0.12em] uppercase text-[#9E8B6E]">
+                      {activeEntry.catalogCode}
+                    </span>
+                    <span>
+                      <strong className="text-[#FFF0D6] font-semibold">
+                        {String(activeIndex + 1).padStart(2, '0')}
+                      </strong>{' '}
+                      / {String(filteredEntries.length).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-[2px] w-full bg-[#241C16] overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#D95C18] via-[#F2A33A] to-[#FFC15A] transition-all duration-500 ease-out"
+                      style={{ width: `${progressRatio}%` }}
+                    />
+                  </div>
+                </div>
 
-            {/* Interactive Controls: Inspect Monograph + Prev/Next + Orbital Dots */}
-            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#A98743]/28">
-              <div className="flex items-center justify-between sm:justify-start lg:justify-end gap-2.5 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => openModal(activeGuest)}
-                  className="btn-secondary-editorial px-4 h-10 sm:h-11 rounded-[3px] text-[12.5px] font-medium tracking-[0.02em] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <Expand className="w-3.5 h-3.5 text-[#E8C98D]" />
-                  <span>Monograph</span>
-                </button>
+                {/* Tactile 3D Navigation + Monograph Action */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <MokshaButton
+                    variant="icon"
+                    size="md"
+                    aria-label="Previous performer"
+                    onClick={() => handleStep(-1)}
+                    disabled={filteredEntries.length <= 1}
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  </MokshaButton>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => stepGuest(-1)}
-                    aria-label="Previous guest"
-                    className="btn-secondary-editorial w-10 h-10 sm:w-11 sm:h-11 rounded-[3px] cursor-pointer"
+                  <MokshaButton
+                    variant="icon"
+                    size="md"
+                    aria-label="Next performer"
+                    onClick={() => handleStep(1)}
+                    disabled={filteredEntries.length <= 1}
                   >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => stepGuest(1)}
-                    aria-label="Next guest"
-                    className="btn-secondary-editorial w-10 h-10 sm:w-11 sm:h-11 rounded-[3px] cursor-pointer"
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </MokshaButton>
+
+                  <MokshaButton
+                    variant="primary"
+                    size="md"
+                    onClick={() => setMonographOpen(true)}
                   >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                    <BookOpen className="h-4 w-4" aria-hidden="true" />
+                    <span>Monograph</span>
+                  </MokshaButton>
                 </div>
               </div>
+            </div>
 
-              {/* Orbital Index Selector Bar */}
+            {/* Selectable Archive Entry Strip */}
+            <div className="mt-8 sm:mt-10 pt-6 border-t border-[#FFF0D6]/[0.06]">
               <div
-                className="flex items-center justify-center sm:justify-end gap-1.5"
-                role="tablist"
-                aria-label="Select guest on radial arc"
+                aria-label="Archive entries"
+                className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:flex lg:flex-wrap lg:gap-2.5"
               >
-                {guests.map((g, idx) => {
-                  const selected = idx === activeIndex
+                {filteredEntries.map((entry, idx) => {
+                  const isSelected = idx === activeIndex
                   return (
                     <button
-                      key={g.id}
+                      key={entry.profile.id}
                       type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      aria-label={`Focus ${g.name}`}
-                      onClick={() => goToGuest(idx)}
-                      className={`h-1.5 transition-all duration-200 cursor-pointer ${
-                        selected
-                          ? 'w-7 bg-[#A98743]'
-                          : 'w-2 bg-[#A98743]/45 hover:bg-[#A98743]/75'
+                      onClick={() => setSelectedId(entry.profile.id)}
+                      aria-pressed={isSelected}
+                      className={`legacy-index-item min-h-[38px] px-2.5 py-1.5 text-left ${
+                        isSelected ? 'is-selected' : ''
                       }`}
-                    />
+                    >
+                      {entry.hasAuthenticPhoto &&
+                      entry.profile.imageUrl &&
+                      !failedImages[entry.profile.id] ? (
+                        <img
+                          src={entry.profile.imageUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="h-7 w-7 shrink-0 rounded-[2px] object-cover"
+                          style={{
+                            objectPosition: entry.focalPoint,
+                            filter: entry.imageFilter,
+                          }}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-[#0B0806] font-display text-[10px] tracking-[0.08em] text-[#E8C98D]"
+                        >
+                          {entry.profile.monogram}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold leading-tight">
+                          {entry.profile.name}
+                        </span>
+                        <span className="block truncate text-[10px] text-[#9E8B6E] leading-tight mt-0.5">
+                          {entry.yearDisplay}
+                        </span>
+                      </span>
+                    </button>
                   )
                 })}
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* FULL MONOGRAPH DETAIL MODAL */}
-      {modalGuest && (
+      {/* Expanded Editorial Monograph Modal */}
+      {monographOpen && activeEntry && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="guest-monograph-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#080604]/92"
-          onClick={closeModal}
+          aria-labelledby="monograph-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060403]/88 p-4 sm:p-6 lg:p-10 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMonographOpen(false)
+          }}
         >
           <div
-            className="relative w-full max-w-3xl rounded-sm border border-[#A98743]/45 bg-[#15100C] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            className="relative my-auto w-full max-w-4xl rounded-[6px] bg-[#120D0A] p-5 sm:p-8 lg:p-10"
+            style={{
+              boxShadow:
+                'inset 0 1px 0 rgba(255, 240, 214, 0.14), 0 36px 96px rgba(0, 0, 0, 0.9), 0 10px 30px rgba(0, 0, 0, 0.72)',
+            }}
           >
-            <button
-              type="button"
-              onClick={closeModal}
-              aria-label="Close monograph modal"
-              className="absolute top-4 right-4 z-20 w-10 h-10 rounded-[3px] border border-[#A98743]/50 bg-[#080604]/90 text-[#FFF0D6] hover:border-[#F2A33A] hover:text-[#FFC15A] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="grid grid-cols-1 md:grid-cols-12">
-              <div className="md:col-span-5 aspect-[4/4.3] md:aspect-auto md:min-h-[380px] relative">
-                <ArcPortraitMedia guest={modalGuest} large />
+            {/* Modal Top Bar */}
+            <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#FFF0D6]/[0.08]">
+              <div className="flex items-center gap-3 text-xs tracking-[0.14em] uppercase">
+                <span className="text-[#F2A33A] font-semibold">{activeEntry.catalogCode}</span>
+                <span aria-hidden="true" className="text-[#6F5E48]">
+                  ·
+                </span>
+                <span className="text-[#C8B698]">Legacy Monograph</span>
               </div>
 
-              <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2 type-meta">
-                    <span className={modalGuest.verifiedStatus === 'verified' ? 'text-[#E8C98D] font-semibold' : 'text-[#D8C5A5]'}>
-                      {modalGuest.verifiedStatus === 'verified'
-                        ? 'Verified Headliner'
-                        : 'Archive Record'}
-                    </span>
-                    <span className="text-[#A98743]/60">·</span>
-                    <span className="text-[#D8C5A5]">{modalGuest.edition}</span>
-                  </div>
+              <MokshaButton
+                variant="icon"
+                size="sm"
+                aria-label="Close monograph"
+                onClick={() => setMonographOpen(false)}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </MokshaButton>
+            </div>
+
+            {/* Modal Content Grid */}
+            <div className="mt-6 grid grid-cols-1 gap-7 md:grid-cols-12 md:items-start">
+              {/* Large Framed Portrait */}
+              <div className="md:col-span-5">
+                <div className="legacy-print-plate is-featured p-3">
+                  <ArchivalPlateMedia
+                    entry={activeEntry}
+                    featured
+                    monograph
+                    imageFailed={Boolean(failedImages[activeEntry.profile.id])}
+                    onImageError={handleImageError}
+                  />
+                </div>
+              </div>
+
+              {/* Structured Curatorial Typography */}
+              <div className="md:col-span-7 flex flex-col justify-between">
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.14em] uppercase text-[#E8C98D]">
+                    {activeEntry.editionTitle} · {activeEntry.yearDisplay}
+                  </p>
 
                   <h3
-                    id="guest-monograph-title"
-                    className="type-section text-[#FFF0D6]"
+                    id="monograph-title"
+                    className="mt-2 font-display text-2xl sm:text-4xl font-medium tracking-[0.03em] text-[#FFF0D6] leading-tight"
                   >
-                    {modalGuest.name}
+                    {activeEntry.profile.name}
                   </h3>
 
-                  <p className="type-meta text-[#E8C98D]">
-                    {modalGuest.profession}
+                  <p className="mt-2 text-sm sm:text-base font-medium text-[#D8C6AA]">
+                    {activeEntry.categoryLabel}
                   </p>
 
-                  <p className="font-body font-medium text-base text-[#FFF0D6]/90">
-                    {modalGuest.eventAssociation}
+                  <p className="mt-5 text-sm sm:text-[15px] leading-relaxed text-[#C8B698]">
+                    {activeEntry.profile.description}
                   </p>
 
-                  <p className="type-body text-[#D8C5A5]">
-                    {modalGuest.description}
-                  </p>
+                  {/* Structured Archival Record Sheet */}
+                  <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#FFF0D6]/[0.08] pt-5">
+                    <div>
+                      <dt className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#9E8B6E]">
+                        MOKSHA Edition
+                      </dt>
+                      <dd className="mt-1 text-sm font-medium text-[#FFF0D6]">
+                        {activeEntry.editionTitle}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#9E8B6E]">
+                        Performance Year
+                      </dt>
+                      <dd className="mt-1 text-sm font-medium text-[#FFF0D6] tabular-nums">
+                        {activeEntry.yearDisplay}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#9E8B6E]">
+                        Stage Association
+                      </dt>
+                      <dd className="mt-1 text-sm font-medium text-[#FFF0D6]">
+                        {activeEntry.profile.eventAssociation}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#9E8B6E]">
+                        Archive Status
+                      </dt>
+                      <dd
+                        className={`mt-1 text-sm font-semibold ${
+                          activeEntry.isVerified ? 'text-[#FFC15A]' : 'text-[#D8C6AA]'
+                        }`}
+                      >
+                        {activeEntry.statusLabel}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
 
-                <div className="pt-4 border-t border-[#A98743]/32 flex items-center justify-between gap-4 type-meta text-[#D8C5A5]">
-                  <span>MOKSHA · NIT Agartala</span>
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="text-[#E8C98D] hover:text-[#FFF0D6] font-semibold cursor-pointer"
-                  >
-                    Close
-                  </button>
+                {/* Monograph Footer Navigation */}
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#FFF0D6]/[0.08] pt-5">
+                  <span className="text-xs tabular-nums text-[#9E8B6E]">
+                    Entry {String(activeIndex + 1).padStart(2, '0')} of{' '}
+                    {String(filteredEntries.length).padStart(2, '0')}
+                  </span>
+
+                  <div className="flex items-center gap-2.5">
+                    <MokshaButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleStep(-1)}
+                      disabled={filteredEntries.length <= 1}
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Previous</span>
+                    </MokshaButton>
+                    <MokshaButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleStep(1)}
+                      disabled={filteredEntries.length <= 1}
+                    >
+                      <span>Next</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </MokshaButton>
+                  </div>
                 </div>
               </div>
             </div>

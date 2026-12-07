@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUpRight } from 'lucide-react'
 import type { FestivalConfigData } from '../config/festivalData'
 import { soundEngine } from '../engine/SoundEngine'
+import { MokshaButton } from './ui/MokshaButton'
 
 interface HeroSectionProps {
   festival: FestivalConfigData
@@ -59,35 +60,37 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
 
           {/* Primary Action + Secondary Link */}
           <div className="mt-9 sm:mt-11 flex flex-wrap items-center justify-center min-[1100px]:justify-end gap-5 sm:gap-7 hero-stagger">
-            <button
-              type="button"
+            <MokshaButton
+              variant="primary"
+              size="lg"
               onClick={() => {
                 soundEngine.playUiCue('cta')
                 onExploreClick()
               }}
-              className="btn-primary-gold rounded-[3px] px-6 sm:px-7 py-3.5 text-sm font-bold tracking-[0.02em] min-h-[48px] cursor-pointer whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               <span>Enter the Decade</span>
               <ArrowDown className="w-4 h-4 shrink-0" />
-            </button>
+            </MokshaButton>
 
-            <button
-              type="button"
+            <MokshaButton
+              variant="text"
+              size="md"
               onClick={() => {
                 soundEngine.playUiCue('cta')
                 onRegisterClick()
               }}
-              className="link-editorial py-2 text-sm font-semibold tracking-[0.01em] min-h-[44px] cursor-pointer whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               <span>Passes</span>
-              <ArrowUpRight className="w-4 h-4 text-[#E8C98D]" />
-            </button>
+              <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" />
+            </MokshaButton>
           </div>
         </div>
       </div>
 
-      {/* Quiet Editorial Bottom Rail — clear of AudioControl & ChapterRail */}
-      <div className="mt-6 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 border-t border-[#A98743]/32 pt-4 pl-14 pr-2 sm:pl-36 sm:pr-0 xl:pr-16">
+      {/* Quiet Editorial Bottom Rail */}
+      <div className="mt-6 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 border-t border-[#A98743]/32 pt-4 xl:pr-16">
         <span className="whitespace-nowrap truncate">
           Gymkhana · Board of Cultural Committee
         </span>

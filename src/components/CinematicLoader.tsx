@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { AwakeningCanvas, type AwakeningPointerState } from './AwakeningCanvas'
 import { soundEngine } from '../engine/SoundEngine'
 import type { EngineLoadState } from '../engine/types'
+import { MokshaButton } from './ui/MokshaButton'
 
 interface CinematicLoaderProps {
   loadState: EngineLoadState
@@ -662,22 +663,24 @@ export function CinematicLoader({
             )}
             <div className="flex flex-wrap items-center justify-center gap-3">
               {loadState.error && (
-                <button
-                  type="button"
+                <MokshaButton
+                  variant="primary"
+                  size="md"
                   onClick={onRetry}
-                  className="btn-primary-gold rounded-[3px] px-5 py-2.5 text-xs tracking-[0.12em] uppercase min-h-[44px] cursor-pointer"
+                  className="uppercase tracking-[0.1em]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Retry Awakening</span>
-                </button>
+                </MokshaButton>
               )}
-              <button
-                type="button"
+              <MokshaButton
+                variant="secondary"
+                size="md"
                 onClick={onDismissFallback}
-                className="btn-secondary-editorial rounded-[3px] px-5 py-2.5 text-xs tracking-[0.12em] uppercase min-h-[44px] cursor-pointer"
+                className="uppercase tracking-[0.1em]"
               >
                 Enter Experience
-              </button>
+              </MokshaButton>
             </div>
           </div>
         )}

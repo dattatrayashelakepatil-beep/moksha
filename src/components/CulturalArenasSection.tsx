@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { CULTURAL_ARENAS } from '../config/festivalData'
 import { soundEngine } from '../engine/SoundEngine'
+import { MokshaButton } from './ui/MokshaButton'
 
 interface CulturalArenasSectionProps {
   onRegisterClick?: () => void
@@ -105,17 +106,18 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
                         NIT Agartala · Schedule TBA
                       </p>
                       {onRegisterClick && (
-                        <button
-                          type="button"
+                        <MokshaButton
+                          variant="text"
+                          size="sm"
                           onClick={() => {
                             soundEngine.playUiCue('cta')
                             onRegisterClick()
                           }}
-                          className="link-editorial text-xs font-semibold tracking-[0.02em] py-1 min-h-[36px] cursor-pointer whitespace-nowrap"
+                          className="whitespace-nowrap"
                         >
                           <span>Passes</span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-[#E8C98D]" />
-                        </button>
+                          <ArrowUpRight className="w-3.5 h-3.5 text-[#FFC15A]" />
+                        </MokshaButton>
                       )}
                     </div>
                   )}

@@ -24,7 +24,7 @@ export function AudioControl() {
 
   return (
     <div
-      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:left-[max(1rem,env(safe-area-inset-left))] z-[110] flex items-center gap-2 rounded-[3px] border border-[#A98743]/45 bg-[#080604]/90 px-2.5 sm:px-3.5 py-0.5 transition-colors duration-150 hover:border-[#F2A33A]"
+      className="moksha-control-shell fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:left-[max(1rem,env(safe-area-inset-left))] z-[110] h-8 gap-2 px-2.5 sm:px-3"
       onMouseEnter={() => setSliderOpen(true)}
       onMouseLeave={() => setSliderOpen(false)}
     >
@@ -33,7 +33,7 @@ export function AudioControl() {
         onClick={handleToggle}
         aria-pressed={enabled}
         aria-label={enabled ? 'Mute festival soundscape' : 'Enable festival soundscape'}
-        className="inline-flex min-h-[40px] min-w-[32px] items-center justify-center gap-2 sm:gap-2.5 type-meta font-medium text-[#FFF0D6] transition-colors hover:text-[#E8C98D] active:text-[#F2A33A] whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex h-full items-center justify-center gap-2 text-[11px] font-medium tracking-[0.06em] uppercase text-[#EFE2CC] transition-colors hover:text-[#E8C98D] whitespace-nowrap shrink-0 cursor-pointer border-0 bg-transparent"
       >
         <span className="flex h-3.5 w-4 items-end justify-center gap-[2px]" aria-hidden="true">
           <span

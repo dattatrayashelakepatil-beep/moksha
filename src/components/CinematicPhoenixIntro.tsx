@@ -242,11 +242,11 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
           soundEngine.playUiCue('chapter')
           onSkip()
         }}
-        className="pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-30 inline-flex items-center gap-2 rounded-[3px] border border-[#80643B]/55 bg-[#15120D]/90 px-4 sm:px-5 min-h-[44px] text-xs font-semibold tracking-[0.06em] text-[#E4CC96] hover:border-[#B68D45] hover:text-[#CFA85F] transition-colors cursor-pointer whitespace-nowrap shrink-0 will-change-transform"
+        className="moksha-btn-secondary pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-30 h-8 px-3.5 text-[11px] tracking-[0.06em] whitespace-nowrap shrink-0 will-change-transform"
         aria-label="Skip cinematic introduction and enter MOKSHA X"
       >
         <span>Skip Intro</span>
-        <FastForward className="w-3.5 h-3.5 text-[#B68D45] shrink-0" />
+        <FastForward className="w-3.5 h-3.5 text-[#FFC15A] shrink-0" />
       </button>
 
       {/* Stage 1 — Initial Cosmic Cue ("SCROLL TO ENTER" / "THE REBIRTH BEGINS") */}

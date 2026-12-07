@@ -401,10 +401,8 @@ export function RisesFromAshesTouchControls({
             onPointerCancel={handleDiscoverEnd}
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none', pointerEvents: 'auto' }}
-            className={`min-h-[58px] min-w-[132px] px-5 rounded-full border text-xs font-semibold uppercase tracking-[0.22em] transition-transform duration-100 ${
-              renderedDiscoverPressed
-                ? 'scale-95 border-[#FFF0D6] bg-[#e6cc93]/90 text-[#0c0806] shadow-[0_0_28px_rgba(255,212,132,0.65)]'
-                : 'border-[#ffd484]/85 bg-[#1a1109]/82 text-[#FFF0D6] shadow-[0_0_24px_rgba(242,163,58,0.35)]'
+            className={`moksha-btn-primary min-h-[58px] min-w-[132px] px-5 !rounded-full text-xs uppercase tracking-[0.2em] ${
+              renderedDiscoverPressed ? 'translate-y-[2.5px] brightness-95' : ''
             }`}
           >
             Discover
@@ -422,10 +420,8 @@ export function RisesFromAshesTouchControls({
             onPointerCancel={handleDiscoverEnd}
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none', pointerEvents: 'auto' }}
-            className={`min-h-[56px] min-w-[140px] px-5 rounded-full border text-xs font-semibold uppercase tracking-[0.2em] transition-transform duration-100 ${
-              renderedDiscoverPressed
-                ? 'scale-95 border-[#FFF0D6] bg-[#e6cc93]/85 text-[#0c0806]'
-                : 'border-[#e6cc93]/75 bg-[#0e0a07]/82 text-[#FFF0D6]'
+            className={`moksha-btn-secondary min-h-[56px] min-w-[140px] px-5 !rounded-full text-xs uppercase tracking-[0.18em] ${
+              renderedDiscoverPressed ? 'is-active translate-y-[2.5px]' : ''
             }`}
           >
             Resume Flight
@@ -445,10 +441,8 @@ export function RisesFromAshesTouchControls({
             onLostPointerCapture={(e) => releaseAscend(e.pointerId)}
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none', pointerEvents: inputAllowed ? 'auto' : 'none' }}
-            className={`flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border backdrop-blur-[2px] transition-transform duration-100 ${
-              renderedAscendPressed
-                ? 'scale-95 border-[#ffd484] bg-[#e6cc93]/35 text-[#FFF0D6] shadow-[0_0_20px_rgba(242,163,58,0.45)]'
-                : 'border-[#e6cc93]/55 bg-[#0d0906]/68 text-[#e6cc93]'
+            className={`moksha-btn-icon flex h-[62px] w-[62px] flex-col items-center justify-center !rounded-full ${
+              renderedAscendPressed ? 'is-active translate-y-[2.5px]' : ''
             }`}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -457,7 +451,7 @@ export function RisesFromAshesTouchControls({
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
-                fill={renderedAscendPressed ? 'rgba(255,212,132,0.55)' : 'rgba(230,204,147,0.18)'}
+                fill={renderedAscendPressed ? 'rgba(255,193,90,0.65)' : 'rgba(255,240,214,0.18)'}
               />
             </svg>
             <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]">Up</span>
@@ -474,10 +468,8 @@ export function RisesFromAshesTouchControls({
             onLostPointerCapture={(e) => releaseDescend(e.pointerId)}
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none', pointerEvents: inputAllowed ? 'auto' : 'none' }}
-            className={`flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border backdrop-blur-[2px] transition-transform duration-100 ${
-              renderedDescendPressed
-                ? 'scale-95 border-[#ffd484] bg-[#e6cc93]/35 text-[#FFF0D6] shadow-[0_0_20px_rgba(242,163,58,0.45)]'
-                : 'border-[#e6cc93]/55 bg-[#0d0906]/68 text-[#e6cc93]'
+            className={`moksha-btn-icon flex h-[62px] w-[62px] flex-col items-center justify-center !rounded-full ${
+              renderedDescendPressed ? 'is-active translate-y-[2.5px]' : ''
             }`}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -486,7 +478,7 @@ export function RisesFromAshesTouchControls({
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
-                fill={renderedDescendPressed ? 'rgba(255,212,132,0.55)' : 'rgba(230,204,147,0.18)'}
+                fill={renderedDescendPressed ? 'rgba(255,193,90,0.65)' : 'rgba(255,240,214,0.18)'}
               />
             </svg>
             <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]">Down</span>

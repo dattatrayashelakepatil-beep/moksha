@@ -361,11 +361,11 @@ export function CinematicFlightStage({
             soundEngine.playUiCue('chapter')
             onSkip()
           }}
-          className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 rounded-[3px] border border-[#A98743]/55 bg-[#080604]/86 px-3 sm:px-5 min-h-[44px] text-xs font-medium tracking-[0.04em] text-[#E8C98D] hover:border-[#FFC15A] hover:text-[#FFF0D6] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="moksha-btn-secondary pointer-events-auto h-8 px-3.5 text-[11px] tracking-[0.05em] whitespace-nowrap shrink-0"
           aria-label="Skip cinematic flight journey and go directly to the festival website"
         >
           <span>Skip Journey</span>
-          <FastForward className="w-3.5 h-3.5 text-[#E8C98D] shrink-0" />
+          <FastForward className="w-3.5 h-3.5 text-[#FFC15A] shrink-0" />
         </button>
       </div>
 

@@ -4,6 +4,7 @@ import type { FestivalConfigData } from '../config/festivalData'
 import type { SceneId } from '../engine/types'
 import { CHAPTER_INDEX_ITEMS } from '../config/chapters'
 import { soundEngine } from '../engine/SoundEngine'
+import { MokshaButton, MokshaLinkButton } from './ui/MokshaButton'
 
 interface NavbarProps {
   festival: FestivalConfigData
@@ -230,10 +231,10 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
             })}
           </nav>
 
-          {/* Right: Minimal Sound Control (Sound ON/OFF + Master Volume) + Register CTA + Index Trigger */}
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+          {/* Right: Single Sound Control (Sound ON/OFF + Master Volume) + Register CTA + Index Trigger */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div
-              className="flex items-center gap-2 rounded-[3px] border border-[#A98743]/40 bg-[#080604]/80 px-2.5 py-0.5 transition-colors duration-150 hover:border-[#E8C98D]/75"
+              className="moksha-control-shell h-8 gap-1.5 sm:gap-2 px-2 sm:px-2.5"
               data-nav-audio-control="true"
               data-sound-state={soundEnabled ? 'on' : 'off'}
             >
@@ -242,22 +243,22 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
                 onClick={() => void soundEngine.toggle()}
                 aria-pressed={soundEnabled}
                 aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Off — click to enable sound'}
-                className="inline-flex min-h-[38px] items-center justify-center gap-2 type-meta font-medium text-[#FFF0D6] hover:text-[#E8C98D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex h-full items-center justify-center gap-1.5 text-[11px] font-medium tracking-[0.06em] uppercase text-[#EFE2CC] hover:text-[#E8C98D] transition-colors whitespace-nowrap shrink-0 cursor-pointer border-0 bg-transparent"
               >
-                <span className="flex h-3.5 w-3.5 items-end justify-center gap-[2px]" aria-hidden="true">
+                <span className="flex h-3 w-3.5 items-end justify-center gap-[2px]" aria-hidden="true">
                   <span
                     className={`w-[2px] rounded-full transition-all duration-300 ${
-                      soundEnabled ? 'audio-bar-1 bg-[#F2A33A] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
+                      soundEnabled ? 'audio-bar-1 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
                     }`}
                   />
                   <span
                     className={`w-[2px] rounded-full transition-all duration-300 ${
-                      soundEnabled ? 'audio-bar-2 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/50 h-[7px]'
+                      soundEnabled ? 'audio-bar-2 bg-[#FFF0D6] h-full' : 'bg-[#D8C5A5]/50 h-[7px]'
                     }`}
                   />
                   <span
                     className={`w-[2px] rounded-full transition-all duration-300 ${
-                      soundEnabled ? 'audio-bar-3 bg-[#F2A33A] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
+                      soundEnabled ? 'audio-bar-3 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
                     }`}
                   />
                 </span>
@@ -273,35 +274,38 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
                   value={volume}
                   onChange={(e) => soundEngine.setVolume(Number(e.target.value))}
                   aria-label="Master volume"
-                  className="h-1 w-14 sm:w-16 cursor-pointer appearance-none rounded-full bg-[#A98743]/35 accent-[#E8C98D]"
+                  className="h-1 w-12 sm:w-14 cursor-pointer appearance-none rounded-full bg-[#A98743]/35 accent-[#D4AC61]"
                 />
               )}
             </div>
 
-            <a
+            <MokshaLinkButton
               href={festival.links.registerUrl}
+              variant="primary"
+              size="sm"
               onClick={(e) => {
                 if (festival.links.registerUrl.startsWith('#')) {
                   e.preventDefault()
                   handleLink('excited')
                 }
               }}
-              className="btn-primary-gold rounded-[3px] px-3 sm:px-5 py-2 text-xs sm:text-sm font-bold tracking-[0.02em] min-h-[42px] whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
             >
               <span>Register</span>
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-            </a>
+              <ArrowUpRight className="w-3 h-3 shrink-0" />
+            </MokshaLinkButton>
 
-            <button
-              type="button"
+            <MokshaButton
+              variant="secondary"
+              size="sm"
               onClick={() => setMenuOpen(true)}
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#D8C5A5] hover:text-[#FFF0D6] transition-colors duration-150 min-h-[44px] min-w-[44px] justify-center cursor-pointer shrink-0 whitespace-nowrap"
+              className="w-8 sm:w-auto px-0 sm:px-3 shrink-0 whitespace-nowrap"
               aria-label="Open full chapter index"
               aria-expanded={menuOpen}
             >
-              <Menu className="w-4 h-4 shrink-0 text-[#F2A33A]" />
+              <Menu className="w-3.5 h-3.5 shrink-0 text-[#E8C98D]" />
               <span className="hidden sm:inline">Index</span>
-            </button>
+            </MokshaButton>
           </div>
         </div>
       </header>
@@ -321,15 +325,16 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
             <span className="font-display text-xl sm:text-2xl font-medium tracking-[0.12em] text-[#FFF0D6] whitespace-nowrap">
               MOKSHA <span className="text-gold">{festival.edition.roman}</span>
             </span>
-            <button
-              type="button"
+            <MokshaButton
+              variant="secondary"
+              size="sm"
               onClick={() => setMenuOpen(false)}
-              className="inline-flex items-center gap-2 text-sm font-medium text-[#D8C5A5] hover:text-[#FFF0D6] min-h-[44px] px-3 cursor-pointer shrink-0 transition-colors"
+              className="shrink-0"
               aria-label="Close chapter index"
             >
               <span>Close</span>
-              <X className="w-5 h-5 text-[#E8C98D]" />
-            </button>
+              <X className="w-4 h-4 text-[#FFC15A]" />
+            </MokshaButton>
           </div>
 
           <nav className="relative z-10 max-w-6xl mx-auto w-full my-auto py-8">
