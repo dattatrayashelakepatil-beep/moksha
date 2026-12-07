@@ -273,6 +273,11 @@ export class PhoenixEngine {
   private coreFireLight: THREE.PointLight | null = null
   private ashesWorld: RisesFromAshesWorld | null = null
   private ashesIntroActive = false
+  private ashesMobileQuality = false
+  private ashesIntroElapsed = 0
+  private ashesSlowFpsStreak = 0
+  private ashesContextLostExit: (() => void) | null = null
+  private ashesPerformanceFallback: (() => void) | null = null
   private readonly ashesFog = new THREE.FogExp2('#090706', 0.0155)
   private tmpChestWorld = new THREE.Vector3()
   private hasPrevPhoenixPos = false
@@ -494,18 +499,28 @@ export class PhoenixEngine {
     return this.viewportTier === 'mobile'
   }
 
+  private get isTouchDevice(): boolean {
+    if (typeof window === 'undefined') return false
+    return (
+      window.matchMedia('(pointer: coarse)').matches ||
+      (navigator.maxTouchPoints ?? 0) > 0 && window.innerWidth <= 1024
+    )
+  }
+
   /**
-   * Intelligent DPR ceiling: keeps Retina/HiDPI visuals crisp while preventing
-   * wasteful 4x fragment overdraw on 4K/HiDPI displays so 60 FPS stays rock-solid.
+   * Intelligent DPR ceiling: keeps Retina/HiDPI visuals crisp while capping phones/tablets
+   * at 1.25x so mobile GPUs sustain 60 FPS without fragment fill-rate stalls.
    */
   private resolveDprCap(tier: QualityTier): number {
     if (this.isSoftwareGl) return 1.0
     if (tier === 'performance') return 1.0
+    const mobileCap = this.isMobile || this.isTouchDevice
     if (tier === 'balanced') {
-      return this.viewportTier === 'mobile' ? 1.15 : 1.25
+      return mobileCap ? 1.15 : 1.25
     }
-    // High tier: 1.5x on desktop (56% of 2.0x fill cost with sharp MSAA), 1.35 tablet, 1.25 mobile
-    return this.viewportTier === 'desktop' ? 1.5 : this.viewportTier === 'tablet' ? 1.35 : 1.25
+    if (mobileCap) return 1.25
+    // High tier: 1.5x on desktop (56% of 2.0x fill cost with sharp MSAA), 1.25 on mobile/tablet
+    return this.viewportTier === 'desktop' ? 1.5 : 1.25
   }
 
   private initRenderer(): void {
@@ -637,6 +652,11 @@ export class PhoenixEngine {
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault()
+    if (this.ashesIntroActive) {
+      const exitCb = this.ashesContextLostExit
+      this.stopRisesFromAshesIntro()
+      exitCb?.()
+    }
     this.pause()
     this.assetStatus = 'fallback'
     this.onFallback()
@@ -1332,14 +1352,34 @@ export class PhoenixEngine {
     this.emberRelics?.setRelicReveal(cardId, ratio, stroke)
   }
 
-  public startRisesFromAshesIntro(callbacks: RisesFromAshesCallbacks = {}): void {
+  public startRisesFromAshesIntro(
+    callbacks: RisesFromAshesCallbacks & { onPerformanceFallback?: () => void } = {}
+  ): void {
     if (this.isDisposed) return
     if (this.ashesWorld) {
       this.scene.remove(this.ashesWorld.root)
       this.ashesWorld.dispose()
       this.ashesWorld = null
     }
-    this.ashesWorld = new RisesFromAshesWorld(callbacks)
+    this.ashesContextLostExit = callbacks.onPortalComplete ?? null
+    this.ashesPerformanceFallback = callbacks.onPerformanceFallback ?? null
+    this.ashesMobileQuality = Boolean(
+      callbacks.isMobileQuality ?? (this.isMobile || this.isTouchDevice)
+    )
+    this.ashesIntroElapsed = 0
+    this.ashesSlowFpsStreak = 0
+
+    // Enforce mobile pixel ratio ceiling (<= 1.25) while intro is running
+    if (this.ashesMobileQuality && this.renderer) {
+      const mobileDpr = Math.min(window.devicePixelRatio || 1, 1.25)
+      this.renderer.setPixelRatio(mobileDpr)
+    }
+
+    this.ashesWorld = new RisesFromAshesWorld({
+      ...callbacks,
+      isSoftwareGl: this.isSoftwareGl,
+      isMobileQuality: this.ashesMobileQuality,
+    })
     this.scene.add(this.ashesWorld.root)
     this.ashesIntroActive = true
     this.inJourneyZone = false
@@ -1354,7 +1394,8 @@ export class PhoenixEngine {
 
     this.scene.fog = this.ashesFog
     this.scene.background = this.ashesFog.color
-    this.camera.far = 520
+    this.camera.near = 0.35
+    this.camera.far = 420
     this.camera.updateProjectionMatrix()
     this.gltfClipOverride = null
   }
@@ -1367,6 +1408,66 @@ export class PhoenixEngine {
     this.ashesWorld?.enterFreeFlight()
   }
 
+  public setRisesFromAshesPaused(paused: boolean): void {
+    this.ashesWorld?.setPaused(paused)
+  }
+
+  public setRisesFromAshesTouchJoystick(thrust: number, brake: number, turn: number): void {
+    this.ashesWorld?.setTouchJoystick(thrust, brake, turn)
+  }
+
+  public setRisesFromAshesTouchAscend(pressed: boolean): void {
+    this.ashesWorld?.setTouchAscend(pressed)
+  }
+
+  public setRisesFromAshesTouchDescend(pressed: boolean): void {
+    this.ashesWorld?.setTouchDescend(pressed)
+  }
+
+  public triggerRisesFromAshesInteract(): void {
+    this.ashesWorld?.triggerTouchInteract()
+  }
+
+  public clearRisesFromAshesTouchInputs(): void {
+    this.ashesWorld?.clearTouchInputs()
+  }
+
+  public jumpRisesFromAshesToCheckpoint(): void {
+    this.ashesWorld?.jumpToCheckpoint(false)
+  }
+
+  public debugRisesFromAshesDiscoverNext(): void {
+    if (!import.meta.env.DEV) return
+    this.ashesWorld?.debugDiscoverNext()
+  }
+
+  public debugRisesFromAshesJumpState(
+    target:
+      | 'INTRO_DARKNESS'
+      | 'FREE_FLIGHT'
+      | 'TUNNEL_APPROACH'
+      | 'TUNNEL_MANUAL'
+      | 'TUNNEL_AUTOPILOT'
+      | 'PORTAL_TRANSITION'
+  ): void {
+    if (!import.meta.env.DEV) return
+    this.ashesWorld?.debugJumpToState(target)
+  }
+
+  public getRisesFromAshesPerfStats(): {
+    fps: number
+    drawCalls: number
+    triangles: number
+    pixelRatio: number
+  } {
+    return {
+      fps: this.fpsEstimate,
+      drawCalls: this.renderer?.info.render.calls ?? 0,
+      triangles: this.renderer?.info.render.triangles ?? 0,
+      pixelRatio: this.renderer?.getPixelRatio() ?? 1,
+    }
+  }
+
   public getRisesFromAshesTelemetry(): RisesFromAshesSnapshot | null {
     return this.ashesWorld?.getTelemetry() ?? null
   }
@@ -1374,6 +1475,11 @@ export class PhoenixEngine {
   public stopRisesFromAshesIntro(): void {
     if (!this.ashesIntroActive && !this.ashesWorld) return
     this.ashesIntroActive = false
+    this.ashesMobileQuality = false
+    this.ashesIntroElapsed = 0
+    this.ashesSlowFpsStreak = 0
+    this.ashesContextLostExit = null
+    this.ashesPerformanceFallback = null
     if (this.ashesWorld) {
       this.scene.remove(this.ashesWorld.root)
       this.ashesWorld.dispose()
@@ -1425,6 +1531,7 @@ export class PhoenixEngine {
       cameraLookAt: [...heroComp.cameraLookAt],
     }
 
+    this.camera.near = 0.1
     this.camera.far = 260
     this.camera.fov = heroComp.cameraFov
     this.camera.position.set(...heroComp.cameraPos)
@@ -2096,44 +2203,49 @@ export class PhoenixEngine {
           this.camera.lookAt(frame.cameraLookAt)
           this.camera.updateMatrixWorld()
 
-          // Sync real Phoenix GLB (or procedural fallback) + GPU assembly + fire aura
-          const dissolve = 1.0 - frame.phoenixOpacity
-          const showParticles = frame.assemblyProgress > 0.01 && frame.phoenixOpacity < 0.98
-          const meshVisible = frame.phoenixOpacity > 0.015
+          // Sync real Phoenix GLB (or procedural fallback) + ONE unified Mode 2 GPU Ash-to-Phoenix system
+          const dissolve = frame.ashDissolve
+          const showParticles = frame.assemblyVisibility > 0.008 && frame.assemblyHandoff < 0.995
+          const meshVisible = dissolve < 0.992
 
           if (this.gltfGroup) {
+            const effectiveScale = frame.phoenixScale * (this.config.gltf.scale || 1)
             this.gltfGroup.visible = meshVisible || showParticles
             this.gltfGroup.position.copy(frame.phoenixPosition)
             this.gltfGroup.quaternion.copy(frame.phoenixQuaternion)
-            this.gltfGroup.scale.setScalar(frame.phoenixScale * (this.config.gltf.scale || 1))
+            this.gltfGroup.scale.setScalar(effectiveScale)
             this.gltfGroup.updateMatrixWorld(true)
 
             if (this.gltfModelRoot) {
               this.gltfModelRoot.visible = meshVisible
             }
 
+            // Noise dissolve with glowing orange-gold ember edge (never an opacity pop!)
             this.gltfBurnUniforms.uDissolve.value = dissolve
             this.gltfBurnUniforms.uDissolveMode.value = 1.0
-            this.gltfBurnUniforms.uAwakenGlow.value = 0.2 + frame.awakenGlow * 0.95
+            this.gltfBurnUniforms.uAwakenGlow.value = 0.25 + frame.awakenGlow * 0.9
             this.gltfBurnUniforms.uEntryEnergy.value = frame.portalLightVeil * 0.65
             this.gltfBurnUniforms.uTime.value = t
             this.gltfBurnUniforms.uFireIntensity.value = frame.fireIntensity
-            this.gltfBurnUniforms.uWingEnergy.value = frame.fireIntensity * 0.7
+            this.gltfBurnUniforms.uWingEnergy.value = frame.fireIntensity * 0.72
 
+            // Ground rubble anchor in gltfGroup local space so particles stay rooted in the floor rubble
+            const groundYOffset =
+              -(frame.phoenixPosition.y / Math.max(effectiveScale, 0.1)) - this.gltfBaseOffset.y
             this.particleAssembly?.update(
               t,
               frame.assemblyProgress,
-              showParticles ? 1.0 - THREE.MathUtils.smoothstep(frame.phoenixOpacity, 0.55, 0.98) : 0.0,
-              THREE.MathUtils.smoothstep(frame.phoenixOpacity, 0.35, 0.95),
-              0.0
+              frame.assemblyVisibility,
+              frame.assemblyHandoff,
+              2.0,
+              groundYOffset
             )
 
-            // Switch skeletal clip cleanly between Wing-Spread ('Call') and Aerial ('Fly')
+            // Smooth skeletal transition: 'Glide' formation pose -> gentle 'Fly' lift-off -> 'Call' at portal
             if (this.gltfMixer && this.gltfActions.size > 0) {
-              const desiredClip = frame.useWingSpreadClip
-                ? this.gltfActions.has('Call')
-                  ? 'Call'
-                  : 'Glide'
+              const requestedClip = frame.wingClipMode
+              const desiredClip = this.gltfActions.has(requestedClip)
+                ? requestedClip
                 : this.gltfActions.has('Fly')
                   ? 'Fly'
                   : 'Glide'
@@ -2149,7 +2261,7 @@ export class PhoenixEngine {
                   nextAction.setEffectiveWeight(1)
                   nextAction.play()
                   if (prevAction && prevAction !== nextAction) {
-                    prevAction.crossFadeTo(nextAction, 0.55, true)
+                    prevAction.crossFadeTo(nextAction, 0.72, true)
                   }
                   this.gltfActiveClip = desiredClip
                 }
@@ -2203,7 +2315,8 @@ export class PhoenixEngine {
             })
           }
 
-          if (this.bloomActive && this.composer) {
+          // Skip heavy post-processing bloom on mobile during the 3D intro to hold 60 FPS cleanly
+          if (this.bloomActive && this.composer && !this.ashesMobileQuality) {
             try {
               this.composer.render()
             } catch {
@@ -2214,12 +2327,33 @@ export class PhoenixEngine {
             this.renderer.render(this.scene, this.camera)
           }
 
+          this.ashesIntroElapsed += dt
           this.frameCounter++
           const now = performance.now()
           if (now - this.fpsWindowStart > 1000) {
             this.fpsEstimate = Math.round((this.frameCounter * 1000) / (now - this.fpsWindowStart))
             this.frameCounter = 0
             this.fpsWindowStart = now
+            this.adaptQualityForFps(this.fpsEstimate)
+
+            // Guard against genuinely too-slow real hardware (<20 fps sustained after warmup)
+            if (
+              !this.isSoftwareGl &&
+              !document.hidden &&
+              this.ashesIntroElapsed > 3.5 &&
+              this.fpsEstimate > 0 &&
+              this.fpsEstimate < 20
+            ) {
+              this.ashesSlowFpsStreak++
+              if (this.ashesSlowFpsStreak >= 4) {
+                const fallbackCb = this.ashesPerformanceFallback
+                this.stopRisesFromAshesIntro()
+                fallbackCb?.()
+                return
+              }
+            } else {
+              this.ashesSlowFpsStreak = 0
+            }
           }
 
           if (this.isSoftwareGl) {

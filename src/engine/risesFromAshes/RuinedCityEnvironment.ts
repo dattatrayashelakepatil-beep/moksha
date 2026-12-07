@@ -1,5 +1,10 @@
 import * as THREE from 'three'
-import { RUINED_BUILDING_OBSTACLES, TUNNEL_CONSTANTS } from './risesFromAshesLogic'
+import {
+  RUINED_BUILDING_OBSTACLES,
+  TUNNEL_CONSTANTS,
+  WORLD_BOUNDS,
+  type BuildingObstacleDef,
+} from './risesFromAshesLogic'
 
 function seededRandom(seed: number): () => number {
   let s = seed >>> 0
@@ -9,26 +14,118 @@ function seededRandom(seed: number): () => number {
   }
 }
 
+/**
+ * Generates a lightweight procedural weathered concrete, masonry, soot & crack CanvasTexture
+ * once on startup (zero network cost, crisp architectural texture without plain flat boxes).
+ */
+function createWeatheredRuinTexture(variant: 'concrete' | 'brick'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const rng = seededRandom(variant === 'concrete' ? 44109 : 88217)
+    ctx.fillStyle = variant === 'concrete' ? '#241e19' : '#261c17'
+    ctx.fillRect(0, 0, 256, 256)
+
+    // Masonry / concrete panel joints
+    if (variant === 'brick') {
+      ctx.strokeStyle = 'rgba(10, 8, 7, 0.55)'
+      ctx.lineWidth = 1.5
+      for (let y = 0; y < 256; y += 16) {
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(256, y)
+        ctx.stroke()
+        const offset = (y / 16) % 2 === 0 ? 0 : 16
+        for (let x = offset; x < 256; x += 32) {
+          ctx.beginPath()
+          ctx.moveTo(x, y)
+          ctx.lineTo(x, y + 16)
+          ctx.stroke()
+        }
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(12, 9, 8, 0.4)'
+      ctx.lineWidth = 2
+      for (let y = 0; y < 256; y += 48) {
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(256, y)
+        ctx.stroke()
+      }
+    }
+
+    // Soot streaks & weathered patches
+    for (let i = 0; i < 65; i++) {
+      const gx = rng() * 256
+      const gy = rng() * 256
+      const r = 10 + rng() * 34
+      const grad = ctx.createRadialGradient(gx, gy, 1, gx, gy, r)
+      const isDark = rng() > 0.35
+      grad.addColorStop(0, isDark ? 'rgba(8, 6, 5, 0.38)' : 'rgba(66, 55, 45, 0.22)')
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = grad
+      ctx.fillRect(gx - r, gy - r, r * 2, r * 2)
+    }
+
+    // Vertical soot staining from broken rooflines
+    const topSoot = ctx.createLinearGradient(0, 0, 0, 120)
+    topSoot.addColorStop(0, 'rgba(5, 4, 4, 0.62)')
+    topSoot.addColorStop(1, 'rgba(5, 4, 4, 0)')
+    ctx.fillStyle = topSoot
+    ctx.fillRect(0, 0, 256, 120)
+
+    // Jagged fracture cracks
+    ctx.strokeStyle = 'rgba(6, 5, 4, 0.72)'
+    ctx.lineWidth = 1.4
+    for (let c = 0; c < 12; c++) {
+      let cx = rng() * 256
+      let cy = rng() * 256
+      ctx.beginPath()
+      ctx.moveTo(cx, cy)
+      for (let seg = 0; seg < 6; seg++) {
+        cx += (rng() - 0.5) * 26
+        cy += (rng() - 0.35) * 24
+        ctx.lineTo(cx, cy)
+      }
+      ctx.stroke()
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(2, 3)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
 export class RuinedCityEnvironment {
   public readonly group = new THREE.Group()
 
   private readonly groundMat: THREE.ShaderMaterial
   private readonly ashMat: THREE.ShaderMaterial
   private readonly smokeMat: THREE.ShaderMaterial
+  private readonly boundaryCurtainMat: THREE.ShaderMaterial
   private readonly cityAmbient: THREE.HemisphereLight
   private readonly ruinMoonLight: THREE.DirectionalLight
   private readonly renewalSunLight: THREE.DirectionalLight
   private readonly centralEmberLight: THREE.PointLight
+  private readonly interiorEmberLights: THREE.PointLight[] = []
 
   private readonly geometries: THREE.BufferGeometry[] = []
   private readonly materials: THREE.Material[] = []
+  private readonly textures: THREE.Texture[] = []
 
-  constructor() {
+  constructor(isSoftwareGl = false, isMobileQuality = false) {
     this.group.name = 'RisesFromAshes_RuinedCity'
     const rng = seededRandom(108941)
+    const lowBudget = isSoftwareGl || isMobileQuality
 
     // 1. Scarred obsidian ground with smoldering ember fissures
-    const groundGeo = new THREE.PlaneGeometry(340, 340, 48, 48)
+    const groundSegs = lowBudget ? 28 : 48
+    const groundGeo = new THREE.PlaneGeometry(360, 360, groundSegs, groundSegs)
     groundGeo.rotateX(-Math.PI / 2)
     const posAttr = groundGeo.attributes.position as THREE.BufferAttribute
     for (let i = 0; i < posAttr.count; i++) {
@@ -39,9 +136,8 @@ export class RuinedCityEnvironment {
       const undulation =
         Math.sin(gx * 0.055) * Math.cos(gz * 0.055) * 0.65 +
         Math.sin(gx * 0.14 + gz * 0.09) * 0.28
-      // Keep central plaza and north tunnel corridor relatively level
       const corridorFlat = gz < -48 && Math.abs(gx) < 20 ? 0.15 : 1.0
-      const edgeRise = Math.pow(Math.max(0, basin - 0.62), 2) * 14.0 * corridorFlat
+      const edgeRise = Math.pow(Math.max(0, basin - 0.64), 2) * 14.0 * corridorFlat
       posAttr.setY(i, undulation * Math.min(1, dist / 24) * corridorFlat + edgeRise)
     }
     groundGeo.computeVertexNormals()
@@ -50,7 +146,7 @@ export class RuinedCityEnvironment {
     this.groundMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uEmberGlow: { value: 0.12 },
+        uEmberGlow: { value: 0.24 },
         uRenewal: { value: 0.0 },
       },
       vertexShader: /* glsl */ `
@@ -92,26 +188,22 @@ export class RuinedCityEnvironment {
           float n1 = noise(uv);
           float n2 = noise(uv * 2.6 + vec2(3.1, -1.7));
           float cracks = abs(n1 - 0.5) * 2.0;
-          float fissure = smoothstep(0.065, 0.0, cracks) * smoothstep(92.0, 16.0, length(vWorldPos.xz));
+          float fissure = smoothstep(0.06, 0.0, cracks) * smoothstep(90.0, 14.0, length(vWorldPos.xz));
 
-          // Charred volcanic basalt & ash strata
-          vec3 darkBasalt = vec3(0.055, 0.045, 0.038);
-          vec3 ashDust = vec3(0.115, 0.095, 0.08);
+          vec3 darkBasalt = vec3(0.06, 0.048, 0.04);
+          vec3 ashDust = vec3(0.125, 0.102, 0.086);
           vec3 baseCol = mix(darkBasalt, ashDust, n2 * 0.65);
 
-          // Restrained warm renewal illumination on ground ridges
           vec3 sunDir = normalize(vec3(0.35, 0.72, -0.55));
           float diff = max(dot(normalize(vNormal), sunDir), 0.0);
-          baseCol += vec3(0.14, 0.085, 0.04) * diff * (0.22 + uRenewal * 0.78);
+          baseCol += vec3(0.14, 0.085, 0.04) * diff * (0.24 + uRenewal * 0.76);
 
-          // Smoldering ember cracks
           float pulse = 0.72 + 0.28 * sin(uTime * 1.45 + vWorldPos.x * 0.25 + vWorldPos.z * 0.22);
-          vec3 emberCol = mix(vec3(0.75, 0.22, 0.04), vec3(1.0, 0.58, 0.16), uRenewal);
-          baseCol += emberCol * fissure * uEmberGlow * pulse * 1.15;
+          vec3 emberCol = mix(vec3(0.78, 0.24, 0.04), vec3(1.0, 0.58, 0.16), uRenewal);
+          baseCol += emberCol * fissure * uEmberGlow * pulse * 1.1;
 
-          // Distance atmospheric fade
-          float distFade = smoothstep(145.0, 40.0, length(vWorldPos.xz));
-          vec3 horizonCol = mix(vec3(0.042, 0.032, 0.028), vec3(0.11, 0.072, 0.044), uRenewal);
+          float distFade = smoothstep(148.0, 42.0, length(vWorldPos.xz));
+          vec3 horizonCol = mix(vec3(0.062, 0.047, 0.036), vec3(0.115, 0.076, 0.046), uRenewal);
           vec3 finalCol = mix(horizonCol, baseCol, distFade);
 
           gl_FragColor = vec4(finalCol, 1.0);
@@ -121,157 +213,205 @@ export class RuinedCityEnvironment {
     this.materials.push(this.groundMat)
 
     const groundMesh = new THREE.Mesh(groundGeo, this.groundMat)
-    groundMesh.receiveShadow = false
     this.group.add(groundMesh)
 
-    // 2. Shared architectural materials (dark charred concrete, soot masonry, rusted rebar)
+    // 2. Shared textured architectural materials (concrete, charred brick, steel girders, dark window voids)
+    const concreteTex = createWeatheredRuinTexture('concrete')
+    const brickTex = createWeatheredRuinTexture('brick')
+    this.textures.push(concreteTex, brickTex)
+
     const concreteMat = new THREE.MeshStandardMaterial({
-      color: '#1c1713',
+      color: '#463b33',
+      map: concreteTex,
       roughness: 0.92,
       metalness: 0.06,
     })
+    const brickMat = new THREE.MeshStandardMaterial({
+      color: '#3c2e26',
+      map: brickTex,
+      roughness: 0.94,
+      metalness: 0.05,
+    })
     const charredMat = new THREE.MeshStandardMaterial({
-      color: '#13100d',
+      color: '#1b1612',
       roughness: 0.96,
       metalness: 0.08,
     })
     const windowVoidMat = new THREE.MeshStandardMaterial({
       color: '#070605',
-      roughness: 0.95,
-      metalness: 0.02,
+      roughness: 0.98,
+      metalness: 0.0,
     })
-    const rebarMat = new THREE.MeshStandardMaterial({
-      color: '#2d1c14',
-      roughness: 0.78,
-      metalness: 0.55,
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: '#2e2018',
+      roughness: 0.72,
+      metalness: 0.62,
     })
-    this.materials.push(concreteMat, charredMat, windowVoidMat, rebarMat)
+    const emberCoreMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d24',
+      transparent: true,
+      opacity: 0.68,
+    })
+    this.materials.push(concreteMat, brickMat, charredMat, windowVoidMat, steelMat, emberCoreMat)
 
+    // Shared unit primitive geometries (minimizes draw calls & memory)
     const unitBox = new THREE.BoxGeometry(1, 1, 1)
-    const rebarGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 5)
-    this.geometries.push(unitBox, rebarGeo)
+    const unitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10)
+    const domeGeo = new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 1.45, 0, Math.PI * 0.56)
+    const archGeo = new THREE.TorusGeometry(1, 0.24, 8, 16, Math.PI)
+    const rebarGeo = new THREE.CylinderGeometry(0.06, 0.06, 1, 5)
+    const rubbleGeo = new THREE.DodecahedronGeometry(1, 0)
+    this.geometries.push(unitBox, unitCyl, domeGeo, archGeo, rebarGeo, rubbleGeo)
 
-    // 3. Authoritative ruined buildings matching RUINED_BUILDING_OBSTACLES
+    // 3. Layer 1 — Detailed Modular Ruins (all 6 Distinct Archetypes batched into shared InstancedMeshes!)
+    const buckets: Record<string, THREE.Matrix4[]> = {
+      concreteBox: [],
+      brickBox: [],
+      charredBox: [],
+      windowVoidBox: [],
+      steelBox: [],
+      concreteCyl: [],
+      brickCyl: [],
+      rebar: [],
+      arch: [],
+      dome: [],
+      rubbleCharred: [],
+      emberCore: [],
+    }
+    const maxInteriorLights = lowBudget ? 2 : 4
     for (let i = 0; i < RUINED_BUILDING_OBSTACLES.length; i++) {
       const b = RUINED_BUILDING_OBSTACLES[i]
-      const buildingGroup = new THREE.Group()
-      buildingGroup.position.set(b.x, 0, b.z)
-      buildingGroup.rotation.y = b.rotationY
-
-      const width = b.halfWidth * 2
-      const depth = b.halfDepth * 2
-      const mainH = b.height * 0.78
-
-      // Main weathered monolith body
-      const body = new THREE.Mesh(unitBox, concreteMat)
-      body.scale.set(width, mainH, depth)
-      body.position.y = mainH * 0.5
-      buildingGroup.add(body)
-
-      // Stepped charred plinth / buttress base
-      const plinth = new THREE.Mesh(unitBox, charredMat)
-      plinth.scale.set(width + 1.1, Math.min(3.8, b.height * 0.2), depth + 1.1)
-      plinth.position.y = plinth.scale.y * 0.5
-      buildingGroup.add(plinth)
-
-      // Jagged fractured upper crown segments (asymmetric ruined silhouette)
-      const crownCount = 3 + (i % 2)
-      for (let c = 0; c < crownCount; c++) {
-        const fracW = width * (0.28 + rng() * 0.34)
-        const fracD = depth * (0.28 + rng() * 0.34)
-        const fracH = b.height * (0.14 + rng() * 0.24)
-        const crown = new THREE.Mesh(unitBox, c % 2 === 0 ? concreteMat : charredMat)
-        crown.scale.set(fracW, fracH, fracD)
-        crown.position.set(
-          (rng() - 0.5) * (width - fracW),
-          mainH + fracH * 0.45,
-          (rng() - 0.5) * (depth - fracD)
-        )
-        buildingGroup.add(crown)
-      }
-
-      // Tilted collapsed floor slab resting along top fracture
-      const slab = new THREE.Mesh(unitBox, charredMat)
-      slab.scale.set(width * 0.62, 0.55, depth * 0.58)
-      slab.position.set((rng() - 0.5) * width * 0.25, mainH + 0.8, (rng() - 0.5) * depth * 0.25)
-      slab.rotation.set((rng() - 0.5) * 0.55, rng() * 0.5, (rng() - 0.5) * 0.65)
-      buildingGroup.add(slab)
-
-      // Hollow dark window bays across visible faces
-      const floors = Math.max(2, Math.floor(mainH / 4.2))
-      for (let f = 1; f < floors; f++) {
-        const wy = f * 3.8
-        const winFront = new THREE.Mesh(unitBox, windowVoidMat)
-        winFront.scale.set(width * 0.64, 1.55, depth + 0.14)
-        winFront.position.y = wy
-        buildingGroup.add(winFront)
-
-        const winSide = new THREE.Mesh(unitBox, windowVoidMat)
-        winSide.scale.set(width + 0.14, 1.55, depth * 0.58)
-        winSide.position.y = wy
-        buildingGroup.add(winSide)
-      }
-
-      // Jutting exposed steel rebar rods on fractured roofline
-      for (let r = 0; r < 5; r++) {
-        const rodH = 1.6 + rng() * 2.4
-        const rod = new THREE.Mesh(rebarGeo, rebarMat)
-        rod.scale.set(1, rodH, 1)
-        rod.position.set(
-          (rng() - 0.5) * width * 0.72,
-          mainH + rodH * 0.42,
-          (rng() - 0.5) * depth * 0.72
-        )
-        rod.rotation.set((rng() - 0.5) * 0.42, 0, (rng() - 0.5) * 0.42)
-        buildingGroup.add(rod)
-      }
-
-      this.group.add(buildingGroup)
+      this.collectModularRuinInstances(b, rng, buckets, maxInteriorLights)
     }
 
-    // 4. Broken viaduct arches framing the northern basin approach toward the tunnel
-    const archGroup = new THREE.Group()
-    const archZPositions = [-40, -58]
-    for (let a = 0; a < archZPositions.length; a++) {
-      const az = archZPositions[a]
-      const span = 18.5
-      for (const side of [-1, 1]) {
-        const pier = new THREE.Mesh(unitBox, charredMat)
-        pier.scale.set(3.2, 16.5, 3.6)
-        pier.position.set(side * span, 8.25, az)
-        archGroup.add(pier)
-
-        const stub = new THREE.Mesh(unitBox, concreteMat)
-        stub.scale.set(7.4, 2.2, 3.0)
-        stub.position.set(side * (span - 3.6), 16.2, az)
-        stub.rotation.z = side * -0.14
-        archGroup.add(stub)
+    const bucketDefs: Array<[keyof typeof buckets, THREE.BufferGeometry, THREE.Material]> = [
+      ['concreteBox', unitBox, concreteMat],
+      ['brickBox', unitBox, brickMat],
+      ['charredBox', unitBox, charredMat],
+      ['windowVoidBox', unitBox, windowVoidMat],
+      ['steelBox', unitBox, steelMat],
+      ['concreteCyl', unitCyl, concreteMat],
+      ['brickCyl', unitCyl, brickMat],
+      ['rebar', rebarGeo, steelMat],
+      ['arch', archGeo, concreteMat],
+      ['dome', domeGeo, concreteMat],
+      ['rubbleCharred', rubbleGeo, charredMat],
+      ['emberCore', rubbleGeo, emberCoreMat],
+    ]
+    for (const [key, geo, mat] of bucketDefs) {
+      const matrices = buckets[key]
+      if (matrices.length === 0) continue
+      const inst = new THREE.InstancedMesh(geo, mat, matrices.length)
+      for (let i = 0; i < matrices.length; i++) {
+        inst.setMatrixAt(i, matrices[i])
       }
+      inst.instanceMatrix.needsUpdate = true
+      this.group.add(inst)
     }
-    this.group.add(archGroup)
 
-    // 5. Outer ruined skyline silhouette ring (InstancedMesh, lean & atmospheric)
-    const skylineCount = 28
-    const skylineInst = new THREE.InstancedMesh(unitBox, charredMat, skylineCount)
+    // 4. Layer 2 — Medium-Detail Mid-Ring Ruined Blocks + Fixed Boundary Perimeter Wall (InstancedMesh)
     const dummy = new THREE.Object3D()
-    for (let i = 0; i < skylineCount; i++) {
-      const angle = (i / skylineCount) * Math.PI * 2 + (rng() - 0.5) * 0.14
-      // Keep north tunnel exit clear
+    const wallSegments = lowBudget ? 28 : 44
+    const boundaryWallInst = new THREE.InstancedMesh(unitBox, charredMat, wallSegments)
+    for (let i = 0; i < wallSegments; i++) {
+      const angle = (i / wallSegments) * Math.PI * 2
       const nx = Math.sin(angle)
       const nz = -Math.cos(angle)
-      if (nz < -0.78 && Math.abs(nx) < 0.34) {
+      // Leave clean opening around the North Tunnel Gateway (z < -75, |x| < 16)
+      if (nz < -0.92 && Math.abs(nx) < 0.24) {
+        dummy.position.set(0, -30, 0)
         dummy.scale.set(0.01, 0.01, 0.01)
-        dummy.position.set(0, -20, 0)
+        dummy.updateMatrix()
+        boundaryWallInst.setMatrixAt(i, dummy.matrix)
+        continue
+      }
+      const r = WORLD_BOUNDS.boundaryRadius + 2.2
+      const h = 6.5 + rng() * 11.5
+      const w = 11.5 + rng() * 4.0
+      const d = 2.6 + rng() * 1.8
+      dummy.position.set(nx * r, h * 0.5 - 0.8, nz * r)
+      dummy.rotation.set((rng() - 0.5) * 0.08, -angle, (rng() - 0.5) * 0.12)
+      dummy.scale.set(w, h, d)
+      dummy.updateMatrix()
+      boundaryWallInst.setMatrixAt(i, dummy.matrix)
+    }
+    boundaryWallInst.instanceMatrix.needsUpdate = true
+    this.group.add(boundaryWallInst)
+
+    // 5. Visible Amber Ash Curtain around the fixed world boundary (fades in smoothly as player approaches)
+    const curtainGeo = new THREE.CylinderGeometry(
+      WORLD_BOUNDS.boundaryRadius + 0.5,
+      WORLD_BOUNDS.boundaryRadius + 0.5,
+      54,
+      48,
+      1,
+      true
+    )
+    this.geometries.push(curtainGeo)
+    this.boundaryCurtainMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uProximity: { value: 0.12 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uProximity;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+
+        void main() {
+          // Leave clean opening at North tunnel gateway (z < -70 and |x| < 16)
+          if (vWorldPos.z < -68.0 && abs(vWorldPos.x) < 16.5) discard;
+
+          float drift = 0.5 + 0.5 * sin(vUv.x * 64.0 + uTime * 0.65 + sin(vUv.y * 14.0 - uTime * 1.1));
+          float wisps = 0.5 + 0.5 * sin(vUv.x * 28.0 - uTime * 0.4 + vUv.y * 9.0);
+          float verticalFade = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.2, vUv.y);
+          float alpha = verticalFade * (0.28 + drift * wisps * 0.72) * (0.045 + uProximity * 0.36);
+          vec3 col = mix(vec3(0.45, 0.24, 0.08), vec3(0.98, 0.64, 0.22), drift);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    })
+    this.materials.push(this.boundaryCurtainMat)
+    const curtainMesh = new THREE.Mesh(curtainGeo, this.boundaryCurtainMat)
+    curtainMesh.position.y = 25
+    curtainMesh.renderOrder = 3
+    this.group.add(curtainMesh)
+
+    // 6. Layer 3 — Distant Skyline Silhouettes (InstancedMesh, low poly, simpler on mobile)
+    const skylineCount = lowBudget ? 16 : 34
+    const skylineInst = new THREE.InstancedMesh(unitBox, charredMat, skylineCount)
+    for (let i = 0; i < skylineCount; i++) {
+      const angle = (i / skylineCount) * Math.PI * 2 + (rng() - 0.5) * 0.14
+      const nx = Math.sin(angle)
+      const nz = -Math.cos(angle)
+      if (nz < -0.78 && Math.abs(nx) < 0.32) {
+        dummy.scale.set(0.01, 0.01, 0.01)
+        dummy.position.set(0, -30, 0)
         dummy.updateMatrix()
         skylineInst.setMatrixAt(i, dummy.matrix)
         continue
       }
-      const radius = 102 + rng() * 34
-      const h = 24 + rng() * 44
-      const w = 9 + rng() * 14
-      const d = 8 + rng() * 12
-      dummy.position.set(nx * radius, h * 0.5 - 1.5, nz * radius)
-      dummy.rotation.set((rng() - 0.5) * 0.06, rng() * Math.PI, (rng() - 0.5) * 0.06)
+      const radius = 108 + rng() * 44
+      const h = 28 + rng() * 52
+      const w = 10 + rng() * 16
+      const d = 9 + rng() * 14
+      dummy.position.set(nx * radius, h * 0.5 - 2.0, nz * radius)
+      dummy.rotation.set((rng() - 0.5) * 0.05, rng() * Math.PI, (rng() - 0.5) * 0.05)
       dummy.scale.set(w, h, d)
       dummy.updateMatrix()
       skylineInst.setMatrixAt(i, dummy.matrix)
@@ -279,37 +419,45 @@ export class RuinedCityEnvironment {
     skylineInst.instanceMatrix.needsUpdate = true
     this.group.add(skylineInst)
 
-    // 6. Scattered rubble & debris chunks across the ruined streets (InstancedMesh)
-    const rubbleCount = 160
-    const rubbleGeo = new THREE.DodecahedronGeometry(1, 0)
-    this.geometries.push(rubbleGeo)
+    // 7. Scattered Street & Base Rubble Debris (InstancedMesh)
+    const rubbleCount = lowBudget ? 78 : 190
     const rubbleMat = new THREE.MeshStandardMaterial({
-      color: '#171310',
+      color: '#1b1612',
       roughness: 0.95,
       metalness: 0.05,
     })
     this.materials.push(rubbleMat)
     const rubbleInst = new THREE.InstancedMesh(rubbleGeo, rubbleMat, rubbleCount)
     for (let i = 0; i < rubbleCount; i++) {
-      const angle = rng() * Math.PI * 2
-      const dist = 7 + rng() * 78
-      const rx = Math.cos(angle) * dist
-      const rz = Math.sin(angle) * dist
-      // Keep central plaza clear right beneath Phoenix spawn
-      if (Math.hypot(rx, rz - 4) < 7.5) {
-        dummy.position.set(rx + 12, 0.4, rz + 12)
+      let rx: number
+      let rz: number
+      if (i < 72) {
+        // Cluster rubble naturally around modular building bases
+        const b = RUINED_BUILDING_OBSTACLES[i % RUINED_BUILDING_OBSTACLES.length]
+        const ang = rng() * Math.PI * 2
+        const offset = Math.max(b.halfWidth, b.halfDepth) + 1.0 + rng() * 3.8
+        rx = b.x + Math.cos(ang) * offset
+        rz = b.z + Math.sin(ang) * offset
       } else {
-        dummy.position.set(rx, 0.25 + rng() * 0.75, rz)
+        const angle = rng() * Math.PI * 2
+        const dist = 8 + rng() * 76
+        rx = Math.cos(angle) * dist
+        rz = Math.sin(angle) * dist
       }
+      if (Math.hypot(rx, rz - 4) < 7.5) {
+        rx += 12
+        rz += 10
+      }
+      dummy.position.set(rx, 0.25 + rng() * 0.85, rz)
       dummy.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI)
-      dummy.scale.set(0.6 + rng() * 2.1, 0.35 + rng() * 1.0, 0.55 + rng() * 1.9)
+      dummy.scale.set(0.6 + rng() * 2.2, 0.35 + rng() * 1.1, 0.55 + rng() * 1.9)
       dummy.updateMatrix()
       rubbleInst.setMatrixAt(i, dummy.matrix)
     }
     rubbleInst.instanceMatrix.needsUpdate = true
     this.group.add(rubbleInst)
 
-    // 7. Soft atmospheric smoke drift layers over the ruined basin
+    // 8. Soft Atmospheric Smoke Haze Layers (renderOrder = 1, depthWrite = false)
     const smokeGeo = new THREE.PlaneGeometry(58, 22)
     this.geometries.push(smokeGeo)
     this.smokeMat = new THREE.ShaderMaterial({
@@ -319,7 +467,7 @@ export class RuinedCityEnvironment {
       uniforms: {
         uTime: { value: 0 },
         uRenewal: { value: 0 },
-        uOpacity: { value: 0.16 },
+        uOpacity: { value: 0.14 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -363,50 +511,49 @@ export class RuinedCityEnvironment {
     })
     this.materials.push(this.smokeMat)
 
-    const smokeSpots: Array<[number, number, number, number]> = [
-      [-26, 9, -22, 0.3],
-      [28, 10, -24, -0.35],
-      [0, 8, -42, 0.0],
-      [-32, 9, 18, 0.7],
-      [30, 9, 20, -0.75],
-      [0, 11, TUNNEL_CONSTANTS.entrancePos[2] + 12, 0.05],
-    ]
+    const smokeSpots: Array<[number, number, number, number]> = lowBudget
+      ? [
+          [-28, 9, -22, 0.3],
+          [30, 10, -24, -0.35],
+          [0, 11, TUNNEL_CONSTANTS.entrancePos[2] + 12, 0.05],
+        ]
+      : [
+          [-28, 9, -22, 0.3],
+          [30, 10, -24, -0.35],
+          [0, 8, -42, 0.0],
+          [-34, 9, 18, 0.7],
+          [32, 9, 20, -0.75],
+          [0, 11, TUNNEL_CONSTANTS.entrancePos[2] + 12, 0.05],
+        ]
     for (const [sx, sy, sz, rotY] of smokeSpots) {
       const plane = new THREE.Mesh(smokeGeo, this.smokeMat)
       plane.position.set(sx, sy, sz)
       plane.rotation.y = rotY
+      plane.renderOrder = 1
       this.group.add(plane)
     }
 
-    // 8. Rising Ash & Ember Particle Field (2,200 particles)
-    // Begins resting low over ruins -> ascends on scroll -> gathers at Phoenix nexus -> floats as ambient gold embers
-    const ashCount = 2200
+    // 9. Sparse Ambient Ruined-City Dust Motes (subtle atmospheric depth only — ONE unified GPU
+    //    system in PhoenixParticleAssembly handles 100% of the ground-rubble Ash-to-Phoenix sequence)
+    const ashCount = lowBudget ? 360 : 1200
     const ashGeo = new THREE.BufferGeometry()
     const basePositions = new Float32Array(ashCount * 3)
-    const gatherTargets = new Float32Array(ashCount * 3)
     const seeds = new Float32Array(ashCount * 3)
 
     for (let i = 0; i < ashCount; i++) {
       const i3 = i * 3
       const angle = rng() * Math.PI * 2
-      const radius = Math.pow(rng(), 0.75) * 68
+      const radius = 14 + Math.pow(rng(), 0.8) * 68
       basePositions[i3] = Math.cos(angle) * radius
-      basePositions[i3 + 1] = 0.25 + rng() * 3.8
+      basePositions[i3 + 1] = 1.2 + rng() * 24.0
       basePositions[i3 + 2] = Math.sin(angle) * radius - 4
 
-      // Phoenix convergence locus (0, 11.2, 5.5) with winged silhouette spread
-      const wingT = (rng() - 0.5) * 2
-      gatherTargets[i3] = wingT * 5.8
-      gatherTargets[i3 + 1] = 11.2 + Math.abs(wingT) * 1.4 + (rng() - 0.5) * 2.2
-      gatherTargets[i3 + 2] = 5.5 + (rng() - 0.5) * 4.4
-
-      seeds[i3] = rng() // phase
-      seeds[i3 + 1] = 0.45 + rng() * 1.15 // size / lift speed
-      seeds[i3 + 2] = rng() // warm ember ratio
+      seeds[i3] = rng()
+      seeds[i3 + 1] = 0.35 + rng() * 0.85
+      seeds[i3 + 2] = rng()
     }
 
     ashGeo.setAttribute('position', new THREE.BufferAttribute(basePositions, 3))
-    ashGeo.setAttribute('aGather', new THREE.BufferAttribute(gatherTargets, 3))
     ashGeo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3))
     this.geometries.push(ashGeo)
 
@@ -419,10 +566,9 @@ export class RuinedCityEnvironment {
         uAshAscension: { value: 0 },
         uFormation: { value: 0 },
         uFreeFlight: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, lowBudget ? 1.25 : 1.5) },
       },
       vertexShader: /* glsl */ `
-        attribute vec3 aGather;
         attribute vec3 aSeed;
         uniform float uTime;
         uniform float uAshAscension;
@@ -437,31 +583,18 @@ export class RuinedCityEnvironment {
           float phase = aSeed.x * 6.28318;
           float spd = aSeed.y;
 
-          // Rising drift from rubble during ASH_ASCENSION
-          float lift = uAshAscension * (7.5 + spd * 14.0);
-          float swirlAng = uTime * (0.28 + spd * 0.25) + phase;
-          p.y += mod(lift + uTime * (0.45 + uAshAscension * 1.6) * spd, 26.0) * (0.12 + uAshAscension * 0.88);
-          p.x += cos(swirlAng) * (0.6 + uAshAscension * 2.6);
-          p.z += sin(swirlAng) * (0.6 + uAshAscension * 2.6);
+          p.y = mod(p.y + uTime * (0.35 + uAshAscension * 0.55) * spd, 28.0) + 0.6;
+          p.x += cos(uTime * 0.25 * spd + phase) * 1.4;
+          p.z += sin(uTime * 0.22 * spd + phase) * 1.4;
 
-          // Converge toward Phoenix core during PHOENIX_FORMATION, then release softly into ambient sky in FREE_FLIGHT
-          float pull = uFormation * (1.0 - uFreeFlight * 0.88);
-          float swirlPull = sin(pull * 3.14159) * 3.4;
-          vec3 gathered = mix(p, aGather, pull * 0.86);
-          gathered.x += cos(phase + uTime * 1.4) * swirlPull * (1.0 - pull * 0.5);
-          gathered.z += sin(phase + uTime * 1.4) * swirlPull * (1.0 - pull * 0.5);
-
-          // Gentle upward ambient embers during flight
-          gathered.y += uFreeFlight * sin(uTime * 0.6 + phase) * 2.4;
-
-          vec4 mvPosition = modelViewMatrix * vec4(gathered, 1.0);
+          vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mvPosition;
 
-          float baseSize = mix(14.0, 26.0, aSeed.z) * (0.75 + uFormation * 0.45);
-          gl_PointSize = clamp((baseSize * uPixelRatio) / max(-mvPosition.z, 1.0), 1.5, 9.0);
+          float baseSize = mix(8.0, 14.0, aSeed.z);
+          gl_PointSize = clamp((baseSize * uPixelRatio) / max(-mvPosition.z, 1.0), 1.2, 5.5);
 
-          vHeat = clamp(aSeed.z * 0.55 + uAshAscension * 0.35 + uFormation * 0.55, 0.0, 1.0);
-          vAlpha = mix(0.28, 0.88, clamp(uAshAscension * 0.7 + uFormation * 0.6 + uFreeFlight * 0.4, 0.0, 1.0));
+          vHeat = clamp(aSeed.z * 0.45 + uFormation * 0.35 + uFreeFlight * 0.25, 0.0, 1.0);
+          vAlpha = mix(0.18, 0.42, clamp(uAshAscension * 0.5 + uFreeFlight * 0.5, 0.0, 1.0));
         }
       `,
       fragmentShader: /* glsl */ `
@@ -471,12 +604,10 @@ export class RuinedCityEnvironment {
           vec2 c = gl_PointCoord - 0.5;
           float d = length(c);
           if (d > 0.5) discard;
-          float soft = smoothstep(0.5, 0.05, d);
-          vec3 coolAsh = vec3(0.45, 0.41, 0.38);
-          vec3 amberEmber = vec3(0.98, 0.54, 0.14);
-          vec3 goldSpark = vec3(1.0, 0.86, 0.55);
-          vec3 col = mix(coolAsh, amberEmber, smoothstep(0.15, 0.65, vHeat));
-          col = mix(col, goldSpark, smoothstep(0.65, 1.0, vHeat));
+          float soft = smoothstep(0.5, 0.06, d);
+          vec3 coolAsh = vec3(0.42, 0.39, 0.37);
+          vec3 amberEmber = vec3(0.95, 0.50, 0.14);
+          vec3 col = mix(coolAsh, amberEmber, smoothstep(0.25, 0.85, vHeat));
           gl_FragColor = vec4(col, soft * vAlpha);
         }
       `,
@@ -485,13 +616,14 @@ export class RuinedCityEnvironment {
 
     const ashPoints = new THREE.Points(ashGeo, this.ashMat)
     ashPoints.frustumCulled = false
+    ashPoints.renderOrder = 2
     this.group.add(ashPoints)
 
-    // 9. World atmospheric lighting (starts genuinely dark in INTRO_DARKNESS, warms during PHOENIX_RISE)
-    this.cityAmbient = new THREE.HemisphereLight('#2a2420', '#0a0807', 0.24)
+    // 10. Atmospheric Ruined-City Lighting Rig
+    this.cityAmbient = new THREE.HemisphereLight('#322923', '#0b0807', 0.44)
     this.group.add(this.cityAmbient)
 
-    this.ruinMoonLight = new THREE.DirectionalLight('#6b5e58', 0.32)
+    this.ruinMoonLight = new THREE.DirectionalLight('#7d6e65', 0.68)
     this.ruinMoonLight.position.set(-45, 58, 35)
     this.group.add(this.ruinMoonLight)
 
@@ -499,9 +631,226 @@ export class RuinedCityEnvironment {
     this.renewalSunLight.position.set(36, 48, -60)
     this.group.add(this.renewalSunLight)
 
-    this.centralEmberLight = new THREE.PointLight('#ff7622', 0.35, 55, 1.6)
+    this.centralEmberLight = new THREE.PointLight('#ff7622', 0.58, 55, 1.6)
     this.centralEmberLight.position.set(0, 7.5, 5)
     this.group.add(this.centralEmberLight)
+  }
+
+  private collectModularRuinInstances(
+    b: BuildingObstacleDef,
+    rng: () => number,
+    buckets: Record<string, THREE.Matrix4[]>,
+    maxInteriorLights: number
+  ): void {
+    const parentMat = new THREE.Matrix4()
+    const parentPos = new THREE.Vector3(b.x, 0, b.z)
+    const parentQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rotationY)
+    const unitScale = new THREE.Vector3(1, 1, 1)
+    parentMat.compose(parentPos, parentQuat, unitScale)
+
+    const localObj = new THREE.Object3D()
+    const pushPart = (
+      bucket: keyof typeof buckets,
+      px: number,
+      py: number,
+      pz: number,
+      sx: number,
+      sy: number,
+      sz: number,
+      rx = 0,
+      ry = 0,
+      rz = 0
+    ) => {
+      localObj.position.set(px, py, pz)
+      localObj.rotation.set(rx, ry, rz)
+      localObj.scale.set(sx, sy, sz)
+      localObj.updateMatrix()
+      const worldMat = new THREE.Matrix4().multiplyMatrices(parentMat, localObj.matrix)
+      buckets[bucket].push(worldMat)
+    }
+
+    const w = b.halfWidth * 2
+    const d = b.halfDepth * 2
+    const h = b.height
+
+    // Stepped charred masonry plinth shared by all archetypes
+    pushPart('charredBox', 0, 1.1, 0, w + 1.0, 2.2, d + 1.0)
+
+    switch (b.archetype) {
+      case 'collapsed_tower': {
+        const lowerH = h * 0.68
+        pushPart('concreteBox', 0, lowerH * 0.5, 0, w * 0.96, lowerH, d * 0.96)
+
+        // Exposed floor ledges & recessed window bays
+        const floors = Math.max(3, Math.floor(lowerH / 3.8))
+        for (let f = 1; f < floors; f++) {
+          const fy = f * 3.6
+          pushPart('charredBox', 0, fy, 0, w + 0.35, 0.36, d + 0.35)
+          pushPart('windowVoidBox', 0, fy + 1.3, 0, w * 0.66, 1.65, d + 0.08)
+          pushPart('windowVoidBox', 0, fy + 1.3, 0, w + 0.08, 1.65, d * 0.6)
+        }
+
+        // Jagged sheared upper crown spires + tilted collapsed roof slab
+        for (let c = 0; c < 4; c++) {
+          const cw = w * (0.28 + rng() * 0.28)
+          const cd = d * (0.28 + rng() * 0.28)
+          const ch = h * (0.14 + rng() * 0.26)
+          pushPart(
+            c % 2 === 0 ? 'concreteBox' : 'brickBox',
+            (rng() - 0.5) * (w - cw),
+            lowerH + ch * 0.45,
+            (rng() - 0.5) * (d - cd),
+            cw,
+            ch,
+            cd
+          )
+        }
+
+        pushPart('charredBox', 0.6, lowerH + 0.7, -0.4, w * 0.72, 0.55, d * 0.65, 0.32, 0.15, -0.48)
+
+        for (let r = 0; r < 6; r++) {
+          const rodH = 2.0 + rng() * 2.8
+          pushPart(
+            'rebar',
+            (rng() - 0.5) * w * 0.7,
+            lowerH + rodH * 0.4,
+            (rng() - 0.5) * d * 0.7,
+            1,
+            rodH,
+            1,
+            (rng() - 0.5) * 0.45,
+            0,
+            (rng() - 0.5) * 0.45
+          )
+        }
+        break
+      }
+
+      case 'broken_apartment': {
+        const mainH = h * 0.8
+        pushPart('brickBox', 0, mainH * 0.5, -d * 0.32, w, mainH, d * 0.35)
+        pushPart('brickBox', -w * 0.33, mainH * 0.46, 0, w * 0.34, mainH * 0.92, d)
+        pushPart('concreteBox', w * 0.33, mainH * 0.38, 0, w * 0.34, mainH * 0.76, d)
+
+        const floors = Math.max(3, Math.floor(mainH / 3.6))
+        for (let f = 1; f <= floors; f++) {
+          const fy = f * 3.4
+          if (fy > mainH - 1.2) break
+          pushPart('concreteBox', 0, fy, 0, w * 0.94, 0.42, d * 0.82)
+          pushPart('windowVoidBox', -w * 0.33, fy + 1.2, 0, w * 0.24, 1.5, d + 0.1)
+        }
+        break
+      }
+
+      case 'shattered_dome': {
+        const radius = Math.min(b.halfWidth, b.halfDepth)
+        const baseH = h * 0.52
+        pushPart('concreteCyl', 0, baseH * 0.5, 0, radius * 1.9, baseH, radius * 1.9)
+
+        for (let p = 0; p < 8; p++) {
+          const ang = (p / 8) * Math.PI * 2
+          const colH = baseH + (p % 3 === 0 ? 1.8 : 3.2)
+          pushPart(
+            'brickCyl',
+            Math.cos(ang) * (radius * 0.96),
+            colH * 0.5,
+            Math.sin(ang) * (radius * 0.96),
+            0.95,
+            colH,
+            0.95
+          )
+        }
+
+        const ds = radius * 0.98
+        pushPart('dome', 0, baseH, 0, ds, ds, ds, 0, rng() * Math.PI, 0.12)
+        break
+      }
+
+      case 'arched_hall': {
+        const wallH = h * 0.72
+        for (const side of [-1, 1]) {
+          for (let bay = -1; bay <= 1; bay++) {
+            pushPart(
+              'brickBox',
+              side * (b.halfWidth - 1.1),
+              wallH * 0.5,
+              bay * (b.halfDepth * 0.72),
+              1.75,
+              wallH,
+              1.75
+            )
+          }
+          for (let a = 0; a < 2; a++) {
+            const as = b.halfDepth * 0.36
+            pushPart(
+              'arch',
+              side * (b.halfWidth - 1.1),
+              wallH - 1.5,
+              (a === 0 ? -1 : 1) * (b.halfDepth * 0.36),
+              as,
+              as,
+              as,
+              0,
+              Math.PI * 0.5,
+              0
+            )
+          }
+        }
+        pushPart('charredBox', 0, wallH + 0.8, -b.halfDepth * 0.45, w * 0.92, 1.2, 2.2, 0, 0, -0.09)
+        break
+      }
+
+      case 'skeletal_frame': {
+        pushPart('concreteBox', -w * 0.2, h * 0.41, -d * 0.16, w * 0.38, h * 0.82, d * 0.42)
+
+        const colsX = [-b.halfWidth + 0.5, 0, b.halfWidth - 0.5]
+        const colsZ = [-b.halfDepth + 0.5, b.halfDepth - 0.5]
+        for (const cx of colsX) {
+          for (const cz of colsZ) {
+            const colH = h * (0.76 + rng() * 0.24)
+            pushPart('steelBox', cx, colH * 0.5, cz, 0.48, colH, 0.48)
+          }
+        }
+        const stories = Math.max(4, Math.floor(h / 4.4))
+        for (let s = 1; s < stories; s++) {
+          const sy = s * 4.2
+          pushPart('steelBox', 0, sy, b.halfDepth - 0.5, w, 0.36, 0.36)
+          pushPart('steelBox', b.halfWidth - 0.5, sy, 0, 0.36, 0.36, d)
+        }
+        break
+      }
+
+      case 'half_wall': {
+        const wallH = h * 0.88
+        pushPart('brickBox', -w * 0.2, wallH * 0.5, 0, w * 0.58, wallH, d * 0.72)
+        pushPart('concreteBox', w * 0.26, wallH * 0.29, 0, w * 0.46, wallH * 0.58, d * 0.68)
+        pushPart('windowVoidBox', -w * 0.2, wallH * 0.48, 0, w * 0.28, wallH * 0.35, d * 0.8)
+
+        for (let r = 0; r < 3; r++) {
+          pushPart(
+            'rubbleCharred',
+            (rng() - 0.5) * w,
+            0.6,
+            d * 0.55 + rng() * 1.4,
+            1.2 + rng(),
+            0.8 + rng() * 0.8,
+            1.1 + rng()
+          )
+        }
+        break
+      }
+    }
+
+    // Subtle interior amber ruin glow on select landmarks (dynamic PointLights capped to pooled budget)
+    if (b.hasInteriorGlow) {
+      pushPart('emberCore', 0, 2.4, 0, 1.2, 0.65, 1.2)
+      if (this.interiorEmberLights.length < maxInteriorLights) {
+        const emberLight = new THREE.PointLight('#ff7c24', 1.35, 24, 1.8)
+        emberLight.position.set(b.x, 4.2, b.z)
+        this.group.add(emberLight)
+        this.interiorEmberLights.push(emberLight)
+      }
+    }
   }
 
   public update(
@@ -512,9 +861,18 @@ export class RuinedCityEnvironment {
       formationProgress: number
       renewalWarmth: number
       freeFlightFactor: number
+      boundaryProximity: number
     }
   ): void {
-    const { cityVisibility, ashAscension, formationProgress, renewalWarmth, freeFlightFactor } = params
+    const {
+      cityVisibility,
+      ashAscension,
+      formationProgress,
+      renewalWarmth,
+      freeFlightFactor,
+      boundaryProximity,
+    } = params
+
     this.groundMat.uniforms.uTime.value = time
     this.groundMat.uniforms.uEmberGlow.value = 0.24 + ashAscension * 0.46 + formationProgress * 0.42
     this.groundMat.uniforms.uRenewal.value = renewalWarmth
@@ -528,17 +886,26 @@ export class RuinedCityEnvironment {
     this.smokeMat.uniforms.uRenewal.value = renewalWarmth
     this.smokeMat.uniforms.uOpacity.value = 0.14 + cityVisibility * 0.1
 
-    // Moody ruined-city silhouettes readable from frame 1, warming smoothly during PHOENIX_RISE
+    this.boundaryCurtainMat.uniforms.uTime.value = time
+    this.boundaryCurtainMat.uniforms.uProximity.value = boundaryProximity
+
     this.cityAmbient.intensity = 0.44 + cityVisibility * 0.24 + renewalWarmth * 0.34
     this.ruinMoonLight.intensity = 0.68 + cityVisibility * 0.36
     this.renewalSunLight.intensity = renewalWarmth * 1.15
     this.centralEmberLight.intensity =
       0.58 + ashAscension * 1.35 + formationProgress * 2.1 - freeFlightFactor * 0.75
+
+    for (let i = 0; i < this.interiorEmberLights.length; i++) {
+      const flicker = 0.78 + 0.22 * Math.sin(time * (2.6 + i * 0.7) + i * 2.1)
+      this.interiorEmberLights[i].intensity = (0.75 + cityVisibility * 0.9) * flicker
+    }
   }
 
   public dispose(): void {
     for (const g of this.geometries) g.dispose()
     for (const m of this.materials) m.dispose()
+    for (const t of this.textures) t.dispose()
+    this.interiorEmberLights.length = 0
     this.group.clear()
   }
 }

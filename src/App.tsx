@@ -5,7 +5,15 @@ import Lenis from 'lenis'
 import { CosmosStage } from './components/CosmosStage'
 import { Navbar } from './components/Navbar'
 import { RisesFromAshesIntro } from './components/RisesFromAshesIntro'
-import { checkRisesFromAshesEligibility } from './engine/risesFromAshes/checkEligibility'
+import {
+  checkRisesFromAshesEligibility,
+  isRisesFromAshesCapable,
+  isTouchPrimaryDevice,
+} from './engine/risesFromAshes/checkEligibility'
+import {
+  ASHES_CHECKPOINT_STORAGE_KEY,
+  ASHES_SESSION_STORAGE_KEY,
+} from './engine/risesFromAshes/risesFromAshesLogic'
 import { HeroSection } from './components/HeroSection'
 import {
   UniverseManifestoSection,
@@ -96,6 +104,8 @@ export function App() {
   const [ashesIntroActive, setAshesIntroActive] = useState<boolean>(() =>
     checkRisesFromAshesEligibility()
   )
+  const [ashesCapable] = useState<boolean>(() => isRisesFromAshesCapable())
+  const [touchIntroDevice] = useState<boolean>(() => isTouchPrimaryDevice())
   const [engineLoadState, setEngineLoadState] = useState<EngineLoadState>({
     progress: 4,
     stage: 'Awakening the cosmos',
@@ -607,6 +617,19 @@ export function App() {
     })
   }, [])
 
+  const handleReplayAshesIntro = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(ASHES_SESSION_STORAGE_KEY)
+      window.sessionStorage.removeItem(ASHES_CHECKPOINT_STORAGE_KEY)
+    } catch {
+      // Ignore storage errors
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' })
+    lenisRef.current?.stop()
+    document.body.style.overflow = 'hidden'
+    setAshesIntroActive(true)
+  }, [])
+
   return (
     <div className="relative min-h-[100svh] bg-[#080604] text-[#FFF0D6]">
       {/* Accessible Skip Link */}
@@ -668,8 +691,20 @@ export function App() {
         <ChapterRail activeScene={activeScene} onNavigate={scrollToSection} />
       </div>
 
-      {/* Unobtrusive Cinematic Web Audio Soundscape Toggle */}
-      <AudioControl />
+      {/* Unobtrusive Cinematic Web Audio Soundscape Toggle (deferred to Pause menu on touch devices during intro so bottom-left stays clear for joystick) */}
+      {!(ashesIntroActive && touchIntroDevice) && <AudioControl />}
+
+      {/* Discreet Relaunch Trigger for the interactive Rises From The Ashes 3D flight */}
+      {!ashesIntroActive && ashesCapable && (
+        <button
+          type="button"
+          data-testid="relaunch-ashes-flight"
+          onClick={handleReplayAshesIntro}
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] z-[110] inline-flex min-h-[42px] items-center gap-2 rounded-[3px] border border-[#A98743]/45 bg-[#080604]/90 px-3.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#e6cc93] transition-colors duration-150 hover:border-[#F2A33A] hover:text-[#FFF0D6] cursor-pointer"
+        >
+          Fly Phoenix
+        </button>
+      )}
 
       {/* Complete Functional Festival Website (strictly concealed while 3D intro is active to prevent text bleed) */}
       <main

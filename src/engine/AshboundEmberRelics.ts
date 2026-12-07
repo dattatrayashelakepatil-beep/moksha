@@ -1,6 +1,4 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import type { QualityTier } from './performanceBudget'
 import {
   SPATIAL_FESTIVAL_CARDS,
@@ -10,8 +8,13 @@ import {
   smoothstep,
   type SpatialFestivalCard,
 } from './CinematicFlightTimeline'
+import {
+  SHARED_CRYSTAL_GLB_URL,
+  isAbortLikeError,
+  loadSharedCrystalGltf,
+} from './sharedCrystalAsset'
 
-const CRYSTAL_GLB_URL = '/assets/crystal.glb'
+const CRYSTAL_GLB_URL = SHARED_CRYSTAL_GLB_URL
 
 export interface CrystalRevealStroke {
   u: number
@@ -114,7 +117,9 @@ export class AshboundEmberRelics {
   private readonly qualityTier: QualityTier
   private isDisposed = false
   private crystalLoaded = false
+  private loadStarted = false
   private loadFailed = false
+  private readonly loadAbortController = new AbortController()
 
   constructor(qualityTier: QualityTier, isSoftwareGl = false) {
     this.qualityTier = qualityTier
@@ -291,8 +296,8 @@ export class AshboundEmberRelics {
       })
     })
 
-    // Load authoritative `/assets/crystal.glb` ONCE and instantiate across all 6 nodes
-    void this.loadSharedCrystalAsset()
+    // Defer loading `/assets/crystal.glb` until AshboundEmberRelics actually enters view
+    // so unused legacy flight relics never compete with active intro assets on startup.
   }
 
   private attachSmokyAmberRevealShader(
@@ -417,15 +422,56 @@ export class AshboundEmberRelics {
     }
   }
 
-  private async loadSharedCrystalAsset(): Promise<void> {
-    const dracoLoader = new DRACOLoader()
-    dracoLoader.setDecoderPath('/draco/')
-    const loader = new GLTFLoader()
-    loader.setDRACOLoader(dracoLoader)
+  private ensureCrystalAssetLoaded(): void {
+    if (this.loadStarted || this.isDisposed) return
+    this.loadStarted = true
+    void this.loadSharedCrystalAsset()
+  }
 
+  private mountFallbackProceduralCrystals(): void {
+    const fallbackGeo = new THREE.OctahedronGeometry(0.46, 0)
+    fallbackGeo.scale(0.68, 1.08, 0.68)
+    fallbackGeo.computeVertexNormals()
+    this.sharedGeometries.push(fallbackGeo)
+
+    const identity = new THREE.Matrix4()
+    for (let nodeIdx = 0; nodeIdx < this.nodes.length; nodeIdx++) {
+      const node = this.nodes[nodeIdx]
+      if (node.instanceHolder) continue
+      const initialScale = computeCrystalWorldHeight(node.card, nodeIdx, 1.77)
+      const instanceHolder = new THREE.Group()
+      instanceHolder.scale.setScalar(initialScale)
+      node.instanceHolder = instanceHolder
+
+      const pbrMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#E8B268'),
+        roughness: this.isSoftwareGl ? 0.24 : 0.16,
+        metalness: 0.18,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.14,
+        ior: 1.62,
+        emissive: node.emissiveTint.clone(),
+        emissiveIntensity: 0.28,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: true,
+        side: THREE.FrontSide,
+      })
+      this.attachSmokyAmberRevealShader(pbrMat, node.shaderUniforms, identity)
+
+      const subMesh = new THREE.Mesh(fallbackGeo, pbrMat)
+      subMesh.renderOrder = 5
+      instanceHolder.add(subMesh)
+
+      node.crystalMaterials.push(pbrMat)
+      this.disposables.push(pbrMat)
+      node.modelGroup.add(instanceHolder)
+    }
+  }
+
+  private async loadSharedCrystalAsset(): Promise<void> {
     try {
-      const gltf = await loader.loadAsync(CRYSTAL_GLB_URL)
-      dracoLoader.dispose()
+      const gltf = await loadSharedCrystalGltf(this.loadAbortController.signal)
 
       if (this.isDisposed) {
         this.disposeLoadedScene(gltf.scene)
@@ -553,12 +599,17 @@ export class AshboundEmberRelics {
         )
       }
     } catch (err) {
-      dracoLoader.dispose()
+      if (this.isDisposed || isAbortLikeError(err)) {
+        return
+      }
       this.loadFailed = true
-      console.error(
-        `[AshboundEmberRelics] Failed to load authoritative crystal model (${CRYSTAL_GLB_URL}):`,
-        err
-      )
+      this.mountFallbackProceduralCrystals()
+      if (import.meta.env.DEV) {
+        console.warn(
+          `[AshboundEmberRelics] Using procedural crystal fallback after ${CRYSTAL_GLB_URL} failed:`,
+          err
+        )
+      }
     }
   }
 
@@ -650,6 +701,7 @@ export class AshboundEmberRelics {
       this.group.visible = false
       return
     }
+    this.ensureCrystalAssetLoaded()
     this.group.visible = true
 
     const revealLerp = 1 - Math.exp(-dt * 7.5)
@@ -733,6 +785,7 @@ export class AshboundEmberRelics {
 
   public dispose(): void {
     this.isDisposed = true
+    this.loadAbortController.abort()
     for (const g of this.sharedGeometries) {
       g.dispose()
     }

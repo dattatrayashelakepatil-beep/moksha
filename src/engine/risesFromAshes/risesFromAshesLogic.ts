@@ -16,12 +16,20 @@ export type RisesFromAshesState =
   | 'INTRO_COMPLETE'
 
 export type CrystalSilhouetteStyle =
-  | 'spire'
-  | 'harmonic'
-  | 'beacon'
-  | 'cradle'
-  | 'monolith'
-  | 'crown'
+  | 'reinvention'
+  | 'creativity'
+  | 'courage'
+  | 'compassion'
+  | 'resilience'
+  | 'comeback'
+
+export type BuildingArchetype =
+  | 'collapsed_tower'
+  | 'broken_apartment'
+  | 'shattered_dome'
+  | 'arched_hall'
+  | 'skeletal_frame'
+  | 'half_wall'
 
 export interface Vec3Tuple {
   x: number
@@ -32,22 +40,26 @@ export interface Vec3Tuple {
 export interface CrystalLandmarkDef {
   id: string
   celebrityName: string
+  displayLines: readonly string[]
   theme: string
   index: number
   silhouette: CrystalSilhouetteStyle
   position: [number, number, number]
   accentHex: string
   discoverRadius: number
+  hideRadius: number
 }
 
 export interface BuildingObstacleDef {
   id: string
+  archetype: BuildingArchetype
   x: number
   z: number
   halfWidth: number
   halfDepth: number
   height: number
   rotationY: number
+  hasInteriorGlow?: boolean
 }
 
 export interface FlightInputState {
@@ -58,6 +70,12 @@ export interface FlightInputState {
   ascend: boolean
   descend: boolean
   interactPressed: boolean
+  /** Optional analog forward throttle [0..1] from virtual joystick */
+  analogThrust?: number
+  /** Optional analog brake [0..1] from virtual joystick */
+  analogBrake?: number
+  /** Optional analog turn [-1 right .. +1 left] from virtual joystick */
+  analogTurn?: number
 }
 
 export interface PhoenixFlightKinematics {
@@ -77,6 +95,7 @@ export interface FlightStepResult {
   kinematics: PhoenixFlightKinematics
   collided: boolean
   clampedBoundary: boolean
+  boundaryProximity: number
 }
 
 export interface TunnelSplineSample {
@@ -87,18 +106,37 @@ export interface TunnelSplineSample {
 }
 
 export const ASHES_SESSION_STORAGE_KEY = 'moksha_x_ashes_intro_done'
+export const ASHES_CHECKPOINT_STORAGE_KEY = 'moksha_x_ashes_checkpoint'
+
+/**
+ * Single authoritative tuning table (W ≈ 3.6 world units = Phoenix wingspan).
+ */
+export const FLIGHT_CONFIG = {
+  wingspanW: 3.6,
+  cruiseSpeed: 18.0, // ~5 W/s
+  accelRate: 12.5, // reaches cruise in ~1.45s
+  brakeRate: 24.0,
+  hoverDampingRate: 3.6, // eases to hover in ~1s when W/S released
+  verticalSpeed: 11.5,
+  verticalDampingRate: 4.5,
+  yawRateRad: (70 * Math.PI) / 180, // 70 deg/s
+  maxBankRad: (35 * Math.PI) / 180, // 35 deg max bank
+  maxPitchRad: (25 * Math.PI) / 180, // 25 deg max pitch
+  crystalShowRadius: 14.4, // 4 W
+  crystalHideRadius: 18.0, // 5 W (hysteresis prevents prompt flicker)
+} as const
 
 export const WORLD_BOUNDS = {
-  maxRadius: 92,
-  minY: 3.4,
-  maxY: 46,
-  softTurnRadius: 82,
+  boundaryRadius: 88,
+  softTurnRadius: 74,
+  minY: 3.6,
+  maxY: 44,
 } as const
 
 export const TUNNEL_CONSTANTS = {
   entrancePos: [0, 14.5, -72] as const,
-  entranceTriggerRadius: 11.5,
-  tunnelRadius: 9.2,
+  entranceTriggerRadius: 12.0,
+  tunnelRadius: 10.5, // inner diameter >= 6 W (21 units)
   autopilotThresholdT: 0.5,
   portalApproachT: 0.89,
   portalExitT: 0.992,
@@ -119,89 +157,102 @@ export const TUNNEL_WAYPOINTS: readonly [number, number, number][] = [
 ]
 
 /**
- * Exact 6 Crystal Landmarks — never pre-revealing celebrity names before discovery.
- * Placed across the compact ruined basin in clear sightlines from the Phoenix Rise peak.
+ * Exact 6 Crystal Landmarks — text-only symbolic creative tribute.
+ * Names stay hidden inside each 3D crystal until the user presses E inside discoverRadius.
  */
 export const CRYSTAL_LANDMARKS: readonly CrystalLandmarkDef[] = [
   {
     id: 'crystal-1',
     celebrityName: 'SHAH RUKH KHAN',
+    displayLines: ['SHAH RUKH', 'KHAN'],
     theme: 'REINVENTION',
     index: 1,
-    silhouette: 'spire',
-    position: [-24, 11.5, -18],
+    silhouette: 'reinvention',
+    position: [-26, 12.2, -18],
     accentHex: '#F2A33A',
-    discoverRadius: 9.2,
+    discoverRadius: FLIGHT_CONFIG.crystalShowRadius,
+    hideRadius: FLIGHT_CONFIG.crystalHideRadius,
   },
   {
     id: 'crystal-2',
     celebrityName: 'A. R. RAHMAN',
+    displayLines: ['A. R.', 'RAHMAN'],
     theme: 'CREATIVITY',
     index: 2,
-    silhouette: 'harmonic',
-    position: [26, 12.8, -16],
+    silhouette: 'creativity',
+    position: [28, 13.0, -16],
     accentHex: '#E8C98D',
-    discoverRadius: 9.2,
+    discoverRadius: FLIGHT_CONFIG.crystalShowRadius,
+    hideRadius: FLIGHT_CONFIG.crystalHideRadius,
   },
   {
     id: 'crystal-3',
     celebrityName: 'MALALA YOUSAFZAI',
+    displayLines: ['MALALA', 'YOUSAFZAI'],
     theme: 'COURAGE',
     index: 3,
-    silhouette: 'beacon',
-    position: [-38, 15.0, -44],
+    silhouette: 'courage',
+    position: [-40, 15.2, -44],
     accentHex: '#FFC15A',
-    discoverRadius: 9.5,
+    discoverRadius: FLIGHT_CONFIG.crystalShowRadius,
+    hideRadius: FLIGHT_CONFIG.crystalHideRadius,
   },
   {
     id: 'crystal-4',
     celebrityName: 'ANGELINA JOLIE',
+    displayLines: ['ANGELINA', 'JOLIE'],
     theme: 'COMPASSION',
     index: 4,
-    silhouette: 'cradle',
-    position: [36, 14.2, -46],
+    silhouette: 'compassion',
+    position: [38, 14.4, -46],
     accentHex: '#E6B873',
-    discoverRadius: 9.5,
+    discoverRadius: FLIGHT_CONFIG.crystalShowRadius,
+    hideRadius: FLIGHT_CONFIG.crystalHideRadius,
   },
   {
     id: 'crystal-5',
     celebrityName: 'KEANU REEVES',
+    displayLines: ['KEANU', 'REEVES'],
     theme: 'RESILIENCE',
     index: 5,
-    silhouette: 'monolith',
-    position: [-19, 10.6, 22],
+    silhouette: 'resilience',
+    position: [-22, 11.4, 24],
     accentHex: '#D97B29',
-    discoverRadius: 9.2,
+    discoverRadius: FLIGHT_CONFIG.crystalShowRadius,
+    hideRadius: FLIGHT_CONFIG.crystalHideRadius,
   },
   {
     id: 'crystal-6',
     celebrityName: 'ROBERT DOWNEY JR.',
+    displayLines: ['ROBERT', 'DOWNEY JR.'],
     theme: 'COMEBACK',
     index: 6,
-    silhouette: 'crown',
-    position: [23, 13.6, 24],
+    silhouette: 'comeback',
+    position: [26, 13.8, 26],
     accentHex: '#FFD07B',
-    discoverRadius: 9.2,
+    discoverRadius: FLIGHT_CONFIG.crystalShowRadius,
+    hideRadius: FLIGHT_CONFIG.crystalHideRadius,
   },
 ] as const
 
 /**
- * Authoritative ruined building collision volumes shared identically by
+ * Authoritative modular ruined building collision volumes shared identically by
  * 3D mesh placement (`RuinedCityEnvironment`) and flight physics (`stepFreeFlightKinematics`).
+ * Covers all 6 distinct architectural ruin archetypes.
  */
 export const RUINED_BUILDING_OBSTACLES: readonly BuildingObstacleDef[] = [
-  { id: 'tower-nw', x: -34, z: -28, halfWidth: 5.2, halfDepth: 5.2, height: 26, rotationY: 0.14 },
-  { id: 'tower-ne', x: 35, z: -30, halfWidth: 5.4, halfDepth: 4.8, height: 24, rotationY: -0.22 },
-  { id: 'spire-west', x: -46, z: 4, halfWidth: 5.8, halfDepth: 5.4, height: 29, rotationY: 0.08 },
-  { id: 'spire-east', x: 45, z: 6, halfWidth: 5.6, halfDepth: 5.0, height: 27, rotationY: -0.11 },
-  { id: 'citadel-sw', x: -32, z: 34, halfWidth: 6.0, halfDepth: 5.2, height: 22, rotationY: 0.25 },
-  { id: 'citadel-se', x: 34, z: 35, halfWidth: 5.5, halfDepth: 5.5, height: 23, rotationY: -0.18 },
-  { id: 'gate-left', x: -15, z: -52, halfWidth: 4.4, halfDepth: 4.8, height: 25, rotationY: 0.06 },
-  { id: 'gate-right', x: 15, z: -52, halfWidth: 4.4, halfDepth: 4.8, height: 25, rotationY: -0.06 },
-  { id: 'mid-ruin-w', x: -16, z: 8, halfWidth: 4.2, halfDepth: 4.0, height: 11, rotationY: 0.34 },
-  { id: 'mid-ruin-e', x: 16, z: -6, halfWidth: 4.2, halfDepth: 4.2, height: 12, rotationY: -0.28 },
-  { id: 'south-arch-w', x: -12, z: 46, halfWidth: 4.8, halfDepth: 4.2, height: 18, rotationY: 0.1 },
-  { id: 'south-arch-e', x: 13, z: 47, halfWidth: 4.8, halfDepth: 4.2, height: 17, rotationY: -0.1 },
+  { id: 'tower-nw', archetype: 'collapsed_tower', x: -38, z: -26, halfWidth: 5.2, halfDepth: 5.2, height: 27, rotationY: 0.14, hasInteriorGlow: true },
+  { id: 'apt-ne', archetype: 'broken_apartment', x: 38, z: -28, halfWidth: 6.2, halfDepth: 4.8, height: 23, rotationY: -0.22 },
+  { id: 'steel-west', archetype: 'skeletal_frame', x: -50, z: 6, halfWidth: 5.6, halfDepth: 5.2, height: 30, rotationY: 0.08 },
+  { id: 'dome-east', archetype: 'shattered_dome', x: 48, z: 8, halfWidth: 6.4, halfDepth: 6.4, height: 24, rotationY: -0.11, hasInteriorGlow: true },
+  { id: 'hall-sw', archetype: 'arched_hall', x: -36, z: 36, halfWidth: 6.4, halfDepth: 5.0, height: 21, rotationY: 0.25 },
+  { id: 'tower-se', archetype: 'collapsed_tower', x: 38, z: 36, halfWidth: 5.4, halfDepth: 5.4, height: 25, rotationY: -0.18, hasInteriorGlow: true },
+  { id: 'gate-left', archetype: 'arched_hall', x: -18, z: -52, halfWidth: 4.6, halfDepth: 4.8, height: 24, rotationY: 0.06 },
+  { id: 'gate-right', archetype: 'arched_hall', x: 18, z: -52, halfWidth: 4.6, halfDepth: 4.8, height: 24, rotationY: -0.06 },
+  { id: 'wall-mid-w', archetype: 'half_wall', x: -16, z: 6, halfWidth: 4.4, halfDepth: 2.2, height: 11.5, rotationY: 0.34 },
+  { id: 'wall-mid-e', archetype: 'half_wall', x: 16, z: -6, halfWidth: 4.4, halfDepth: 2.4, height: 12.2, rotationY: -0.28 },
+  { id: 'apt-south-w', archetype: 'broken_apartment', x: -14, z: 50, halfWidth: 5.4, halfDepth: 4.2, height: 19, rotationY: 0.1 },
+  { id: 'steel-south-e', archetype: 'skeletal_frame', x: 15, z: 51, halfWidth: 5.0, halfDepth: 4.4, height: 18, rotationY: -0.1 },
 ] as const
 
 export function clamp01(v: number): number {
@@ -220,143 +271,252 @@ export function lerp(a: number, b: number, t: number): number {
 export interface IntroEligibilityInput {
   innerWidth: number
   hasFinePointer: boolean
+  hasHover?: boolean
+  hasTouch?: boolean
   prefersReducedMotion: boolean
+  saveData?: boolean
+  isLowEndDevice?: boolean
   skipQueryParam: boolean
+  forceQueryParam?: boolean
+  hasDirectHash?: boolean
   sessionAlreadyCompleted: boolean
   webglAvailable: boolean
 }
 
 /**
- * Desktop-only interactive free-flight rule:
- * Mobile/touch, narrow screens (<900px), reduced-motion, or returning session skips cleanly
- * straight into the normal Moksha X website without heavy world creation or keyboard prompts.
+ * Cross-device interactive 3D intro eligibility (desktop, tablets, and phones):
+ * - Always bypasses to website if WebGL is unavailable, reduced motion is preferred,
+ *   data saver is enabled, or the device is too slow/low-end.
+ * - `?intro=0`, `?skipJourney=1`, direct `#anchor` links, or returning session skips cleanly.
+ * - `?intro=1` / `?replayAshes=1` replays whenever WebGL is available and accessibility/data-saver allow it.
  */
 export function shouldEnableRisesFromAshesIntro(input: IntroEligibilityInput): boolean {
   if (!input.webglAvailable) return false
-  if (input.prefersReducedMotion) return false
   if (input.skipQueryParam) return false
+  if (input.prefersReducedMotion) return false
+  if (input.saveData) return false
+  if (input.isLowEndDevice) return false
+  if (input.forceQueryParam) return true
+  if (input.hasDirectHash) return false
   if (input.sessionAlreadyCompleted) return false
-  if (!input.hasFinePointer) return false
-  if (input.innerWidth < 900) return false
   return true
 }
 
 /**
- * Maps normalized opening scroll progress [0..1] across the first 5 narrative states:
- * INTRO_DARKNESS -> RUINED_CITY -> ASH_ASCENSION -> PHOENIX_FORMATION -> PHOENIX_RISE.
+ * Maps normalized virtual scroll progress [0..1] across the 5 overlapping opening narrative stages:
+ * 0.00-0.10 DARKNESS -> 0.10-0.30 RUINED_CITY -> 0.30-0.55 ASH_ASCENSION
+ * -> 0.55-0.75 PHOENIX_FORMATION -> 0.75-1.00 PHOENIX_RISE.
+ *
+ * All curves overlap smoothly and reverse identically when scrolling backward:
+ * - Unified GPU particles begin lifting off ground rubble early (0.06 -> 0.76)
+ * - Phoenix model materializes via noise dissolve + ember edge right as particles settle (0.48 -> 0.80)
+ * - Surface particles fade out spatially while ~15% linger as trailing climb embers (0.50 -> 0.98)
+ * - Gentle lift-off climbs smoothly into the exact Free Flight spawn position (0.68 -> 1.00)
  */
 export function evaluateScrollIntroStage(scrollProgress: number): {
   state: RisesFromAshesState
   cityVisibility: number
   ashAscension: number
   formationProgress: number
+  assemblyProgress: number
+  assemblyHandoff: number
+  assemblyVisibility: number
+  ashDissolve: number
   riseProgress: number
   renewalWarmth: number
   readyForFlight: boolean
 } {
   const p = clamp01(scrollProgress)
   let state: RisesFromAshesState = 'INTRO_DARKNESS'
-  if (p >= 0.78) state = 'PHOENIX_RISE'
-  else if (p >= 0.56) state = 'PHOENIX_FORMATION'
-  else if (p >= 0.34) state = 'ASH_ASCENSION'
-  else if (p >= 0.14) state = 'RUINED_CITY'
+  if (p >= 0.75) state = 'PHOENIX_RISE'
+  else if (p >= 0.55) state = 'PHOENIX_FORMATION'
+  else if (p >= 0.30) state = 'ASH_ASCENSION'
+  else if (p >= 0.10) state = 'RUINED_CITY'
 
-  const cityVisibility = smoothstep(0.05, 0.3, p)
-  const ashAscension = smoothstep(0.28, 0.62, p)
-  const formationProgress = smoothstep(0.5, 0.8, p)
-  const riseProgress = smoothstep(0.76, 0.98, p)
-  const renewalWarmth = smoothstep(0.74, 0.98, p)
+  const cityVisibility = 0.16 + smoothstep(0.05, 0.28, p) * 0.84
+  const ashAscension = smoothstep(0.18, 0.58, p)
+  const formationProgress = smoothstep(0.42, 0.76, p)
+  // ONE continuous GPU particle system progress from ground rubble (0.0) -> Phoenix surface (1.0)
+  const assemblyProgress = smoothstep(0.06, 0.76, p)
+  // Spatial dissolve handoff: surface particles fade out as Phoenix solidifies, trailing embers linger through climb
+  const assemblyHandoff = smoothstep(0.50, 0.98, p)
+  const assemblyVisibility = (0.76 + smoothstep(0.0, 0.20, p) * 0.24) * (1.0 - smoothstep(0.94, 0.995, p))
+  // Noise burn-dissolve threshold on Phoenix GLB: 1.0 = unformed/hidden -> 0.0 = fully solid
+  const ashDissolve = 1.0 - smoothstep(0.48, 0.80, p)
+  const riseProgress = smoothstep(0.68, 0.992, p)
+  const renewalWarmth = smoothstep(0.58, 0.98, p)
 
   return {
     state,
     cityVisibility,
     ashAscension,
     formationProgress,
+    assemblyProgress,
+    assemblyHandoff,
+    assemblyVisibility,
+    ashDissolve,
     riseProgress,
     renewalWarmth,
-    readyForFlight: p >= 0.985,
-  }
-}
-
-export function createInitialPhoenixFlightKinematics(): PhoenixFlightKinematics {
-  // Spawn poised above the central ruined plaza facing north toward the basin & distant tunnel
-  return {
-    x: 0,
-    y: 16.2,
-    z: 6,
-    vx: 0,
-    vy: 0,
-    vz: -9.5,
-    yaw: 0, // yaw = 0 -> forward vector (0, 0, -1) facing North
-    pitch: 0.02,
-    bank: 0,
-    speed: 9.5,
+    readyForFlight: p >= 0.992,
   }
 }
 
 /**
- * Advances Phoenix free-flight kinematics using local orientation axes (yaw/pitch),
- * momentum & drag, obstacle pushback, and smooth world boundary turn-back.
+ * Evaluates ONE continuous cubic Bezier camera curve from initial ruined-city darkness (p = 0)
+ * through ash ascension, Phoenix formation, and lift-off right into the exact Free Flight chase
+ * camera pose at p = 1.0 (pos: (0, 18.15, 12.8), lookAt: (0, 16.25, -4.0)) — zero jump or cut.
+ */
+export function evaluateOpeningCameraCurve(scrollProgress: number): {
+  position: Vec3Tuple
+  lookAt: Vec3Tuple
+} {
+  const t = smoothstep(0, 1, clamp01(scrollProgress))
+  const u = 1 - t
+  const w0 = u * u * u
+  const w1 = 3 * u * u * t
+  const w2 = 3 * u * t * t
+  const w3 = t * t * t
+
+  // Control points:
+  // P0: Low dramatic ground vista across dark ruins
+  // P1: Gentle lateral sweep right as ash rises from rubble
+  // P2: Sweeps smoothly behind & above forming Phoenix as wings begin lifting
+  // P3: Exact match to computeChaseCameraTarget(createInitialPhoenixFlightKinematics(), 0)
+  const px = w1 * 6.8 + w2 * -2.2
+  const py = w0 * 5.6 + w1 * 7.8 + w2 * 13.8 + w3 * 18.15
+  const pz = w0 * 32.0 + w1 * 24.5 + w2 * 17.5 + w3 * 12.8
+
+  // Look-at curve tracks ground rubble -> rising swirl -> forming Phoenix -> exact Free Flight lookAt
+  const lx = w1 * 0.6 + w2 * -0.2
+  const ly = w0 * 3.4 + w1 * 6.8 + w2 * 11.6 + w3 * 16.25
+  const lz = w0 * 4.5 + w1 * 4.2 + w2 * 1.5 + w3 * -4.0
+
+  return {
+    position: { x: px, y: py, z: pz },
+    lookAt: { x: lx, y: ly, z: lz },
+  }
+}
+
+export function createInitialPhoenixFlightKinematics(): PhoenixFlightKinematics {
+  // Spawn hovering poised above the central ruined plaza facing north toward the basin
+  return {
+    x: 0,
+    y: 16.0,
+    z: 6,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    yaw: 0, // yaw = 0 -> forward vector (0, 0, -1) facing North
+    pitch: 0,
+    bank: 0,
+    speed: 0,
+  }
+}
+
+export function createCheckpointFlightKinematics(): PhoenixFlightKinematics {
+  // Restart poised facing the unlocked decorative Tunnel Entrance Gateway with full arch, braziers & 6 lit sockets in view
+  return {
+    x: 0,
+    y: TUNNEL_CONSTANTS.entrancePos[1] + 0.5,
+    z: TUNNEL_CONSTANTS.entrancePos[2] + 32,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    yaw: 0,
+    pitch: 0,
+    bank: 0,
+    speed: 0,
+  }
+}
+
+/**
+ * Advances Phoenix free-flight kinematics:
+ * - True hover when idle (W/S released -> horizontal speed eases smoothly to 0 in ~1s; zero drift/sink)
+ * - S brakes down to 0 hover (never flies backward)
+ * - W accelerates smoothly along local forward orientation
+ * - A/D turn smoothly even while hovering in place, banking up to 35 deg when moving
+ * - Space / Shift(C) control vertical altitude with smooth damping back to 0 when released
+ * - Fixed world boundary slides & turns Phoenix gently inward without sticking or bouncing
+ * - Building AABB collision slides cleanly without trapping
  */
 export function stepFreeFlightKinematics(
   prev: PhoenixFlightKinematics,
   input: FlightInputState,
   dtRaw: number,
-  obstacles: readonly BuildingObstacleDef[] = RUINED_BUILDING_OBSTACLES
+  obstacles: readonly BuildingObstacleDef[] = RUINED_BUILDING_OBSTACLES,
+  allowNorthTunnelExit = false
 ): FlightStepResult {
   const dt = Math.min(Math.max(dtRaw, 0.0001), 0.05)
 
-  const turnInput = (input.left ? 1 : 0) - (input.right ? 1 : 0)
-  const thrustInput = (input.forward ? 1 : 0) - (input.backward ? 1 : 0)
+  const digitalTurn = (input.left ? 1 : 0) - (input.right ? 1 : 0)
+  const analogTurn = Math.max(-1, Math.min(1, input.analogTurn ?? 0))
+  const turnInput = Math.max(-1, Math.min(1, digitalTurn + analogTurn))
   const verticalInput = (input.ascend ? 1 : 0) - (input.descend ? 1 : 0)
 
-  const maxSpeed = 28.0
-  const cruiseSpeed = 10.5
-  const minSpeed = 3.0
+  // Local yaw turning (works identically both while flying and while hovering in place)
+  let nextYaw = prev.yaw + turnInput * FLIGHT_CONFIG.yawRateRad * dt
 
-  // Smooth steering yaw + bank roll
-  const yawRate = 1.65
-  const nextYaw = prev.yaw + turnInput * yawRate * dt
-  const targetBank = turnInput * 0.56
-  const nextBank = lerp(prev.bank, targetBank, 1 - Math.exp(-dt * 6.5))
+  // Compute current horizontal forward speed scalar along heading (never negative / never reverse)
+  const prevFwdX = -Math.sin(prev.yaw)
+  const prevFwdZ = -Math.cos(prev.yaw)
+  const currentForwardSpeed = Math.max(0, prev.vx * prevFwdX + prev.vz * prevFwdZ)
 
-  // Pitch response from altitude input + subtle dive/climb feel
-  const targetPitch = verticalInput * 0.42
-  const nextPitch = lerp(prev.pitch, targetPitch, 1 - Math.exp(-dt * 5.2))
+  const thrustLevel = input.forward ? 1 : clamp01(input.analogThrust ?? 0)
+  const brakeLevel = input.backward ? 1 : clamp01(input.analogBrake ?? 0)
 
-  // Forward speed along local axis with momentum & gentle cruise damping when no thrust key pressed
-  let targetSpeed = prev.speed
-  if (thrustInput > 0) {
-    targetSpeed = Math.min(maxSpeed, prev.speed + 24.0 * dt)
-  } else if (thrustInput < 0) {
-    targetSpeed = Math.max(minSpeed, prev.speed - 22.0 * dt)
+  let nextForwardSpeed = currentForwardSpeed
+  if (brakeLevel > 0.001) {
+    // S or joystick pull-down brakes cleanly down to a 0 hover; never flies backward
+    nextForwardSpeed = Math.max(0, currentForwardSpeed - FLIGHT_CONFIG.brakeRate * brakeLevel * dt)
+  } else if (thrustLevel > 0.001) {
+    // Analog joystick targets proportional speed; full push or W reaches full cruiseSpeed
+    const targetSpeed = FLIGHT_CONFIG.cruiseSpeed * thrustLevel
+    if (currentForwardSpeed <= targetSpeed) {
+      nextForwardSpeed = Math.min(
+        targetSpeed,
+        currentForwardSpeed + FLIGHT_CONFIG.accelRate * (0.45 + 0.55 * thrustLevel) * dt
+      )
+    } else {
+      // Easing thumb partway back gently decelerates toward the new analog target speed
+      nextForwardSpeed = lerp(
+        currentForwardSpeed,
+        targetSpeed,
+        1 - Math.exp(-dt * FLIGHT_CONFIG.hoverDampingRate)
+      )
+    }
   } else {
-    targetSpeed = lerp(prev.speed, cruiseSpeed, 1 - Math.exp(-dt * 1.4))
+    // Idle hover: smoothly damp horizontal speed to 0 within ~1 second
+    nextForwardSpeed = currentForwardSpeed * Math.exp(-dt * FLIGHT_CONFIG.hoverDampingRate)
+    if (nextForwardSpeed < 0.04) nextForwardSpeed = 0
   }
 
-  // Compute local forward unit vector from yaw & pitch (yaw=0 -> -Z)
-  const cosP = Math.cos(nextPitch)
-  const fwdX = -Math.sin(nextYaw) * cosP
-  const fwdY = Math.sin(nextPitch)
-  const fwdZ = -Math.cos(nextYaw) * cosP
+  const speedFactor = clamp01(nextForwardSpeed / FLIGHT_CONFIG.cruiseSpeed)
+  const targetBank = turnInput * FLIGHT_CONFIG.maxBankRad * (0.25 + 0.75 * speedFactor)
+  const nextBank = lerp(prev.bank, targetBank, 1 - Math.exp(-dt * 6.8))
 
-  // Desired velocity combines forward vector + explicit vertical ascend/descend impulse
-  const desiredVx = fwdX * targetSpeed
-  const desiredVy = fwdY * targetSpeed + verticalInput * 12.5
-  const desiredVz = fwdZ * targetSpeed
+  const targetPitch = verticalInput * FLIGHT_CONFIG.maxPitchRad
+  const nextPitch = lerp(prev.pitch, targetPitch, 1 - Math.exp(-dt * 5.8))
 
-  const velLerp = 1 - Math.exp(-dt * 4.8)
-  let vx = lerp(prev.vx, desiredVx, velLerp)
-  let vy = lerp(prev.vy, desiredVy, velLerp)
-  let vz = lerp(prev.vz, desiredVz, velLerp)
+  // Local forward horizontal unit vector from nextYaw (authoritative forward velocity; zero lateral drift)
+  const fwdX = -Math.sin(nextYaw)
+  const fwdZ = -Math.cos(nextYaw)
+
+  let vx = fwdX * nextForwardSpeed
+  let vz = fwdZ * nextForwardSpeed
+
+  // Vertical altitude velocity: climbs/descends on Space/Shift(C), eases strictly to 0 hover on release (never sinks)
+  const desiredVy = verticalInput * FLIGHT_CONFIG.verticalSpeed
+  const vertBlend = 1 - Math.exp(-dt * (verticalInput !== 0 ? 6.5 : FLIGHT_CONFIG.verticalDampingRate))
+  let vy = lerp(prev.vy, desiredVy, vertBlend)
+  if (verticalInput === 0 && Math.abs(vy) < 0.04) vy = 0
 
   let x = prev.x + vx * dt
   let y = prev.y + vy * dt
   let z = prev.z + vz * dt
 
-  // Building AABB + clearance collision pushback
+  // Building AABB collision pushback & tangential slide
   let collided = false
-  const bodyRadius = 2.0
+  const bodyRadius = 2.1
   for (let i = 0; i < obstacles.length; i++) {
     const b = obstacles[i]
     if (y > b.height + 1.8) continue
@@ -377,7 +537,7 @@ export function stepFreeFlightKinematics(
 
       if (roofDelta > 0 && roofDelta < Math.min(penX, penZ) && y > b.height - 1.5) {
         y = b.height + 1.9
-        vy = Math.max(vy, 2.5)
+        vy = Math.max(vy, 0)
       } else {
         let pushLx = 0
         let pushLz = 0
@@ -393,19 +553,20 @@ export function stepFreeFlightKinematics(
         x += pushWx
         z += pushWz
 
+        // Pure tangential sliding along wall normal (no jittery bounce)
         const normLen = Math.hypot(pushWx, pushWz) || 1
         const nx = pushWx / normLen
         const nz = pushWz / normLen
         const vn = vx * nx + vz * nz
         if (vn < 0) {
-          vx -= vn * nx * 1.15
-          vz -= vn * nz * 1.15
+          vx -= vn * nx
+          vz -= vn * nz
         }
       }
     }
   }
 
-  // Floor & ceiling bounds
+  // Floor & ceiling fixed bounds
   let clampedBoundary = false
   if (y < WORLD_BOUNDS.minY) {
     y = WORLD_BOUNDS.minY
@@ -417,20 +578,39 @@ export function stepFreeFlightKinematics(
     clampedBoundary = true
   }
 
-  // Soft outer basin perimeter (leaves North tunnel corridor open when flying toward z < -62 near x=0)
-  const inNorthTunnelCorridor = z < -54 && Math.abs(x) < 22
-  if (!inNorthTunnelCorridor) {
+  // Fixed circular world boundary with smooth tangential sliding & gentle inward yaw curve
+  let boundaryProximity = 0
+  const inUnlockedTunnelMouth = allowNorthTunnelExit && z < -60 && Math.abs(x) < 16
+  if (!inUnlockedTunnelMouth) {
     const radial = Math.hypot(x, z)
+    boundaryProximity = clamp01(
+      (radial - (WORLD_BOUNDS.softTurnRadius - 6)) /
+        (WORLD_BOUNDS.boundaryRadius - (WORLD_BOUNDS.softTurnRadius - 6))
+    )
     if (radial > WORLD_BOUNDS.softTurnRadius) {
-      const overflow = radial - WORLD_BOUNDS.softTurnRadius
       const nx = x / radial
       const nz = z / radial
-      const pullStrength = Math.min(1, overflow / (WORLD_BOUNDS.maxRadius - WORLD_BOUNDS.softTurnRadius))
-      vx -= nx * pullStrength * 28 * dt
-      vz -= nz * pullStrength * 28 * dt
-      if (radial > WORLD_BOUNDS.maxRadius) {
-        x = nx * WORLD_BOUNDS.maxRadius
-        z = nz * WORLD_BOUNDS.maxRadius
+      const overflow = clamp01(
+        (radial - WORLD_BOUNDS.softTurnRadius) /
+          (WORLD_BOUNDS.boundaryRadius - WORLD_BOUNDS.softTurnRadius)
+      )
+
+      // Gentle steering curve back inward when heading outward near the ash curtain
+      const headingOutward = fwdX * nx + fwdZ * nz
+      if (headingOutward > 0 && nextForwardSpeed > 0.5) {
+        const crossY = fwdX * -nz - fwdZ * -nx
+        const turnSign = crossY >= 0 ? 1 : -1
+        nextYaw += turnSign * overflow * 1.35 * dt
+      }
+
+      if (radial >= WORLD_BOUNDS.boundaryRadius) {
+        x = nx * WORLD_BOUNDS.boundaryRadius
+        z = nz * WORLD_BOUNDS.boundaryRadius
+        const vOut = vx * nx + vz * nz
+        if (vOut > 0) {
+          vx -= vOut * nx
+          vz -= vOut * nz
+        }
         clampedBoundary = true
       }
     }
@@ -451,15 +631,18 @@ export function stepFreeFlightKinematics(
     },
     collided,
     clampedBoundary,
+    boundaryProximity,
   }
 }
 
 /**
- * Finds the nearest undiscovered crystal within interaction radius (or null).
+ * Finds the nearest undiscovered crystal within interaction radius using hysteresis
+ * (4 W to show, 5 W to hide when already active) to prevent prompt flicker.
  */
 export function findNearbyUndiscoveredCrystal(
   pos: Vec3Tuple,
   discoveredIds: ReadonlySet<string>,
+  currentNearbyId: string | null = null,
   landmarks: readonly CrystalLandmarkDef[] = CRYSTAL_LANDMARKS
 ): { crystal: CrystalLandmarkDef; distance: number } | null {
   let best: { crystal: CrystalLandmarkDef; distance: number } | null = null
@@ -470,7 +653,32 @@ export function findNearbyUndiscoveredCrystal(
     const dy = pos.y - c.position[1]
     const dz = pos.z - c.position[2]
     const dist = Math.hypot(dx, dy, dz)
-    if (dist <= c.discoverRadius && (!best || dist < best.distance)) {
+    const threshold = c.id === currentNearbyId ? c.hideRadius : c.discoverRadius
+    if (dist <= threshold && (!best || dist < best.distance)) {
+      best = { crystal: c, distance: dist }
+    }
+  }
+  return best
+}
+
+/**
+ * Finds the nearest undiscovered crystal anywhere in the world (for the subtle 20s guidance indicator).
+ */
+export function findNearestUndiscoveredCrystalGlobal(
+  pos: Vec3Tuple,
+  discoveredIds: ReadonlySet<string>,
+  landmarks: readonly CrystalLandmarkDef[] = CRYSTAL_LANDMARKS
+): { crystal: CrystalLandmarkDef; distance: number } | null {
+  let best: { crystal: CrystalLandmarkDef; distance: number } | null = null
+  for (let i = 0; i < landmarks.length; i++) {
+    const c = landmarks[i]
+    if (discoveredIds.has(c.id)) continue
+    const dist = Math.hypot(
+      pos.x - c.position[0],
+      pos.y - c.position[1],
+      pos.z - c.position[2]
+    )
+    if (!best || dist < best.distance) {
       best = { crystal: c, distance: dist }
     }
   }
@@ -591,12 +799,12 @@ export function computeTunnelSplineProgress(
 }
 
 /**
- * Constrain Phoenix inside the curved tunnel cylinder during TUNNEL_MANUAL (t < 0.5).
+ * Constrain Phoenix smoothly inside the curved tunnel cylinder during TUNNEL_MANUAL (t < 0.5).
  */
 export function constrainToTunnelCylinder(
   k: PhoenixFlightKinematics,
   sample: TunnelSplineSample,
-  maxRadius = TUNNEL_CONSTANTS.tunnelRadius - 1.8
+  maxRadius = TUNNEL_CONSTANTS.tunnelRadius - 2.0
 ): PhoenixFlightKinematics {
   if (sample.distanceToCenterline <= maxRadius) return k
   const dx = k.x - sample.closestPoint.x
@@ -634,13 +842,14 @@ export function constrainToTunnelCylinder(
 }
 
 /**
- * Computes damped third-person chase camera position & pull-in obstacle check
- * so buildings never occlude the player's view of the Phoenix.
+ * Computes damped third-person chase camera position with building obstacle pull-in,
+ * floor/ceiling clamp, and fixed world boundary containment so camera never clips outside.
  */
 export function computeChaseCameraTarget(
   phoenix: PhoenixFlightKinematics,
   speedNorm: number,
-  obstacles: readonly BuildingObstacleDef[] = RUINED_BUILDING_OBSTACLES
+  obstacles: readonly BuildingObstacleDef[] = RUINED_BUILDING_OBSTACLES,
+  enforceOuterBoundary = true
 ): { position: Vec3Tuple; lookAt: Vec3Tuple } {
   const cosP = Math.cos(phoenix.pitch)
   const fwdX = -Math.sin(phoenix.yaw) * cosP
@@ -651,8 +860,19 @@ export function computeChaseCameraTarget(
   const camHeight = 2.15 - phoenix.pitch * 1.1
 
   let camX = phoenix.x - fwdX * followDist
-  let camY = Math.max(2.6, phoenix.y + camHeight - fwdY * 1.6)
+  let camY = Math.min(WORLD_BOUNDS.maxY - 0.8, Math.max(2.6, phoenix.y + camHeight - fwdY * 1.6))
   let camZ = phoenix.z - fwdZ * followDist
+
+  // Never let camera cross the fixed world boundary wall
+  if (enforceOuterBoundary) {
+    const camRad = Math.hypot(camX, camZ)
+    const maxCamRad = WORLD_BOUNDS.boundaryRadius - 1.4
+    if (camRad > maxCamRad) {
+      const s = maxCamRad / camRad
+      camX *= s
+      camZ *= s
+    }
+  }
 
   for (let step = 1; step <= 4; step++) {
     const frac = step / 4

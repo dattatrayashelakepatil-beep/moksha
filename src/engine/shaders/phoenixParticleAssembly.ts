@@ -179,6 +179,7 @@ export class PhoenixParticleAssembly {
         uFeatherMode: { value: 0 },
         uFeatherToPhoenixMatrix: { value: new THREE.Matrix4() },
         uFeatherMomentum: { value: new THREE.Vector3(0.82, -0.28, 0.18) },
+        uGroundYOffset: { value: 0 },
         uPixelRatio: { value: pixelRatio },
         uMaxPointSize: { value: Math.min(maxPointSize, 38) },
         uMobileBoost: { value: viewportTier === 'mobile' ? 1.18 : 1.0 },
@@ -187,6 +188,8 @@ export class PhoenixParticleAssembly {
         attribute vec3 aScatter;
         attribute vec3 aFeatherOrigin;
         attribute float aFeatherOrder;
+        attribute vec3 aRubbleOrigin;
+        attribute vec3 aRubbleCurve;
         attribute vec3 aTargetColor;
         attribute float aOrder;
         attribute float aHeat;
@@ -200,6 +203,7 @@ export class PhoenixParticleAssembly {
         uniform float uFeatherMode;
         uniform mat4 uFeatherToPhoenixMatrix;
         uniform vec3 uFeatherMomentum;
+        uniform float uGroundYOffset;
         uniform float uPixelRatio;
         uniform float uMaxPointSize;
         uniform float uMobileBoost;
@@ -209,6 +213,8 @@ export class PhoenixParticleAssembly {
         varying float vSettle;
         varying float vAlpha;
         varying float vLockFlash;
+        varying float vRubbleMode;
+        varying float vAshIgnition;
 
         void main() {
           // ============================================================================
@@ -253,44 +259,82 @@ export class PhoenixParticleAssembly {
           );
           vec3 featherFlowPos = mix(featherStartLocal, position, easeFeather) + curvedFlowOffset;
 
-          // Select active mode cleanly (0.0 = Homepage Particles-to-Phoenix, 1.0 = Phoenix Returns Feather-to-Phoenix)
-          float tRaw = mix(tScatterRaw, tFeatherRaw, uFeatherMode);
-          float ease = mix(easeScatter, easeFeather, uFeatherMode);
-          vec3 baseFlowPos = mix(homepageScatterPos, featherFlowPos, uFeatherMode);
+          // ============================================================================
+          // MODE C (uFeatherMode = 2.0): RISES FROM THE ASHES — ONE UNIFIED GPU SYSTEM
+          // ============================================================================
+          // Each particle begins in the ruined city ground rubble, departs with its own
+          // random delay, rises along a curved spiral (quintic ease in & out), and lands
+          // on its exact skinned Phoenix surface vertex.
+          float rubbleDelay = aRubbleCurve.x;
+          float rubbleArrive = clamp(rubbleDelay + 0.50 + aOrder * 0.18, rubbleDelay + 0.38, 0.99);
+          float tRubbleRaw = clamp((uProgress - rubbleDelay) / max(rubbleArrive - rubbleDelay, 0.001), 0.0, 1.0);
+          float easeRubble = tRubbleRaw * tRubbleRaw * tRubbleRaw * (tRubbleRaw * (tRubbleRaw * 6.0 - 15.0) + 10.0);
 
-          // Final 16% of particles softly release as delicate residual golden embers during mesh solidification
-          float isResidualEmber = step(0.84, aSeed);
-          float releaseT = smoothstep(0.38, 1.0, uHandoff) * isResidualEmber;
-          vec3 releaseDrift = vec3(
+          float groundIdleDrift = 1.0 - easeRubble;
+          vec3 rubbleGroundPos = vec3(
+            aRubbleOrigin.x + sin(uTime * 0.48 + aSeed * 12.56) * 0.28 * groundIdleDrift,
+            uGroundYOffset + aRubbleOrigin.y + (0.5 + 0.5 * sin(uTime * 0.72 + aSeed * 9.42)) * 0.22 * groundIdleDrift,
+            aRubbleOrigin.z + cos(uTime * 0.42 + aSeed * 10.18) * 0.28 * groundIdleDrift
+          );
+          float rubbleArc = sin(easeRubble * 3.14159265);
+          float rubbleSwirlAngle = aRubbleCurve.z + easeRubble * (3.8 + aSeed * 2.4) + uTime * (0.48 + aSeed * 0.32);
+          float rubbleSpiralR = aRubbleCurve.y * rubbleArc * (1.0 - easeRubble * 0.48);
+          vec3 rubbleSpiralOffset = vec3(
+            cos(rubbleSwirlAngle) * rubbleSpiralR,
+            rubbleArc * (1.15 + aSeed * 1.65),
+            sin(rubbleSwirlAngle) * rubbleSpiralR
+          );
+          vec3 rubbleFlowPos = mix(rubbleGroundPos, position, easeRubble) + rubbleSpiralOffset;
+
+          // Select active mode cleanly: 0 = Homepage Scatter, 1 = Feather-to-Phoenix, 2 = Rises From The Ashes
+          float isRubbleMode = step(1.5, uFeatherMode);
+          float isFeatherMode = clamp(uFeatherMode, 0.0, 1.0) * (1.0 - isRubbleMode);
+
+          float tRaw = mix(mix(tScatterRaw, tFeatherRaw, isFeatherMode), tRubbleRaw, isRubbleMode);
+          float ease = mix(mix(easeScatter, easeFeather, isFeatherMode), easeRubble, isRubbleMode);
+          vec3 baseFlowPos = mix(mix(homepageScatterPos, featherFlowPos, isFeatherMode), rubbleFlowPos, isRubbleMode);
+
+          // Final ~15% of particles softly release as trailing golden embers during mesh solidification & lift-off
+          float isResidualEmber = step(0.85, aSeed);
+          float releaseT = smoothstep(0.32, 1.0, uHandoff) * isResidualEmber;
+          vec3 standardDrift = vec3(
             (aSeed - 0.91) * 2.8,
-            0.42 + (aSeed - 0.84) * 2.6,
+            0.42 + (aSeed - 0.85) * 2.6,
             -0.30 * releaseT
           ) * releaseT * releaseT;
+          // In Mode 2 (Rises From The Ashes), trailing embers stream gracefully behind/below the climbing Phoenix (-Z is aft)
+          vec3 climbTrailDrift = vec3(
+            sin(uTime * 1.4 + aSeed * 31.4) * 1.6 * releaseT + (aSeed - 0.925) * 4.2 * releaseT,
+            -1.45 * releaseT * releaseT - (aSeed - 0.85) * 2.4 * releaseT,
+            -(1.8 + (aSeed - 0.85) * 16.0) * releaseT * releaseT
+          );
+          vec3 releaseDrift = mix(standardDrift, climbTrailDrift, isRubbleMode);
 
           vec3 assembledPos = baseFlowPos + releaseDrift;
 
           // Gentle golden lock shimmer as each particle settles onto the exact mesh surface
           float lockDelta = (tRaw - 0.88) * 7.2;
-          float lockFlash = exp(-(lockDelta * lockDelta)) * (1.0 - uHandoff * 0.75);
+          float lockFlash = exp(-(lockDelta * lockDelta)) * (1.0 - uHandoff * 0.78);
           vLockFlash = lockFlash;
           vTargetColor = aTargetColor;
           vHeat = clamp(aHeat + lockFlash * 0.28, 0.0, 1.0);
           vSettle = smoothstep(0.62, 0.98, tRaw);
+          vRubbleMode = isRubbleMode;
+          vAshIgnition = smoothstep(0.04, 0.74, easeRubble);
 
-          // Coordinated dissolve: surface-locked particles integrate smoothly into the emerging 3D Phoenix GLB
+          // Coordinated spatial dissolve: surface-locked particles fade out as each corresponding area of the Phoenix appears
           float zoneFadeStart = clamp(aOrder * 0.36 + 0.08, 0.0, 0.55);
-          float surfaceDissolve = 1.0 - smoothstep(zoneFadeStart, zoneFadeStart + 0.52, uHandoff);
-          float emberDissolve = 1.0 - smoothstep(0.58, 1.0, uHandoff);
-          float handoffAlpha = mix(surfaceDissolve, emberDissolve * 0.72, isResidualEmber);
+          float surfaceDissolve = 1.0 - smoothstep(zoneFadeStart, zoneFadeStart + 0.46, uHandoff);
+          float emberDissolve = 1.0 - smoothstep(mix(0.58, 0.64, isRubbleMode), 1.0, uHandoff);
+          float handoffAlpha = mix(surfaceDissolve, emberDissolve * mix(0.72, 0.86, isRubbleMode), isResidualEmber);
 
-          // In Feather-to-Phoenix mode, particles emerge progressively as their barb/rachis segment detaches
+          // Mode-specific arrival presence
           float featherDetachGate = smoothstep(0.0, 0.08, tFeatherRaw);
-          float modePresence = mix(
-            mix(0.84, 0.96, smoothstep(0.0, 0.22, uProgress)),
-            featherDetachGate * 0.96,
-            uFeatherMode
-          );
-          float settleDamp = mix(0.88, 0.32, vSettle);
+          float scatterPresence = mix(0.84, 0.96, smoothstep(0.0, 0.22, uProgress));
+          float rubblePresence = mix(0.52, 0.98, smoothstep(0.0, 0.28, uProgress) * 0.6 + vAshIgnition * 0.4);
+          float modePresence = mix(mix(scatterPresence, featherDetachGate * 0.96, isFeatherMode), rubblePresence, isRubbleMode);
+
+          float settleDamp = mix(0.88, 0.34, vSettle);
           vAlpha = uVisibility * modePresence * handoffAlpha * settleDamp * (0.72 + 0.28 * tRaw + lockFlash * 0.20);
 
           vec4 mvPosition = modelViewMatrix * vec4(assembledPos, 1.0);
@@ -298,8 +342,9 @@ export class PhoenixParticleAssembly {
 
           float dist = max(-mvPosition.z, 0.45);
           float settledScale = mix(1.24, 0.46, ease) * (1.0 - 0.28 * uHandoff * (1.0 - isResidualEmber));
-          float basePt = aSize * settledScale * uMobileBoost * (1.0 + lockFlash * 0.30);
-          gl_PointSize = clamp((basePt * uPixelRatio * 32.0) / dist, 1.3, uMaxPointSize * 0.82);
+          float rubbleSizeBoost = mix(1.0, mix(1.18, 0.62, easeRubble), isRubbleMode);
+          float basePt = aSize * settledScale * rubbleSizeBoost * uMobileBoost * (1.0 + lockFlash * 0.30);
+          gl_PointSize = clamp((basePt * uPixelRatio * 32.0) / dist, 1.35, uMaxPointSize * 0.85);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -308,6 +353,8 @@ export class PhoenixParticleAssembly {
         varying float vSettle;
         varying float vAlpha;
         varying float vLockFlash;
+        varying float vRubbleMode;
+        varying float vAshIgnition;
 
         void main() {
           if (vAlpha < 0.008) discard;
@@ -319,9 +366,7 @@ export class PhoenixParticleAssembly {
           float halo = exp(-d * d * 8.2) * 0.36;
           float shape = core + halo;
 
-          // Established MOKSHA X orange, amber, and champagne-gold particle palette:
-          // Burnt Orange (#A94312), Phoenix Orange (#D95C18), Bright Amber (#F2A33A),
-          // Molten Gold (#FFC15A), Champagne Gold (#E8C98D), Warm Ivory (#FFF0D6)
+          // Established MOKSHA X orange, amber, and champagne-gold particle palette
           vec3 burntOrange   = vec3(0.72, 0.28, 0.08);
           vec3 phoenixOrange = vec3(0.90, 0.42, 0.11);
           vec3 moltenAmber   = vec3(1.04, 0.68, 0.25);
@@ -332,10 +377,17 @@ export class PhoenixParticleAssembly {
           flightCol = mix(flightCol, moltenAmber, smoothstep(0.42, 0.82, vHeat));
           flightCol = mix(flightCol, champagneGold, smoothstep(0.76, 1.0, vHeat));
 
-          // Smoothly transition into the actual Phoenix feather material colors as particles lock onto the surface
-          vec3 col = mix(flightCol, vTargetColor * 1.10, vSettle * 0.82);
-          col = mix(col, warmWhiteHot, clamp(core * 0.30 * (1.0 - vSettle * 0.58) + vLockFlash * 0.24, 0.0, 1.0));
+          vec3 standardCol = mix(flightCol, vTargetColor * 1.10, vSettle * 0.82);
+          standardCol = mix(standardCol, warmWhiteHot, clamp(core * 0.30 * (1.0 - vSettle * 0.58) + vLockFlash * 0.24, 0.0, 1.0));
 
+          // Mode 2 (Rises From The Ashes): gradual grey ash -> glowing orange ember -> Phoenix's own materials
+          vec3 greyAsh = vec3(0.44, 0.41, 0.39);
+          vec3 ashGlow = mix(greyAsh, phoenixOrange * 1.08, smoothstep(0.05, 0.50, vAshIgnition));
+          ashGlow = mix(ashGlow, moltenAmber, smoothstep(0.44, 0.86, vAshIgnition) * (0.48 + 0.52 * vHeat));
+          vec3 rubbleCol = mix(ashGlow, vTargetColor * 1.12, vSettle * 0.86);
+          rubbleCol = mix(rubbleCol, warmWhiteHot, clamp(core * 0.26 * vAshIgnition * (1.0 - vSettle * 0.58) + vLockFlash * 0.26, 0.0, 1.0));
+
+          vec3 col = mix(standardCol, rubbleCol, vRubbleMode);
           gl_FragColor = vec4(col, shape * vAlpha);
         }
       `,
@@ -384,6 +436,8 @@ export class PhoenixParticleAssembly {
       scatters,
       featherOrigins,
       featherOrders,
+      rubbleOrigins,
+      rubbleCurves,
       targetColors,
       orders,
       heats,
@@ -395,6 +449,8 @@ export class PhoenixParticleAssembly {
     this.geometry.setAttribute('aScatter', new THREE.BufferAttribute(scatters, 3))
     this.geometry.setAttribute('aFeatherOrigin', new THREE.BufferAttribute(featherOrigins, 3))
     this.geometry.setAttribute('aFeatherOrder', new THREE.BufferAttribute(featherOrders, 1))
+    this.geometry.setAttribute('aRubbleOrigin', new THREE.BufferAttribute(rubbleOrigins, 3))
+    this.geometry.setAttribute('aRubbleCurve', new THREE.BufferAttribute(rubbleCurves, 3))
     this.geometry.setAttribute('aTargetColor', new THREE.BufferAttribute(targetColors, 3))
     this.geometry.setAttribute('aOrder', new THREE.BufferAttribute(orders, 1))
     this.geometry.setAttribute('aHeat', new THREE.BufferAttribute(heats, 1))
@@ -524,6 +580,8 @@ export class PhoenixParticleAssembly {
     const scatters = new Float32Array(count * 3)
     const featherOrigins = new Float32Array(count * 3)
     const featherOrders = new Float32Array(count)
+    const rubbleOrigins = new Float32Array(count * 3)
+    const rubbleCurves = new Float32Array(count * 3)
     const targetColors = new Float32Array(count * 3)
     const orders = new Float32Array(count)
     const heats = new Float32Array(count)
@@ -536,6 +594,8 @@ export class PhoenixParticleAssembly {
         scatters,
         featherOrigins,
         featherOrders,
+        rubbleOrigins,
+        rubbleCurves,
         targetColors,
         orders,
         heats,
@@ -602,6 +662,18 @@ export class PhoenixParticleAssembly {
       featherOrigins[i * 3 + 2] = featherSample.position[2]
       featherOrders[i] = featherSample.tipToShaftOrder
 
+      // Mode 2 (Rises From The Ashes): Ground rubble start point + staggered curved spiral path
+      const rubbleAngle = rand() * Math.PI * 2
+      const rubbleRadius = 1.8 + Math.pow(rand(), 0.72) * 15.5
+      rubbleOrigins[i * 3] = Math.cos(rubbleAngle) * rubbleRadius
+      rubbleOrigins[i * 3 + 1] = 0.25 + Math.pow(rand(), 1.4) * 2.1
+      rubbleOrigins[i * 3 + 2] = Math.sin(rubbleAngle) * rubbleRadius
+
+      // x: staggered departure delay (0..0.34), y: spiral radius (1.8..7.2), z: spiral phase
+      rubbleCurves[i * 3] = THREE.MathUtils.clamp(tri.orderBias * 0.14 + rand() * 0.24, 0, 0.36)
+      rubbleCurves[i * 3 + 1] = 1.8 + Math.pow(rand(), 0.85) * 5.4
+      rubbleCurves[i * 3 + 2] = rubbleAngle + (rand() - 0.5) * 1.4
+
       orders[i] = THREE.MathUtils.clamp(tri.orderBias + (rand() - 0.5) * 0.10, 0, 1)
 
       const colorJitter = 0.92 + rand() * 0.16
@@ -619,6 +691,8 @@ export class PhoenixParticleAssembly {
       scatters,
       featherOrigins,
       featherOrders,
+      rubbleOrigins,
+      rubbleCurves,
       targetColors,
       orders,
       heats,
@@ -639,17 +713,19 @@ export class PhoenixParticleAssembly {
   /**
    * Updates GPU assembly progress & seamless mesh handoff.
    * @param time Elapsed seconds
-   * @param progress 0.04 -> 1.0
+   * @param progress 0.0 -> 1.0
    * @param visibility 0.0 (hidden) -> 1.0 (active)
-   * @param handoff 0.0 (pure particles) -> 1.0 (solid mesh fully revealed & residual embers dispersed)
-   * @param featherMode 0.0 for Homepage Particles-to-Phoenix, 1.0 for Phoenix Returns Feather-to-Phoenix
+   * @param handoff 0.0 (pure particles) -> 1.0 (solid mesh fully revealed & trailing embers dispersed)
+   * @param featherMode 0.0 Homepage Scatter, 1.0 Phoenix Returns Feather-to-Phoenix, 2.0 Rises From The Ashes
+   * @param groundYOffset Local-space ground Y level for Mode 2 ground-rubble anchors
    */
   public update(
     time: number,
     progress: number,
     visibility: number,
     handoff = 0,
-    featherMode = 0
+    featherMode = 0,
+    groundYOffset = 0
   ): void {
     const active = visibility > 0.008 && handoff < 0.995
     this.points.visible = active
@@ -658,7 +734,8 @@ export class PhoenixParticleAssembly {
     this.material.uniforms.uProgress.value = THREE.MathUtils.clamp(progress, 0, 1)
     this.material.uniforms.uVisibility.value = THREE.MathUtils.clamp(visibility, 0, 1)
     this.material.uniforms.uHandoff.value = THREE.MathUtils.clamp(handoff, 0, 1)
-    this.material.uniforms.uFeatherMode.value = THREE.MathUtils.clamp(featherMode, 0, 1)
+    this.material.uniforms.uFeatherMode.value = THREE.MathUtils.clamp(featherMode, 0, 2)
+    this.material.uniforms.uGroundYOffset.value = groundYOffset
   }
 
   public getParticleCount(): number {

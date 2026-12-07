@@ -1,15 +1,19 @@
 import * as THREE from 'three'
 import {
+  ASHES_CHECKPOINT_STORAGE_KEY,
   CRYSTAL_LANDMARKS,
   TUNNEL_CONSTANTS,
   clamp01,
   computeChaseCameraTarget,
   computeTunnelSplineProgress,
   constrainToTunnelCylinder,
+  createCheckpointFlightKinematics,
   createInitialPhoenixFlightKinematics,
   distance3D,
+  evaluateOpeningCameraCurve,
   evaluateScrollIntroStage,
   findNearbyUndiscoveredCrystal,
+  findNearestUndiscoveredCrystalGlobal,
   isTunnelUnlocked,
   lerp,
   sampleTunnelWaypoint,
@@ -26,6 +30,7 @@ import { TunnelAndPortal } from './TunnelAndPortal'
 
 export interface RisesFromAshesSnapshot {
   state: RisesFromAshesState
+  paused: boolean
   scrollProgress: number
   discoveredIds: string[]
   discoveredCount: number
@@ -40,6 +45,10 @@ export interface RisesFromAshesSnapshot {
   tunnelUnlocked: boolean
   tunnelProgress: number
   autopilotActive: boolean
+  checkpointReached: boolean
+  checkpointToastVisible: boolean
+  controlsCardVisible: boolean
+  nearestCrystalHintAngle: number | null
   portalLightVeil: number
   phoenixPosition: [number, number, number]
   phoenixSpeed: number
@@ -51,7 +60,11 @@ export interface RisesFromAshesFrameOutput {
   phoenixQuaternion: THREE.Quaternion
   phoenixScale: number
   phoenixOpacity: number
+  ashDissolve: number
   assemblyProgress: number
+  assemblyHandoff: number
+  assemblyVisibility: number
+  wingClipMode: 'Glide' | 'Call' | 'Fly'
   useWingSpreadClip: boolean
   wingBeatRate: number
   fireIntensity: number
@@ -65,9 +78,13 @@ export interface RisesFromAshesFrameOutput {
 }
 
 export interface RisesFromAshesCallbacks {
+  startAtCheckpoint?: boolean
+  isSoftwareGl?: boolean
+  isMobileQuality?: boolean
   onSnapshot?: (snapshot: RisesFromAshesSnapshot) => void
   onCrystalDiscovered?: (crystal: CrystalLandmarkDef, discoveredCount: number) => void
   onAllDiscovered?: () => void
+  onCheckpointReached?: () => void
   onPortalComplete?: () => void
 }
 
@@ -80,6 +97,7 @@ export class RisesFromAshesWorld {
   private readonly callbacks: RisesFromAshesCallbacks
 
   private state: RisesFromAshesState = 'INTRO_DARKNESS'
+  private paused = false
   private scrollTarget = 0
   private scrollSmooth = 0
   private kinematics: PhoenixFlightKinematics = createInitialPhoenixFlightKinematics()
@@ -88,8 +106,19 @@ export class RisesFromAshesWorld {
   private activeReveal: CrystalLandmarkDef | null = null
   private revealTimer = 0
   private allDiscoveredBannerTimer = 0
+  private checkpointReached = false
+  private checkpointToastTimer = 0
+  private controlsCardVisible = false
+  private hasMovedInFlight = false
+  private secondsSinceLastDiscovery = 0
+  private nearestCrystalHintAngle: number | null = null
+  private boundaryProximity = 0
+
+  // Smooth velocity-matched autopilot curve state (latched strictly at geometric t >= 0.5)
   private autopilotBlend = 0
   private autopilotT = 0.5
+  private readonly autopilotStartPos = new THREE.Vector3()
+  private readonly autopilotStartVel = new THREE.Vector3()
   private tunnelProgress = 0
   private portalProgress = 0
   private websiteRevealTimer = 0
@@ -106,12 +135,33 @@ export class RisesFromAshesWorld {
     interactPressed: false,
   }
 
+  private readonly touchInput = {
+    thrust: 0,
+    brake: 0,
+    turn: 0,
+    ascend: false,
+    descend: false,
+  }
+
+  private readonly combinedInput: FlightInputState = {
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+    ascend: false,
+    descend: false,
+    interactPressed: false,
+    analogThrust: 0,
+    analogBrake: 0,
+    analogTurn: 0,
+  }
+
   // Reusable zero-allocation math scratch objects
-  private readonly camPos = new THREE.Vector3(0, 7.5, 29)
-  private readonly camLook = new THREE.Vector3(0, 5.2, 2)
+  private readonly camPos = new THREE.Vector3(0, 5.6, 32.0)
+  private readonly camLook = new THREE.Vector3(0, 3.4, 4.5)
   private readonly desiredCamPos = new THREE.Vector3()
   private readonly desiredCamLook = new THREE.Vector3()
-  private readonly phoenixPos = new THREE.Vector3(0, 11.2, 5.5)
+  private readonly phoenixPos = new THREE.Vector3(0, 8.8, 5.4)
   private readonly phoenixQuat = new THREE.Quaternion()
   private readonly basisMat = new THREE.Matrix4()
   private readonly vFwd = new THREE.Vector3(0, 0, -1)
@@ -130,6 +180,8 @@ export class RisesFromAshesWorld {
   private lastEmittedNearbyId: string | null = null
   private lastEmittedDiscoveredCount = -1
   private lastEmittedRevealId: string | null = null
+  private lastEmittedPaused = false
+  private lastEmittedCheckpointToast = false
 
   private readonly frameOut: RisesFromAshesFrameOutput
 
@@ -137,9 +189,10 @@ export class RisesFromAshesWorld {
     this.callbacks = callbacks
     this.root.name = 'RisesFromAshes_WorldRoot'
 
-    this.city = new RuinedCityEnvironment()
-    this.crystals = new CrystalLandmarks()
-    this.tunnel = new TunnelAndPortal()
+    const isMobileQuality = Boolean(callbacks.isMobileQuality || callbacks.isSoftwareGl)
+    this.city = new RuinedCityEnvironment(Boolean(callbacks.isSoftwareGl), isMobileQuality)
+    this.crystals = new CrystalLandmarks(isMobileQuality)
+    this.tunnel = new TunnelAndPortal(isMobileQuality)
 
     this.root.add(this.city.group)
     this.root.add(this.crystals.group)
@@ -149,39 +202,182 @@ export class RisesFromAshesWorld {
       state: this.state,
       phoenixPosition: this.phoenixPos,
       phoenixQuaternion: this.phoenixQuat,
-      phoenixScale: 0.72,
+      phoenixScale: 1.04,
       phoenixOpacity: 0,
+      ashDissolve: 1.0,
       assemblyProgress: 0,
+      assemblyHandoff: 0,
+      assemblyVisibility: 0,
+      wingClipMode: 'Glide',
       useWingSpreadClip: false,
-      wingBeatRate: 1.0,
+      wingBeatRate: 0.12,
       fireIntensity: 0,
       cameraPosition: this.camPos,
       cameraLookAt: this.camLook,
       cameraFov: 50,
       awakenGlow: 0,
-      fogDensity: 0.0155,
+      fogDensity: 0.0124,
       fogColor: this.fogColor,
       portalLightVeil: 0,
     }
 
-    this.bindKeyboard()
+    if (callbacks.startAtCheckpoint) {
+      this.jumpToCheckpoint(false)
+    }
+
+    this.bindInputListeners()
     this.emitSnapshot(true)
+  }
+
+  private releaseAllKeys(): void {
+    this.input.forward = false
+    this.input.backward = false
+    this.input.left = false
+    this.input.right = false
+    this.input.ascend = false
+    this.input.descend = false
+    this.input.interactPressed = false
+    this.clearTouchInputs()
+  }
+
+  public clearTouchInputs(): void {
+    this.touchInput.thrust = 0
+    this.touchInput.brake = 0
+    this.touchInput.turn = 0
+    this.touchInput.ascend = false
+    this.touchInput.descend = false
+  }
+
+  private dismissControlsCardOnMove(): void {
+    if (!this.controlsCardVisible) return
+    this.hasMovedInFlight = true
+    this.controlsCardVisible = false
+    this.emitSnapshot(true)
+  }
+
+  public setTouchJoystick(thrust: number, brake: number, turn: number): void {
+    if (this.paused || !this.isFlightControlledState()) {
+      this.touchInput.thrust = 0
+      this.touchInput.brake = 0
+      this.touchInput.turn = 0
+      return
+    }
+    this.touchInput.thrust = clamp01(thrust)
+    this.touchInput.brake = clamp01(brake)
+    this.touchInput.turn = Math.max(-1, Math.min(1, turn))
+    if (this.touchInput.thrust > 0.02 || this.touchInput.brake > 0.02 || Math.abs(this.touchInput.turn) > 0.02) {
+      this.dismissControlsCardOnMove()
+    }
+  }
+
+  public setTouchAscend(pressed: boolean): void {
+    if (this.paused || !this.isFlightControlledState()) {
+      this.touchInput.ascend = false
+      return
+    }
+    this.touchInput.ascend = pressed
+    if (pressed) this.dismissControlsCardOnMove()
+  }
+
+  public setTouchDescend(pressed: boolean): void {
+    if (this.paused || !this.isFlightControlledState()) {
+      this.touchInput.descend = false
+      return
+    }
+    this.touchInput.descend = pressed
+    if (pressed) this.dismissControlsCardOnMove()
+  }
+
+  public triggerTouchInteract(): void {
+    if (this.paused) return
+    if (this.activeReveal) {
+      this.dismissActiveReveal()
+      return
+    }
+    if (this.isFlightControlledState()) {
+      this.input.interactPressed = true
+    }
+  }
+
+  private resolveCombinedInput(): FlightInputState {
+    this.combinedInput.forward = this.input.forward
+    this.combinedInput.backward = this.input.backward
+    this.combinedInput.left = this.input.left
+    this.combinedInput.right = this.input.right
+    this.combinedInput.ascend = this.input.ascend || this.touchInput.ascend
+    this.combinedInput.descend = this.input.descend || this.touchInput.descend
+    this.combinedInput.interactPressed = this.input.interactPressed
+    this.combinedInput.analogThrust = this.touchInput.thrust
+    this.combinedInput.analogBrake = this.touchInput.brake
+    this.combinedInput.analogTurn = this.touchInput.turn
+    return this.combinedInput
   }
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const code = e.code
+
+    if (code === 'Escape' && !e.repeat) {
+      e.preventDefault()
+      if (this.activeReveal) {
+        this.dismissActiveReveal()
+      } else {
+        this.setPaused(!this.paused)
+      }
+      return
+    }
+
+    if (this.paused) return
+
+    // Dismiss crystal reveal early on E if already viewing a reveal
+    if (code === 'KeyE' && !e.repeat && this.activeReveal) {
+      e.preventDefault()
+      this.dismissActiveReveal()
+      return
+    }
+
+    if (
+      code === 'Space' ||
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'ArrowLeft' ||
+      code === 'ArrowRight'
+    ) {
+      if (this.isFlightControlledState()) {
+        e.preventDefault()
+      }
+    }
+
     if (code === 'KeyW' || code === 'ArrowUp') this.input.forward = true
     else if (code === 'KeyS' || code === 'ArrowDown') this.input.backward = true
     else if (code === 'KeyA' || code === 'ArrowLeft') this.input.left = true
     else if (code === 'KeyD' || code === 'ArrowRight') this.input.right = true
-    else if (code === 'Space') {
-      this.input.ascend = true
-      if (this.isFlightControlledState()) e.preventDefault()
-    } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
+    else if (code === 'Space') this.input.ascend = true
+    else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyC') {
       this.input.descend = true
     } else if (code === 'KeyE' && !e.repeat) {
       this.input.interactPressed = true
+    }
+
+    // Fade initial flight controls hint card smoothly on first intentional movement key
+    if (
+      this.controlsCardVisible &&
+      (code === 'KeyW' ||
+        code === 'KeyA' ||
+        code === 'KeyS' ||
+        code === 'KeyD' ||
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight' ||
+        code === 'Space' ||
+        code === 'ShiftLeft' ||
+        code === 'ShiftRight' ||
+        code === 'KeyC')
+    ) {
+      this.hasMovedInFlight = true
+      this.controlsCardVisible = false
+      this.emitSnapshot(true)
     }
   }
 
@@ -192,23 +388,34 @@ export class RisesFromAshesWorld {
     else if (code === 'KeyA' || code === 'ArrowLeft') this.input.left = false
     else if (code === 'KeyD' || code === 'ArrowRight') this.input.right = false
     else if (code === 'Space') this.input.ascend = false
-    else if (code === 'ShiftLeft' || code === 'ShiftRight') this.input.descend = false
+    else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyC') {
+      this.input.descend = false
+    }
   }
 
   private readonly onWindowBlur = (): void => {
-    this.input.forward = false
-    this.input.backward = false
-    this.input.left = false
-    this.input.right = false
-    this.input.ascend = false
-    this.input.descend = false
-    this.input.interactPressed = false
+    this.releaseAllKeys()
   }
 
-  private bindKeyboard(): void {
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.releaseAllKeys()
+      if (!this.paused && this.state !== 'INTRO_COMPLETE') {
+        this.setPaused(true)
+      }
+    }
+  }
+
+  private readonly onPageHide = (): void => {
+    this.releaseAllKeys()
+  }
+
+  private bindInputListeners(): void {
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.onWindowBlur)
+    window.addEventListener('pagehide', this.onPageHide)
+    document.addEventListener('visibilitychange', this.onVisibilityChange)
   }
 
   private isOpeningScrollState(): boolean {
@@ -232,7 +439,17 @@ export class RisesFromAshesWorld {
     )
   }
 
+  public setPaused(nextPaused: boolean): void {
+    if (this.paused === nextPaused) return
+    this.paused = nextPaused
+    if (nextPaused) {
+      this.releaseAllKeys()
+    }
+    this.emitSnapshot(true)
+  }
+
   public setScrollProgress(p: number): void {
+    if (this.paused || !this.isOpeningScrollState()) return
     this.scrollTarget = clamp01(p)
   }
 
@@ -241,10 +458,121 @@ export class RisesFromAshesWorld {
     this.scrollTarget = 1
     this.scrollSmooth = 1
     this.kinematics = createInitialPhoenixFlightKinematics()
-    const chase = computeChaseCameraTarget(this.kinematics, 0.2)
+    const chase = computeChaseCameraTarget(this.kinematics, 0)
     this.camPos.set(chase.position.x, chase.position.y, chase.position.z)
     this.camLook.set(chase.lookAt.x, chase.lookAt.y, chase.lookAt.z)
     this.state = 'FREE_FLIGHT'
+    this.controlsCardVisible = !this.hasMovedInFlight
+    this.secondsSinceLastDiscovery = 0
+    this.emitSnapshot(true)
+  }
+
+  public jumpToCheckpoint(showToast = false): void {
+    for (const c of CRYSTAL_LANDMARKS) {
+      this.discoveredIds.add(c.id)
+      this.crystals.discoverCrystal(c.id, true)
+    }
+    this.tunnel.setDiscoveredCount(CRYSTAL_LANDMARKS.length, true)
+    this.checkpointReached = true
+    this.checkpointToastTimer = showToast ? 3.0 : 0
+    this.activeReveal = null
+    this.nearbyCrystal = null
+    this.scrollTarget = 1
+    this.scrollSmooth = 1
+    this.tunnelProgress = 0
+    this.portalProgress = 0
+    this.portalLightVeil = 0
+    this.kinematics = createCheckpointFlightKinematics()
+    this.phoenixPos.set(this.kinematics.x, this.kinematics.y, this.kinematics.z)
+    const chase = computeChaseCameraTarget(this.kinematics, 0)
+    this.camPos.set(chase.position.x, chase.position.y, chase.position.z)
+    this.camLook.set(chase.lookAt.x, chase.lookAt.y, chase.lookAt.z)
+    this.state = 'TUNNEL_APPROACH'
+    this.paused = false
+    this.controlsCardVisible = false
+    this.emitSnapshot(true)
+  }
+
+  public debugDiscoverNext(): void {
+    if (!import.meta.env.DEV) return
+    for (const c of CRYSTAL_LANDMARKS) {
+      if (!this.discoveredIds.has(c.id)) {
+        if (this.isOpeningScrollState()) {
+          this.enterFreeFlight()
+        }
+        this.kinematics.x = c.position[0]
+        this.kinematics.y = c.position[1]
+        this.kinematics.z = c.position[2] + 10.5
+        this.kinematics.vx = 0
+        this.kinematics.vy = 0
+        this.kinematics.vz = 0
+        this.kinematics.yaw = 0
+        this.phoenixPos.set(c.position[0] + 4.4, c.position[1] - 1.1, c.position[2] + 9.2)
+        this.camPos.set(c.position[0], c.position[1] + 0.45, c.position[2] + 7.8)
+        this.camLook.set(c.position[0], c.position[1] + 0.1, c.position[2])
+        this.discoverCrystal(c, true)
+        return
+      }
+    }
+  }
+
+  public debugJumpToState(target: 'INTRO_DARKNESS' | 'FREE_FLIGHT' | 'TUNNEL_APPROACH' | 'TUNNEL_MANUAL' | 'TUNNEL_AUTOPILOT' | 'PORTAL_TRANSITION'): void {
+    if (!import.meta.env.DEV) return
+    this.paused = false
+    this.activeReveal = null
+    if (target === 'INTRO_DARKNESS') {
+      this.scrollTarget = 0
+      this.scrollSmooth = 0
+      this.state = 'INTRO_DARKNESS'
+      const c0 = evaluateOpeningCameraCurve(0)
+      this.camPos.set(c0.position.x, c0.position.y, c0.position.z)
+      this.camLook.set(c0.lookAt.x, c0.lookAt.y, c0.lookAt.z)
+    } else if (target === 'FREE_FLIGHT') {
+      this.scrollTarget = 1
+      this.scrollSmooth = 1
+      this.kinematics = createInitialPhoenixFlightKinematics()
+      const chase = computeChaseCameraTarget(this.kinematics, 0)
+      this.camPos.set(chase.position.x, chase.position.y, chase.position.z)
+      this.camLook.set(chase.lookAt.x, chase.lookAt.y, chase.lookAt.z)
+      this.state = 'FREE_FLIGHT'
+    } else if (target === 'TUNNEL_APPROACH') {
+      this.jumpToCheckpoint(false)
+    } else if (target === 'TUNNEL_MANUAL') {
+      this.jumpToCheckpoint(false)
+      const pt = sampleTunnelWaypoint(0.12).point
+      this.kinematics.x = pt.x
+      this.kinematics.y = pt.y
+      this.kinematics.z = pt.z
+      this.tunnelProgress = 0.12
+      this.state = 'TUNNEL_MANUAL'
+    } else if (target === 'TUNNEL_AUTOPILOT') {
+      this.jumpToCheckpoint(false)
+      const s = sampleTunnelWaypoint(0.52)
+      this.phoenixPos.set(s.point.x, s.point.y, s.point.z)
+      this.autopilotStartPos.copy(this.phoenixPos)
+      this.autopilotStartVel.set(s.tangent.x * 16, s.tangent.y * 16, s.tangent.z * 16)
+      this.autopilotT = 0.52
+      this.autopilotBlend = 0
+      this.tunnelProgress = 0.52
+      this.state = 'TUNNEL_AUTOPILOT'
+    } else if (target === 'PORTAL_TRANSITION') {
+      this.jumpToCheckpoint(false)
+      const s = sampleTunnelWaypoint(0.92)
+      this.phoenixPos.set(s.point.x, s.point.y, s.point.z)
+      this.portalProgress = 0
+      this.tunnelProgress = 0.92
+      this.state = 'PORTAL_TRANSITION'
+    }
+    this.emitSnapshot(true)
+  }
+
+  private dismissActiveReveal(): void {
+    if (!this.activeReveal) return
+    this.activeReveal = null
+    this.revealTimer = 0
+    if (this.state === 'CRYSTAL_REVEAL') {
+      this.state = isTunnelUnlocked(this.discoveredIds.size) ? 'TUNNEL_APPROACH' : 'FREE_FLIGHT'
+    }
     this.emitSnapshot(true)
   }
 
@@ -277,16 +605,17 @@ export class RisesFromAshesWorld {
   }
 
   public update(dtRaw: number, elapsedTime: number): RisesFromAshesFrameOutput {
+    if (this.paused) {
+      return this.frameOut
+    }
+
     const dt = Math.min(Math.max(dtRaw, 0.001), 0.05)
 
-    // Tick active reveal card display duration
+    // Tick active crystal reveal (~4.2s; Phoenix hovers while camera faces sealed 3D crystal name)
     if (this.activeReveal) {
       this.revealTimer -= dt
       if (this.revealTimer <= 0) {
-        this.activeReveal = null
-        if (this.state === 'CRYSTAL_REVEAL') {
-          this.state = isTunnelUnlocked(this.discoveredIds.size) ? 'TUNNEL_APPROACH' : 'FREE_FLIGHT'
-        }
+        this.dismissActiveReveal()
       }
     }
 
@@ -297,6 +626,10 @@ export class RisesFromAshesWorld {
       }
     }
 
+    if (this.checkpointToastTimer > 0) {
+      this.checkpointToastTimer = Math.max(0, this.checkpointToastTimer - dt)
+    }
+
     let cityVisibility = 1
     let ashAscension = 1
     let formationProgress = 1
@@ -304,7 +637,11 @@ export class RisesFromAshesWorld {
     let freeFlightFactor = 0
     let phoenixScale = 1.04
     let phoenixOpacity = 1
+    let ashDissolve = 0
     let assemblyProgress = 1
+    let assemblyHandoff = 1
+    let assemblyVisibility = 0
+    let wingClipMode: 'Glide' | 'Call' | 'Fly' = 'Fly'
     let useWingSpreadClip = false
     let wingBeatRate = 1.0
     let fireIntensity = 0.72
@@ -312,64 +649,131 @@ export class RisesFromAshesWorld {
     let fogDensity = 0.0076
 
     if (this.isOpeningScrollState()) {
-      this.scrollSmooth += (this.scrollTarget - this.scrollSmooth) * (1 - Math.exp(-dt * 5.2))
+      // Smooth damped scroll progress so both forward and backward scrolling stay silky and reversible
+      this.scrollSmooth += (this.scrollTarget - this.scrollSmooth) * (1 - Math.exp(-dt * 4.8))
       const stage = evaluateScrollIntroStage(this.scrollSmooth)
       this.state = stage.state
       cityVisibility = stage.cityVisibility
       ashAscension = stage.ashAscension
       formationProgress = stage.formationProgress
       renewalWarmth = stage.renewalWarmth
-      assemblyProgress = stage.formationProgress
+      assemblyProgress = stage.assemblyProgress
+      assemblyHandoff = stage.assemblyHandoff
+      assemblyVisibility = stage.assemblyVisibility
+      ashDissolve = stage.ashDissolve
 
-      // Phoenix rises gracefully from central plaza ruins toward free-flight perch
-      const riseY = lerp(8.4, 16.2, stage.riseProgress)
-      const riseZ = lerp(5.5, 6.0, stage.riseProgress)
-      this.phoenixPos.set(0, riseY + Math.sin(elapsedTime * 1.4) * 0.25 * stage.riseProgress, riseZ)
-      this.setPhoenixOrientationFromForward(0, 0.12 * stage.riseProgress, -1, 0)
+      // Exact continuous climb from formation height (y=8.8) -> exact Free Flight spawn (0, 16.0, 6.0)
+      const riseEase = smoothstep(0, 1, stage.riseProgress)
+      const riseY = lerp(8.8, 16.0, riseEase)
+      const riseZ = lerp(5.4, 6.0, riseEase)
+      // Gentle hover breath fades cleanly to 0 at riseEase=1 so handoff to Free Flight has zero offset
+      const climbLiftArc = Math.sin(riseEase * Math.PI) * 0.16
+      this.phoenixPos.set(0, riseY + climbLiftArc, riseZ)
+      // Gentle upward pitch during climb that levels to exact pitch=0 at riseEase=1 (matches Free Flight spawn)
+      this.setPhoenixOrientationFromForward(0, Math.sin(riseEase * Math.PI) * 0.14, -1, 0)
 
-      phoenixOpacity = smoothstep(0.56, 0.86, this.scrollSmooth)
-      phoenixScale = lerp(0.76, 1.04, stage.riseProgress)
-      useWingSpreadClip = stage.riseProgress > 0.22
-      wingBeatRate = 0.92 + stage.riseProgress * 0.28
-      fireIntensity = stage.formationProgress * 0.85
+      phoenixOpacity = 1.0 - ashDissolve
+      // Keep scale constant during particle convergence so sampled surface particles & mesh match 1:1;
+      // scale gently only during climb
+      phoenixScale = lerp(0.92, 1.04, riseEase)
+      // Start in exact 'Glide' pose while particles solidify onto its vertices, then build gently into 'Fly' lift-off
+      wingClipMode = stage.riseProgress > 0.18 ? 'Fly' : 'Glide'
+      useWingSpreadClip = false
+      wingBeatRate =
+        stage.riseProgress > 0.18
+          ? lerp(0.62, 0.96, smoothstep(0.18, 1.0, stage.riseProgress))
+          : lerp(0.06, 0.44, smoothstep(0.54, 0.80, this.scrollSmooth))
+      fireIntensity = stage.formationProgress * 0.65 + stage.riseProgress * 0.25
 
-      // Cinematic opening camera sweeps over ruined basin, then pulls cleanly behind rising Phoenix
-      const camZ = lerp(31.5, 13.0, stage.riseProgress)
-      const camY = lerp(6.8, 18.35, stage.riseProgress)
-      const camX = Math.sin(this.scrollSmooth * Math.PI * 0.85) * 4.5 * (1 - stage.riseProgress)
-      this.desiredCamPos.set(camX, camY, camZ)
-      this.desiredCamLook.set(0, lerp(6.2, 16.45, stage.riseProgress), lerp(-4.0, -4.0, stage.riseProgress))
+      // ONE continuous smooth camera curve ending at exact Free Flight chase camera pose
+      const camCurve = evaluateOpeningCameraCurve(this.scrollSmooth)
+      this.desiredCamPos.set(camCurve.position.x, camCurve.position.y, camCurve.position.z)
+      this.desiredCamLook.set(camCurve.lookAt.x, camCurve.lookAt.y, camCurve.lookAt.z)
 
-      const camSmooth = 1 - Math.exp(-dt * 6.5)
+      const camSmooth = 1 - Math.exp(-dt * 6.2)
       this.camPos.lerp(this.desiredCamPos, camSmooth)
       this.camLook.lerp(this.desiredCamLook, camSmooth)
 
-      fogDensity = lerp(0.0124, 0.0076, stage.renewalWarmth)
+      fogDensity = lerp(0.0096, 0.0076, stage.renewalWarmth)
       this.fogColor.copy(this.fogDark).lerp(this.fogWarm, stage.renewalWarmth)
 
       if (stage.readyForFlight) {
-        this.kinematics = createInitialPhoenixFlightKinematics()
-        this.state = 'FREE_FLIGHT'
+        this.enterFreeFlight()
       }
+    } else if (this.activeReveal) {
+      // Crystal Reveal Moment: Phoenix hovers steadily while camera eases to face the glowing 3D crystal name!
+      freeFlightFactor = 1
+      this.boundaryProximity = 0
+      const cPos = this.activeReveal.position
+
+      // Smoothly bring Phoenix into a calm hover slightly beside/below camera facing the crystal
+      const dx = this.kinematics.x - cPos[0]
+      const dz = this.kinematics.z - cPos[2]
+      const len = Math.hypot(dx, dz) || 1
+      const dirX = dx / len
+      const dirZ = dz / len
+
+      const hoverBob = Math.sin(elapsedTime * 2.2) * 0.14
+      this.kinematics.vx *= Math.exp(-dt * 6.0)
+      this.kinematics.vy *= Math.exp(-dt * 6.0)
+      this.kinematics.vz *= Math.exp(-dt * 6.0)
+      this.kinematics.speed = 0
+
+      this.phoenixPos.set(
+        lerp(this.phoenixPos.x, cPos[0] + dirX * 9.5 + -dirZ * 3.8, 1 - Math.exp(-dt * 3.2)),
+        lerp(this.phoenixPos.y, cPos[1] - 1.2 + hoverBob, 1 - Math.exp(-dt * 3.2)),
+        lerp(this.phoenixPos.z, cPos[2] + dirZ * 9.5 + dirX * 3.8, 1 - Math.exp(-dt * 3.2))
+      )
+      this.setPhoenixOrientationFromForward(
+        cPos[0] - this.phoenixPos.x,
+        (cPos[1] - this.phoenixPos.y) * 0.4,
+        cPos[2] - this.phoenixPos.z,
+        0
+      )
+
+      // Camera eases cleanly right in front of the crystal so the inner sealed gold text fills focus
+      this.desiredCamPos.set(cPos[0] + dirX * 7.8, cPos[1] + 0.45, cPos[2] + dirZ * 7.8)
+      this.desiredCamLook.set(cPos[0], cPos[1] + 0.1, cPos[2])
+      const camLerp = 1 - Math.exp(-dt * 6.5)
+      this.camPos.lerp(this.desiredCamPos, camLerp)
+      this.camLook.lerp(this.desiredCamLook, camLerp)
+
+      wingBeatRate = 0.88
+      fireIntensity = 0.68
+      cameraFov = 46
+      fogDensity = 0.0068
+      this.fogColor.copy(this.fogWarm)
     } else if (
       this.state === 'FREE_FLIGHT' ||
       this.state === 'CRYSTAL_NEARBY' ||
-      this.state === 'CRYSTAL_REVEAL' ||
       this.state === 'ALL_DISCOVERED' ||
       this.state === 'TUNNEL_APPROACH'
     ) {
       freeFlightFactor = 1
-      const stepRes = stepFreeFlightKinematics(this.kinematics, this.input, dt)
-      this.kinematics = stepRes.kinematics
-
-      // Keep locked tunnel sealed physically until 6/6 crystals discovered
       const unlocked = isTunnelUnlocked(this.discoveredIds.size)
-      if (!unlocked && this.kinematics.z < TUNNEL_CONSTANTS.entrancePos[2] + 5.5) {
-        this.kinematics.z = TUNNEL_CONSTANTS.entrancePos[2] + 5.5
-        this.kinematics.vz = Math.max(2.0, this.kinematics.vz)
+      const activeInput = this.resolveCombinedInput()
+      const stepRes = stepFreeFlightKinematics(
+        this.kinematics,
+        activeInput,
+        dt,
+        undefined,
+        unlocked
+      )
+      this.kinematics = stepRes.kinematics
+      this.boundaryProximity = stepRes.boundaryProximity
+
+      // Gently turn away from locked tunnel gate until all 6 sockets are lit
+      if (!unlocked && this.kinematics.z < TUNNEL_CONSTANTS.entrancePos[2] + 7.5 && Math.abs(this.kinematics.x) < 16) {
+        this.kinematics.z = TUNNEL_CONSTANTS.entrancePos[2] + 7.5
+        this.kinematics.vz = Math.max(0, this.kinematics.vz)
+        this.kinematics.yaw += (this.kinematics.x >= 0 ? -1 : 1) * 1.1 * dt
       }
 
-      this.phoenixPos.set(this.kinematics.x, this.kinematics.y, this.kinematics.z)
+      // Gentle vertical hover bob when stationary (zero drift, zero sinking!)
+      const isHovering = this.kinematics.speed < 0.75
+      const hoverBob = isHovering ? Math.sin(elapsedTime * 2.2) * 0.16 : 0
+      this.phoenixPos.set(this.kinematics.x, this.kinematics.y + hoverBob, this.kinematics.z)
+
       const cosP = Math.cos(this.kinematics.pitch)
       this.setPhoenixOrientationFromForward(
         -Math.sin(this.kinematics.yaw) * cosP,
@@ -378,21 +782,46 @@ export class RisesFromAshesWorld {
         -this.kinematics.bank
       )
 
-      const speedNorm = clamp01((this.kinematics.speed - 6) / 22)
-      wingBeatRate = 0.95 + speedNorm * 0.55 + (this.input.ascend ? 0.25 : 0)
+      const speedNorm = clamp01(this.kinematics.speed / 18.0)
+      wingBeatRate = 0.92 + speedNorm * 0.48 + (activeInput.ascend ? 0.22 : 0)
       fireIntensity = 0.62 + speedNorm * 0.35
       cameraFov = lerp(50, 56, speedNorm)
 
-      // Check undiscovered crystal proximity (strictly requires pressing E)
+      // Check undiscovered crystal proximity using 4W/5W hysteresis
       const nearbyHit = findNearbyUndiscoveredCrystal(
         { x: this.kinematics.x, y: this.kinematics.y, z: this.kinematics.z },
-        this.discoveredIds
+        this.discoveredIds,
+        this.nearbyCrystal?.id ?? null
       )
       this.nearbyCrystal = nearbyHit ? nearbyHit.crystal : null
 
+      // Subtle screen-edge guidance toward nearest undiscovered crystal after 20s without discovery
+      if (!unlocked) {
+        this.secondsSinceLastDiscovery += dt
+        if (this.secondsSinceLastDiscovery >= 20) {
+          const nearest = findNearestUndiscoveredCrystalGlobal(
+            { x: this.kinematics.x, y: this.kinematics.y, z: this.kinematics.z },
+            this.discoveredIds
+          )
+          if (nearest) {
+            const toX = nearest.crystal.position[0] - this.kinematics.x
+            const toZ = nearest.crystal.position[2] - this.kinematics.z
+            const worldAng = Math.atan2(-toX, -toZ)
+            let relAng = worldAng - this.kinematics.yaw
+            while (relAng > Math.PI) relAng -= Math.PI * 2
+            while (relAng < -Math.PI) relAng += Math.PI * 2
+            this.nearestCrystalHintAngle = relAng
+          }
+        } else {
+          this.nearestCrystalHintAngle = null
+        }
+      } else {
+        this.nearestCrystalHintAngle = null
+      }
+
       if (this.nearbyCrystal && this.input.interactPressed) {
         this.discoverCrystal(this.nearbyCrystal)
-      } else if (!this.activeReveal && this.allDiscoveredBannerTimer <= 0) {
+      } else if (this.allDiscoveredBannerTimer <= 0) {
         if (this.nearbyCrystal) {
           this.state = 'CRYSTAL_NEARBY'
         } else if (unlocked) {
@@ -402,7 +831,7 @@ export class RisesFromAshesWorld {
         }
       }
 
-      // Check real manual entry into unlocked northern tunnel entrance (no teleport!)
+      // Entering the unlocked decorative Tunnel Entrance Gateway saves session checkpoint & starts TUNNEL_MANUAL
       if (unlocked) {
         const distToEntrance = distance3D(
           { x: this.kinematics.x, y: this.kinematics.y, z: this.kinematics.z },
@@ -413,8 +842,17 @@ export class RisesFromAshesWorld {
           this.kinematics.z <= TUNNEL_CONSTANTS.entrancePos[2] + 3.0
         ) {
           this.state = 'TUNNEL_MANUAL'
-          this.activeReveal = null
           this.tunnelProgress = 0.02
+          if (!this.checkpointReached) {
+            this.checkpointReached = true
+            this.checkpointToastTimer = 3.2
+            try {
+              window.sessionStorage.setItem(ASHES_CHECKPOINT_STORAGE_KEY, '1')
+            } catch {
+              // Ignore storage restrictions
+            }
+            this.callbacks.onCheckpointReached?.()
+          }
         }
       }
 
@@ -425,11 +863,13 @@ export class RisesFromAshesWorld {
       this.camPos.lerp(this.desiredCamPos, camLerp)
       this.camLook.lerp(this.desiredCamLook, camLerp)
 
-      fogDensity = 0.0078
+      fogDensity = 0.0076
       this.fogColor.copy(this.fogWarm)
     } else if (this.state === 'TUNNEL_MANUAL') {
       freeFlightFactor = 1
-      const stepRes = stepFreeFlightKinematics(this.kinematics, this.input, dt, [])
+      this.boundaryProximity = 0
+      const activeInput = this.resolveCombinedInput()
+      const stepRes = stepFreeFlightKinematics(this.kinematics, activeInput, dt, [], true)
       const sample = computeTunnelSplineProgress({
         x: stepRes.kinematics.x,
         y: stepRes.kinematics.y,
@@ -438,12 +878,10 @@ export class RisesFromAshesWorld {
       this.kinematics = constrainToTunnelCylinder(stepRes.kinematics, sample)
       this.tunnelProgress = sample.t
 
-      // Gentle forward tunnel airflow assist if user slows down inside tunnel
-      if (this.kinematics.vz > -7.5) {
-        this.kinematics.vz = lerp(this.kinematics.vz, -11.5, 1 - Math.exp(-dt * 2.2))
-      }
+      const isHovering = this.kinematics.speed < 0.75
+      const hoverBob = isHovering ? Math.sin(elapsedTime * 2.2) * 0.14 : 0
+      this.phoenixPos.set(this.kinematics.x, this.kinematics.y + hoverBob, this.kinematics.z)
 
-      this.phoenixPos.set(this.kinematics.x, this.kinematics.y, this.kinematics.z)
       const cosP = Math.cos(this.kinematics.pitch)
       this.setPhoenixOrientationFromForward(
         -Math.sin(this.kinematics.yaw) * cosP,
@@ -452,41 +890,52 @@ export class RisesFromAshesWorld {
         -this.kinematics.bank
       )
 
-      const speedNorm = clamp01((this.kinematics.speed - 6) / 22)
-      wingBeatRate = 1.15 + speedNorm * 0.45
+      const speedNorm = clamp01(this.kinematics.speed / 18.0)
+      wingBeatRate = 0.96 + speedNorm * 0.52
       fireIntensity = 0.85 + this.tunnelProgress * 0.35
-      cameraFov = lerp(54, 60, this.tunnelProgress)
+      cameraFov = lerp(52, 58, this.tunnelProgress)
 
-      const chase = computeChaseCameraTarget(this.kinematics, speedNorm, [])
+      const chase = computeChaseCameraTarget(this.kinematics, speedNorm, [], false)
       this.desiredCamPos.set(chase.position.x, chase.position.y, chase.position.z)
       this.desiredCamLook.set(chase.lookAt.x, chase.lookAt.y, chase.lookAt.z)
       const camLerp = 1 - Math.exp(-dt * 6.5)
       this.camPos.lerp(this.desiredCamPos, camLerp)
       this.camLook.lerp(this.desiredCamLook, camLerp)
 
-      fogDensity = lerp(0.0078, 0.0052, this.tunnelProgress)
+      fogDensity = lerp(0.0076, 0.0052, this.tunnelProgress)
       this.fogColor.copy(this.fogWarm).lerp(this.fogPortal, this.tunnelProgress)
 
-      // Strict geometric midpoint trigger (t >= 0.5, NEVER timer-based)
+      // Strict geometric midpoint trigger (t >= 0.5, NEVER timer-based, latches permanently)
       if (sample.t >= TUNNEL_CONSTANTS.autopilotThresholdT) {
         this.state = 'TUNNEL_AUTOPILOT'
+        this.releaseAllKeys()
         this.autopilotT = sample.t
         this.autopilotBlend = 0
+        this.autopilotStartPos.copy(this.phoenixPos)
+        // Smoothly accelerate if player was slow or hovering right at halfway
+        const forwardSpd = Math.max(10.0, this.kinematics.speed)
+        this.autopilotStartVel.set(
+          sample.tangent.x * forwardSpd,
+          sample.tangent.y * forwardSpd,
+          sample.tangent.z * forwardSpd
+        )
       } else if (this.kinematics.z > TUNNEL_CONSTANTS.entrancePos[2] + 8.0) {
+        // Flying back out before halfway cleanly returns to open flight without losing discoveries
         this.state = 'TUNNEL_APPROACH'
         this.tunnelProgress = 0
       }
     } else if (this.state === 'TUNNEL_AUTOPILOT') {
       freeFlightFactor = 1
-      // Smooth non-snapping blend into centerline autopilot (manual input disabled)
-      this.autopilotBlend = Math.min(1, this.autopilotBlend + dt * 0.95)
+      this.boundaryProximity = 0
+      // Smooth velocity-matched blend over ~1.5s from exact entry point into centerline autopilot
+      this.autopilotBlend = Math.min(1, this.autopilotBlend + dt / 1.5)
       const blendSmooth = smoothstep(0, 1, this.autopilotBlend)
-      const splineSpeed = lerp(0.11, 0.165, blendSmooth)
+      const splineSpeed = lerp(0.1, 0.165, blendSmooth)
       this.autopilotT = Math.min(1, this.autopilotT + splineSpeed * dt)
       this.tunnelProgress = this.autopilotT
 
       const targetSample = sampleTunnelWaypoint(this.autopilotT)
-      const pull = 1 - Math.exp(-dt * lerp(2.6, 7.5, blendSmooth))
+      const pull = 1 - Math.exp(-dt * lerp(2.2, 7.2, blendSmooth))
       this.phoenixPos.x = lerp(this.phoenixPos.x, targetSample.point.x, pull)
       this.phoenixPos.y = lerp(this.phoenixPos.y, targetSample.point.y, pull)
       this.phoenixPos.z = lerp(this.phoenixPos.z, targetSample.point.z, pull)
@@ -511,12 +960,12 @@ export class RisesFromAshesWorld {
 
       const lookAhead = sampleTunnelWaypoint(Math.min(1, this.autopilotT + 0.07))
       this.desiredCamPos.set(
-        this.phoenixPos.x - targetSample.tangent.x * 10.2,
-        this.phoenixPos.y + 2.45,
-        this.phoenixPos.z - targetSample.tangent.z * 10.2
+        this.phoenixPos.x - targetSample.tangent.x * 9.2,
+        this.phoenixPos.y + 2.3,
+        this.phoenixPos.z - targetSample.tangent.z * 9.2
       )
-      this.desiredCamLook.set(lookAhead.point.x, lookAhead.point.y + 0.4, lookAhead.point.z)
-      const camLerp = 1 - Math.exp(-dt * 5.2)
+      this.desiredCamLook.set(lookAhead.point.x, lookAhead.point.y + 0.35, lookAhead.point.z)
+      const camLerp = 1 - Math.exp(-dt * lerp(2.4, 5.4, blendSmooth))
       this.camPos.lerp(this.desiredCamPos, camLerp)
       this.camLook.lerp(this.desiredCamLook, camLerp)
 
@@ -532,15 +981,15 @@ export class RisesFromAshesWorld {
       }
     } else if (this.state === 'PORTAL_TRANSITION') {
       freeFlightFactor = 1
-      this.portalProgress = Math.min(1, this.portalProgress + dt * 0.48)
+      this.boundaryProximity = 0
+      this.portalProgress = Math.min(1, this.portalProgress + dt * 0.45)
       const pp = smoothstep(0, 1, this.portalProgress)
 
-      // Spread wings and physically glide THROUGH the glowing golden portal plane (z=-268 -> -278)
       const exitSample = sampleTunnelWaypoint(1)
       this.phoenixPos.set(
         lerp(this.phoenixPos.x, exitSample.point.x, 1 - Math.exp(-dt * 5.0)),
         lerp(this.phoenixPos.y, exitSample.point.y + 0.4, 1 - Math.exp(-dt * 5.0)),
-        lerp(exitSample.point.z + 14, exitSample.point.z - 10, pp)
+        lerp(exitSample.point.z + 14, exitSample.point.z - 12, pp)
       )
       this.setPhoenixOrientationFromForward(0, 0.06, -1, 0)
 
@@ -548,12 +997,13 @@ export class RisesFromAshesWorld {
       wingBeatRate = 0.85
       fireIntensity = 1.35
       cameraFov = lerp(64, 72, pp)
-      this.portalLightVeil = smoothstep(0.58, 0.98, this.portalProgress)
+      // Gradual warm light fill AFTER the Phoenix crosses the portal plane (no hard strobe!)
+      this.portalLightVeil = smoothstep(0.62, 0.99, this.portalProgress)
 
       this.desiredCamPos.set(
         exitSample.point.x,
         exitSample.point.y + 1.8,
-        this.phoenixPos.z + lerp(10.5, 4.2, pp)
+        this.phoenixPos.z + lerp(9.5, 4.2, pp)
       )
       this.desiredCamLook.set(exitSample.point.x, exitSample.point.y + 0.4, exitSample.point.z - 18)
       this.camPos.lerp(this.desiredCamPos, 1 - Math.exp(-dt * 6.0))
@@ -568,11 +1018,11 @@ export class RisesFromAshesWorld {
       }
     } else if (this.state === 'WEBSITE_REVEAL') {
       this.websiteRevealTimer += dt
-      this.portalLightVeil = 1 - smoothstep(0, 0.72, this.websiteRevealTimer)
+      this.portalLightVeil = 1 - smoothstep(0, 0.78, this.websiteRevealTimer)
       useWingSpreadClip = true
       fireIntensity = 1.1
 
-      if (this.websiteRevealTimer >= 0.72) {
+      if (this.websiteRevealTimer >= 0.78) {
         this.state = 'INTRO_COMPLETE'
         this.portalLightVeil = 0
         if (!this.introCompletedNotified) {
@@ -583,25 +1033,28 @@ export class RisesFromAshesWorld {
       }
     }
 
-    // Consume edge-triggered interact press every frame
     this.input.interactPressed = false
 
-    // Update 3D sub-worlds
+    // Update 3D sub-worlds (passing live camera position for camera-facing inner crystal text!)
     this.city.update(elapsedTime, {
       cityVisibility,
       ashAscension,
       formationProgress,
       renewalWarmth,
       freeFlightFactor,
+      boundaryProximity: this.boundaryProximity,
     })
-    this.crystals.update(elapsedTime, dt, this.nearbyCrystal?.id ?? null)
+    this.crystals.update(elapsedTime, dt, this.nearbyCrystal?.id ?? null, this.camPos)
     this.tunnel.update(elapsedTime, dt, this.tunnelProgress)
 
-    // Populate zero-allocation output struct
     this.frameOut.state = this.state
     this.frameOut.phoenixScale = phoenixScale
     this.frameOut.phoenixOpacity = phoenixOpacity
+    this.frameOut.ashDissolve = ashDissolve
     this.frameOut.assemblyProgress = assemblyProgress
+    this.frameOut.assemblyHandoff = assemblyHandoff
+    this.frameOut.assemblyVisibility = assemblyVisibility
+    this.frameOut.wingClipMode = useWingSpreadClip ? 'Call' : wingClipMode
     this.frameOut.useWingSpreadClip = useWingSpreadClip
     this.frameOut.wingBeatRate = wingBeatRate
     this.frameOut.fireIntensity = fireIntensity
@@ -614,18 +1067,21 @@ export class RisesFromAshesWorld {
     return this.frameOut
   }
 
-  private discoverCrystal(crystal: CrystalLandmarkDef): void {
+  private discoverCrystal(crystal: CrystalLandmarkDef, instantAnim = false): void {
     if (this.discoveredIds.has(crystal.id)) return
     this.discoveredIds.add(crystal.id)
-    this.crystals.discoverCrystal(crystal.id)
+    this.crystals.discoverCrystal(crystal.id, instantAnim)
+    this.tunnel.setDiscoveredCount(this.discoveredIds.size)
     this.activeReveal = crystal
-    this.revealTimer = 4.6
+    this.revealTimer = 5.0
     this.nearbyCrystal = null
+    this.controlsCardVisible = false
+    this.secondsSinceLastDiscovery = 0
+    this.nearestCrystalHintAngle = null
 
     this.callbacks.onCrystalDiscovered?.(crystal, this.discoveredIds.size)
 
     if (isTunnelUnlocked(this.discoveredIds.size)) {
-      this.tunnel.setUnlocked(true)
       this.state = 'ALL_DISCOVERED'
       this.allDiscoveredBannerTimer = 5.4
       this.callbacks.onAllDiscovered?.()
@@ -639,6 +1095,7 @@ export class RisesFromAshesWorld {
   public getTelemetry(): RisesFromAshesSnapshot {
     return {
       state: this.state,
+      paused: this.paused,
       scrollProgress: this.scrollSmooth,
       discoveredIds: Array.from(this.discoveredIds),
       discoveredCount: this.discoveredIds.size,
@@ -656,6 +1113,10 @@ export class RisesFromAshesWorld {
       tunnelProgress: this.tunnelProgress,
       autopilotActive:
         this.state === 'TUNNEL_AUTOPILOT' || this.state === 'PORTAL_TRANSITION',
+      checkpointReached: this.checkpointReached,
+      checkpointToastVisible: this.checkpointToastTimer > 0,
+      controlsCardVisible: this.controlsCardVisible,
+      nearestCrystalHintAngle: this.nearestCrystalHintAngle,
       portalLightVeil: this.portalLightVeil,
       phoenixPosition: [
         Number(this.phoenixPos.x.toFixed(2)),
@@ -670,11 +1131,14 @@ export class RisesFromAshesWorld {
     if (!this.callbacks.onSnapshot) return
     const nearbyId = this.nearbyCrystal?.id ?? null
     const revealId = this.activeReveal?.id ?? null
+    const toastVis = this.checkpointToastTimer > 0
     const stateChanged =
       this.state !== this.lastEmittedState ||
       nearbyId !== this.lastEmittedNearbyId ||
       this.discoveredIds.size !== this.lastEmittedDiscoveredCount ||
-      revealId !== this.lastEmittedRevealId
+      revealId !== this.lastEmittedRevealId ||
+      this.paused !== this.lastEmittedPaused ||
+      toastVis !== this.lastEmittedCheckpointToast
 
     if (!force && !stateChanged && elapsedTime - this.lastSnapshotTime < 0.1) {
       return
@@ -685,13 +1149,18 @@ export class RisesFromAshesWorld {
     this.lastEmittedNearbyId = nearbyId
     this.lastEmittedDiscoveredCount = this.discoveredIds.size
     this.lastEmittedRevealId = revealId
+    this.lastEmittedPaused = this.paused
+    this.lastEmittedCheckpointToast = toastVis
     this.callbacks.onSnapshot(this.getTelemetry())
   }
 
   public dispose(): void {
+    this.releaseAllKeys()
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
     window.removeEventListener('blur', this.onWindowBlur)
+    window.removeEventListener('pagehide', this.onPageHide)
+    document.removeEventListener('visibilitychange', this.onVisibilityChange)
     this.city.dispose()
     this.crystals.dispose()
     this.tunnel.dispose()
