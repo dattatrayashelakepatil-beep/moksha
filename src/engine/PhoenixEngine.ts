@@ -48,6 +48,11 @@ import {
   type FeatherPhaseId,
   type FeatherToPhoenixTimelineSample,
 } from './GoldenFeatherTransition'
+import {
+  RisesFromAshesWorld,
+  type RisesFromAshesCallbacks,
+  type RisesFromAshesSnapshot,
+} from './risesFromAshes/RisesFromAshesWorld'
 import type {
   EngineLoadState,
   PhoenixAssetConfig,
@@ -256,11 +261,19 @@ export class PhoenixEngine {
   private introAwakenBurstFired = false
   private activeModelUrl = ''
   private lastFireState: FireProfileState | null = null
+  private skyMesh: THREE.Mesh | null = null
+  private cosmicPointsGroup: THREE.Group | null = null
   private hemiLight: THREE.HemisphereLight | null = null
+  private keyLight: THREE.DirectionalLight | null = null
+  private facialCatchlight: THREE.DirectionalLight | null = null
+  private rimLight: THREE.DirectionalLight | null = null
   private warmFillLight: THREE.DirectionalLight | null = null
   private shaftRimLight: THREE.DirectionalLight | null = null
   private smoothShaftLight = 0
   private coreFireLight: THREE.PointLight | null = null
+  private ashesWorld: RisesFromAshesWorld | null = null
+  private ashesIntroActive = false
+  private readonly ashesFog = new THREE.FogExp2('#090706', 0.0155)
   private tmpChestWorld = new THREE.Vector3()
   private hasPrevPhoenixPos = false
   private prevPortalCrossed = false
@@ -381,9 +394,10 @@ export class PhoenixEngine {
       this.prefersReducedMotion
     )
 
-    // Initialize cleanly at Chapter 1 (The Awakening) when loading at top of page
-    this.inJourneyZone = !this.prefersReducedMotion && window.scrollY < 80
-    this.journeyProgress = this.inJourneyZone ? 0 : 1
+    // Rises From The Ashes intro is managed explicitly via startRisesFromAshesIntro();
+    // default baseline engine starts cleanly in Hero composition when bypassed or completed.
+    this.inJourneyZone = false
+    this.journeyProgress = 1
     this.inIntroZone = false
     this.introProgress = 1
 
@@ -561,12 +575,15 @@ export class PhoenixEngine {
     this.hemiLight = hemiLight
     const keyLight = new THREE.DirectionalLight('#f6d79c', 2.55)
     keyLight.position.set(4.5, 5.8, 5.0)
+    this.keyLight = keyLight
 
     const facialCatchlight = new THREE.DirectionalLight('#fff0d6', 1.12)
     facialCatchlight.position.set(1.1, 2.3, 6.4)
+    this.facialCatchlight = facialCatchlight
 
     const rimLight = new THREE.DirectionalLight('#f2a33a', 1.65)
     rimLight.position.set(-5.2, 1.4, -4.6)
+    this.rimLight = rimLight
 
     const warmFill = new THREE.DirectionalLight('#f07822', 1.28)
     warmFill.position.set(0.2, -3.6, 3.8)
@@ -642,7 +659,12 @@ export class PhoenixEngine {
     skyMesh.renderOrder = -10
     skyMesh.matrixAutoUpdate = false
     skyMesh.updateMatrix()
+    this.skyMesh = skyMesh
     this.scene.add(skyMesh)
+
+    this.cosmicPointsGroup = new THREE.Group()
+    this.cosmicPointsGroup.name = 'MokshaCosmicPoints'
+    this.scene.add(this.cosmicPointsGroup)
 
     // Layer 2: Multi-Depth Twinkling Starfield (3 depth bands)
     const starCount = this.isMobile ? 460 : this.viewportTier === 'tablet' ? 760 : 1150
@@ -673,7 +695,7 @@ export class PhoenixEngine {
     stars.frustumCulled = false
     stars.matrixAutoUpdate = false
     stars.updateMatrix()
-    this.scene.add(stars)
+    this.cosmicPointsGroup.add(stars)
 
     // Layer 3: Drifting 3D Cosmic Dust & Energy Fragments approaching through Z-depth
     const dustCount = this.isMobile ? 75 : this.viewportTier === 'tablet' ? 130 : 210
@@ -704,7 +726,7 @@ export class PhoenixEngine {
     dust.frustumCulled = false
     dust.matrixAutoUpdate = false
     dust.updateMatrix()
-    this.scene.add(dust)
+    this.cosmicPointsGroup.add(dust)
 
     // Layer 3B: Interactive Cosmic Swirl Energy Particles (bend, brighten & trail around cursor + Phoenix)
     const reactiveCount = this.isMobile ? 85 : this.viewportTier === 'tablet' ? 150 : 250
@@ -735,7 +757,7 @@ export class PhoenixEngine {
     reactivePoints.frustumCulled = false
     reactivePoints.matrixAutoUpdate = false
     reactivePoints.updateMatrix()
-    this.scene.add(reactivePoints)
+    this.cosmicPointsGroup.add(reactivePoints)
 
     // Layer 5: Rising Phoenix Ember Field
     const emberCount = this.isMobile ? 64 : this.viewportTier === 'tablet' ? 110 : 165
@@ -766,7 +788,7 @@ export class PhoenixEngine {
     embers.frustumCulled = false
     embers.matrixAutoUpdate = false
     embers.updateMatrix()
-    this.scene.add(embers)
+    this.cosmicPointsGroup.add(embers)
 
     // Synchronize initial 3-tier quality draw ranges & shader uniforms
     this.applyQualityTier(this.qualityTier, false)
@@ -1308,6 +1330,119 @@ export class PhoenixEngine {
 
   public setRelicReveal(cardId: string, ratio: number, stroke?: CrystalRevealStroke): void {
     this.emberRelics?.setRelicReveal(cardId, ratio, stroke)
+  }
+
+  public startRisesFromAshesIntro(callbacks: RisesFromAshesCallbacks = {}): void {
+    if (this.isDisposed) return
+    if (this.ashesWorld) {
+      this.scene.remove(this.ashesWorld.root)
+      this.ashesWorld.dispose()
+      this.ashesWorld = null
+    }
+    this.ashesWorld = new RisesFromAshesWorld(callbacks)
+    this.scene.add(this.ashesWorld.root)
+    this.ashesIntroActive = true
+    this.inJourneyZone = false
+    this.journeyProgress = 1
+
+    if (this.skyMesh) this.skyMesh.visible = false
+    if (this.cosmicPointsGroup) this.cosmicPointsGroup.visible = false
+    if (this.realms) this.realms.group.visible = false
+    if (this.emberRelics) this.emberRelics.group.visible = false
+    if (this.goldenFeather) this.goldenFeather.group.visible = false
+    if (this.portalTunnel) this.portalTunnel.mesh.visible = false
+
+    this.scene.fog = this.ashesFog
+    this.scene.background = this.ashesFog.color
+    this.camera.far = 520
+    this.camera.updateProjectionMatrix()
+    this.gltfClipOverride = null
+  }
+
+  public setRisesFromAshesScroll(progress: number): void {
+    this.ashesWorld?.setScrollProgress(progress)
+  }
+
+  public enterRisesFromAshesFlight(): void {
+    this.ashesWorld?.enterFreeFlight()
+  }
+
+  public getRisesFromAshesTelemetry(): RisesFromAshesSnapshot | null {
+    return this.ashesWorld?.getTelemetry() ?? null
+  }
+
+  public stopRisesFromAshesIntro(): void {
+    if (!this.ashesIntroActive && !this.ashesWorld) return
+    this.ashesIntroActive = false
+    if (this.ashesWorld) {
+      this.scene.remove(this.ashesWorld.root)
+      this.ashesWorld.dispose()
+      this.ashesWorld = null
+    }
+
+    // Restore exact original Hero studio scene, lights, fog, sky, and camera
+    this.scene.fog = null
+    this.scene.background = null
+    this.scene.environmentIntensity = 0.92
+    if (this.hemiLight) {
+      this.hemiLight.color.copy(_heroHemiColor)
+      this.hemiLight.intensity = 0.86
+    }
+    if (this.keyLight) this.keyLight.intensity = 2.55
+    if (this.facialCatchlight) this.facialCatchlight.intensity = 1.12
+    if (this.rimLight) this.rimLight.intensity = 1.65
+    if (this.warmFillLight) this.warmFillLight.intensity = 1.28
+    if (this.coreFireLight) {
+      this.coreFireLight.position.set(0, 0, 1.0)
+      this.coreFireLight.intensity = 1.65
+    }
+    if (this.shaftRimLight) this.shaftRimLight.intensity = 0
+
+    if (this.skyMesh) this.skyMesh.visible = true
+    if (this.cosmicPointsGroup) this.cosmicPointsGroup.visible = true
+    if (this.realms) this.realms.group.visible = true
+    if (this.emberRelics) this.emberRelics.group.visible = true
+    if (this.goldenFeather) this.goldenFeather.group.visible = true
+
+    this.inJourneyZone = false
+    this.journeyProgress = 1
+    this.gltfClipOverride = null
+    this.activeSceneId = 'hero'
+
+    const heroComp = getComposition('hero', this.viewportTier)
+    this.currentComp = {
+      ...heroComp,
+      phoenixPos: [...heroComp.phoenixPos],
+      phoenixRot: [...heroComp.phoenixRot],
+      cameraPos: [...heroComp.cameraPos],
+      cameraLookAt: [...heroComp.cameraLookAt],
+    }
+    this.desiredComp = {
+      ...heroComp,
+      phoenixPos: [...heroComp.phoenixPos],
+      phoenixRot: [...heroComp.phoenixRot],
+      cameraPos: [...heroComp.cameraPos],
+      cameraLookAt: [...heroComp.cameraLookAt],
+    }
+
+    this.camera.far = 260
+    this.camera.fov = heroComp.cameraFov
+    this.camera.position.set(...heroComp.cameraPos)
+    this.camera.lookAt(...heroComp.cameraLookAt)
+    this.camera.updateProjectionMatrix()
+
+    if (this.gltfGroup) {
+      this.gltfGroup.visible = true
+      this.gltfGroup.position.set(...heroComp.phoenixPos)
+      this.gltfGroup.rotation.set(...heroComp.phoenixRot)
+      this.gltfGroup.scale.setScalar(heroComp.phoenixScale * (this.config.gltf.scale || 1))
+    }
+    if (this.gltfModelRoot) {
+      this.gltfModelRoot.visible = true
+    }
+    this.gltfBurnUniforms.uDissolve.value = 0
+    this.gltfBurnUniforms.uAwakenGlow.value = 1
+    this.particleAssembly?.update(this.elapsedTime, 1, 0, 1, 0)
   }
 
   public getDiagnosticsSnapshot() {
@@ -1922,6 +2057,178 @@ export class PhoenixEngine {
         const dt = Math.min(this.clock.getDelta(), 0.05)
         this.elapsedTime += dt
         const t = this.elapsedTime
+
+        if (this.ashesIntroActive && this.ashesWorld) {
+          const frame = this.ashesWorld.update(dt, t)
+
+          this.ashesFog.color.copy(frame.fogColor)
+          this.ashesFog.density = frame.fogDensity
+          this.scene.background = this.ashesFog.color
+
+          // Modulate Hero studio lights from dark ruined darkness -> warm golden renewal
+          this.scene.environmentIntensity = THREE.MathUtils.lerp(0.12, 0.68, frame.awakenGlow)
+          if (this.hemiLight) {
+            this.hemiLight.intensity = THREE.MathUtils.lerp(0.1, 0.52, frame.awakenGlow)
+          }
+          if (this.keyLight) {
+            this.keyLight.intensity = THREE.MathUtils.lerp(0.22, 1.75, frame.awakenGlow)
+          }
+          if (this.facialCatchlight) {
+            this.facialCatchlight.intensity = THREE.MathUtils.lerp(0.08, 0.72, frame.awakenGlow)
+          }
+          if (this.rimLight) {
+            this.rimLight.intensity = THREE.MathUtils.lerp(0.18, 1.32, frame.awakenGlow)
+          }
+          if (this.warmFillLight) {
+            this.warmFillLight.intensity = THREE.MathUtils.lerp(0.12, 0.92, frame.awakenGlow)
+          }
+          if (this.coreFireLight) {
+            this.coreFireLight.position.copy(frame.phoenixPosition)
+            this.coreFireLight.intensity = 0.25 + frame.fireIntensity * 2.1
+          }
+
+          // Camera tracking from RisesFromAshesWorld
+          this.camera.position.copy(frame.cameraPosition)
+          if (Math.abs(this.camera.fov - frame.cameraFov) > 0.05) {
+            this.camera.fov = frame.cameraFov
+            this.camera.updateProjectionMatrix()
+          }
+          this.camera.lookAt(frame.cameraLookAt)
+          this.camera.updateMatrixWorld()
+
+          // Sync real Phoenix GLB (or procedural fallback) + GPU assembly + fire aura
+          const dissolve = 1.0 - frame.phoenixOpacity
+          const showParticles = frame.assemblyProgress > 0.01 && frame.phoenixOpacity < 0.98
+          const meshVisible = frame.phoenixOpacity > 0.015
+
+          if (this.gltfGroup) {
+            this.gltfGroup.visible = meshVisible || showParticles
+            this.gltfGroup.position.copy(frame.phoenixPosition)
+            this.gltfGroup.quaternion.copy(frame.phoenixQuaternion)
+            this.gltfGroup.scale.setScalar(frame.phoenixScale * (this.config.gltf.scale || 1))
+            this.gltfGroup.updateMatrixWorld(true)
+
+            if (this.gltfModelRoot) {
+              this.gltfModelRoot.visible = meshVisible
+            }
+
+            this.gltfBurnUniforms.uDissolve.value = dissolve
+            this.gltfBurnUniforms.uDissolveMode.value = 1.0
+            this.gltfBurnUniforms.uAwakenGlow.value = 0.2 + frame.awakenGlow * 0.95
+            this.gltfBurnUniforms.uEntryEnergy.value = frame.portalLightVeil * 0.65
+            this.gltfBurnUniforms.uTime.value = t
+            this.gltfBurnUniforms.uFireIntensity.value = frame.fireIntensity
+            this.gltfBurnUniforms.uWingEnergy.value = frame.fireIntensity * 0.7
+
+            this.particleAssembly?.update(
+              t,
+              frame.assemblyProgress,
+              showParticles ? 1.0 - THREE.MathUtils.smoothstep(frame.phoenixOpacity, 0.55, 0.98) : 0.0,
+              THREE.MathUtils.smoothstep(frame.phoenixOpacity, 0.35, 0.95),
+              0.0
+            )
+
+            // Switch skeletal clip cleanly between Wing-Spread ('Call') and Aerial ('Fly')
+            if (this.gltfMixer && this.gltfActions.size > 0) {
+              const desiredClip = frame.useWingSpreadClip
+                ? this.gltfActions.has('Call')
+                  ? 'Call'
+                  : 'Glide'
+                : this.gltfActions.has('Fly')
+                  ? 'Fly'
+                  : 'Glide'
+
+              if (desiredClip && desiredClip !== this.gltfActiveClip) {
+                const nextAction = this.gltfActions.get(desiredClip)
+                const prevAction = this.gltfActiveClip
+                  ? this.gltfActions.get(this.gltfActiveClip)
+                  : null
+                if (nextAction) {
+                  nextAction.enabled = true
+                  nextAction.reset()
+                  nextAction.setEffectiveWeight(1)
+                  nextAction.play()
+                  if (prevAction && prevAction !== nextAction) {
+                    prevAction.crossFadeTo(nextAction, 0.55, true)
+                  }
+                  this.gltfActiveClip = desiredClip
+                }
+              }
+
+              const activeAction = this.gltfActiveClip
+                ? this.gltfActions.get(this.gltfActiveClip)
+                : null
+              activeAction?.setEffectiveTimeScale(frame.wingBeatRate)
+              this.gltfMixer.update(dt)
+
+              if (this.gltfBones?.root && this.gltfModelRoot) {
+                const rootOffsetY = this.gltfBones.root.position.y - 0.056
+                this.gltfModelRoot.position.set(
+                  this.gltfBaseOffset.x,
+                  this.gltfBaseOffset.y - rootOffsetY * 0.85,
+                  this.gltfBaseOffset.z
+                )
+                this.particleAssembly?.points.position.copy(this.gltfModelRoot.position)
+              }
+            }
+
+            if (this.fireEffects) {
+              _combinedFireVel.set(0, 0.25, -0.8)
+              this.fireEffects.update(
+                dt,
+                t,
+                this.gltfGroup,
+                this.camera,
+                'hero',
+                this.gltfActiveClip,
+                dissolve,
+                frame.assemblyProgress,
+                frame.fireIntensity,
+                _combinedFireVel
+              )
+            }
+          } else if (this.proceduralHandle) {
+            const g = this.proceduralHandle.group
+            g.visible = meshVisible
+            g.position.copy(frame.phoenixPosition)
+            g.quaternion.copy(frame.phoenixQuaternion)
+            g.scale.setScalar(frame.phoenixScale)
+            this.proceduralHandle.update({
+              time: t,
+              wingBeatAmp: 0.72,
+              wingBeatSpeed: frame.wingBeatRate * 2.2,
+              wingSpread: frame.useWingSpreadClip ? 1.25 : 1.0,
+              dissolve,
+              solarIntensity: frame.awakenGlow,
+            })
+          }
+
+          if (this.bloomActive && this.composer) {
+            try {
+              this.composer.render()
+            } catch {
+              this.bloomActive = false
+              this.renderer.render(this.scene, this.camera)
+            }
+          } else {
+            this.renderer.render(this.scene, this.camera)
+          }
+
+          this.frameCounter++
+          const now = performance.now()
+          if (now - this.fpsWindowStart > 1000) {
+            this.fpsEstimate = Math.round((this.frameCounter * 1000) / (now - this.fpsWindowStart))
+            this.frameCounter = 0
+            this.fpsWindowStart = now
+          }
+
+          if (this.isSoftwareGl) {
+            this.afterDraw(tick)
+          } else {
+            this.rafId = requestAnimationFrame(tick)
+          }
+          return
+        }
 
         this.computeDesiredComposition()
 
@@ -2651,6 +2958,8 @@ export class PhoenixEngine {
     this.resizeObserver = null
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost)
 
+    this.ashesWorld?.dispose()
+    this.ashesWorld = null
     this.perfMonitor.dispose()
     this.cosmicDistortion.dispose()
     this.flightController.dispose()

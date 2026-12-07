@@ -4,11 +4,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import { CosmosStage } from './components/CosmosStage'
 import { Navbar } from './components/Navbar'
-import { CinematicFlightStage } from './components/CinematicFlightStage'
-import {
-  SpatialFestivalCards,
-  type SpatialCardsHandle,
-} from './components/SpatialFestivalCards'
+import { RisesFromAshesIntro } from './components/RisesFromAshesIntro'
+import { checkRisesFromAshesEligibility } from './engine/risesFromAshes/checkEligibility'
 import { HeroSection } from './components/HeroSection'
 import {
   UniverseManifestoSection,
@@ -36,7 +33,6 @@ import {
   type FestivalConfigData,
 } from './config/festivalData'
 import type { PhoenixEngine } from './engine/PhoenixEngine'
-import type { ProjectedSpatialCard } from './engine/CinematicFlightTimeline'
 import type { EngineLoadState, PhoenixAssetConfig, SceneId } from './engine/types'
 import {
   computeRebirthScrollConfig,
@@ -97,15 +93,9 @@ export function App() {
   })
   const [simulatedLoadState, setSimulatedLoadState] = useState<EngineLoadState | null>(null)
   const [loaderDismissed, setLoaderDismissed] = useState(() => autostartMode)
-  const [isCompactJourney, setIsCompactJourney] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  })
-  const [initialInIntro] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    return !reduced && window.scrollY < 80
-  })
+  const [ashesIntroActive, setAshesIntroActive] = useState<boolean>(() =>
+    checkRisesFromAshesEligibility()
+  )
   const [engineLoadState, setEngineLoadState] = useState<EngineLoadState>({
     progress: 4,
     stage: 'Awakening the cosmos',
@@ -117,7 +107,6 @@ export function App() {
   const engineRef = useRef<PhoenixEngine | null>(null)
   const lenisRef = useRef<Lenis | null>(null)
   const navChromeRef = useRef<HTMLDivElement | null>(null)
-  const spatialCardsRef = useRef<SpatialCardsHandle | null>(null)
   const manifestoRef = useRef<UniverseManifestoHandle | null>(null)
   const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
   const overlayStateRef = useRef({ nav: false, modal: false })
@@ -145,16 +134,19 @@ export function App() {
     }
   }, [])
 
-  // Keep reduced-motion compact fallback synchronized
+  // Keep page scroll & Lenis cleanly locked while the interactive Rises From The Ashes intro is active
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const syncCompact = () => setIsCompactJourney(mq.matches)
-    mq.addEventListener?.('change', syncCompact)
-    return () => {
-      mq.removeEventListener?.('change', syncCompact)
+    if (ashesIntroActive) {
+      lenisRef.current?.stop()
+      document.body.style.overflow = 'hidden'
+    } else {
+      const overlayLocked = overlayStateRef.current.nav || overlayStateRef.current.modal
+      if (!overlayLocked) {
+        document.body.style.overflow = ''
+        lenisRef.current?.start()
+      }
     }
-  }, [])
+  }, [ashesIntroActive])
 
   const handleEngineLoadProgress = useCallback((state: EngineLoadState) => {
     setEngineLoadState(state)
@@ -316,31 +308,16 @@ export function App() {
     return () => ctx.revert()
   }, [])
 
-  // Optional ?skipJourney=1 entry for direct Hero inspection (?autostart=1 dismisses loader into Chapter 1 Awakening)
+  // Ensure #hero sits cleanly at top when intro is bypassed or completed
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined
-    const skipParam = new URLSearchParams(window.location.search).get('skipJourney') === '1'
-    if (!skipParam) return undefined
+    if (ashesIntroActive || typeof window === 'undefined') return undefined
     const id = window.requestAnimationFrame(() => {
-      const heroEl = document.getElementById('hero')
-      if (!heroEl) return
-      markProgrammaticScroll(1200)
-      engineRef.current?.setScrollState({
-        journeyProgress: 1,
-        inJourneyZone: false,
-        introProgress: 1,
-        inIntroZone: false,
-      })
-      spatialCardsRef.current?.updateFrame([], 1, false)
-      if (navChromeRef.current) {
-        navChromeRef.current.style.opacity = '1'
-        navChromeRef.current.style.pointerEvents = 'auto'
-      }
-      heroEl.scrollIntoView({ behavior: 'instant' as ScrollBehavior })
-      ScrollTrigger.update()
+      ScrollTrigger.sort()
+      ScrollTrigger.refresh()
+      lenisRef.current?.resize()
     })
     return () => window.cancelAnimationFrame(id)
-  }, [])
+  }, [ashesIntroActive])
 
   // Lenis Smooth Scroll + Zero-Re-Render GSAP ScrollTrigger Choreography
   useEffect(() => {
@@ -613,63 +590,21 @@ export function App() {
     }
   }, [])
 
-  const handleJourneyProgress = useCallback((progress: number, inZone: boolean) => {
-    engineRef.current?.setScrollState({
-      journeyProgress: progress,
-      inJourneyZone: inZone,
-      introProgress: 1,
-      inIntroZone: false,
-    })
-
-    if (!inZone) {
-      spatialCardsRef.current?.updateFrame([], progress, false)
-    }
-
-    // Keep main Navbar & ChapterRail strictly hidden during the pinned 3D journey to prevent colliding chrome;
-    // reveal them cleanly as soon as the visitor exits into the festival website (#hero).
-    const navWrap = navChromeRef.current
-    if (navWrap) {
-      const revealAlpha = !inZone ? 1 : 0
-      navWrap.style.opacity = String(revealAlpha)
-      navWrap.style.pointerEvents = revealAlpha > 0.5 ? 'auto' : 'none'
-    }
-  }, [])
-
-  const handleSpatialCardsUpdate = useCallback(
-    (cards: readonly ProjectedSpatialCard[], progress: number, inZone: boolean) => {
-      spatialCardsRef.current?.updateFrame(cards, progress, inZone)
-    },
-    []
-  )
-
-  const handleRelicReveal = useCallback(
-    (cardId: string, ratio: number, stroke?: { u: number; v: number; radius: number; cleared?: boolean }) => {
-      engineRef.current?.setRelicReveal(cardId, ratio, stroke)
-    },
-    []
-  )
-
-  const handleSkipJourney = useCallback(() => {
-    const heroEl = document.getElementById('hero')
-    if (!heroEl) return
-    markProgrammaticScroll(1350)
-    engineRef.current?.setScrollState({
-      journeyProgress: 1,
-      inJourneyZone: false,
-      introProgress: 1,
-      inIntroZone: false,
-    })
-    spatialCardsRef.current?.updateFrame([], 1, false)
+  const handleAshesIntroComplete = useCallback(() => {
+    engineRef.current?.stopRisesFromAshesIntro()
+    setAshesIntroActive(false)
+    document.body.style.overflow = ''
+    window.scrollTo({ top: 0, behavior: 'auto' })
+    lenisRef.current?.start()
     if (navChromeRef.current) {
       navChromeRef.current.style.opacity = '1'
       navChromeRef.current.style.pointerEvents = 'auto'
     }
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(heroEl, { offset: 0, immediate: true })
-    } else {
-      heroEl.scrollIntoView({ behavior: 'auto' })
-    }
-    ScrollTrigger.update()
+    window.requestAnimationFrame(() => {
+      ScrollTrigger.sort()
+      ScrollTrigger.refresh()
+      lenisRef.current?.resize()
+    })
   }, [])
 
   return (
@@ -701,27 +636,25 @@ export function App() {
           engineRef={engineRef}
           reloadNonce={reloadNonce}
           onLoadProgress={handleEngineLoadProgress}
-          onSpatialCardsUpdate={handleSpatialCardsUpdate}
         />
       </StageErrorBoundary>
 
-      {/* Camera-Synchronized 3D World-Space Ashbound Ember Relics (Desktop/Tablet only) */}
-      {!isCompactJourney && (
-        <SpatialFestivalCards
-          ref={spatialCardsRef}
-          onNavigate={scrollToSection}
-          onRelicReveal={handleRelicReveal}
-          mode="spatial-3d"
+      {/* RISES FROM THE ASHES — Interactive 3D Open-World Prelude (Desktop-only, seamless portal handoff) */}
+      {ashesIntroActive && (
+        <RisesFromAshesIntro
+          engineRef={engineRef}
+          active={ashesIntroActive}
+          onComplete={handleAshesIntroComplete}
         />
       )}
 
-      {/* Fixed Editorial Navigation Chrome & Chapter Rail (emerges seamlessly after Chapter 7 Final Expanse) */}
+      {/* Fixed Editorial Navigation Chrome & Chapter Rail (emerges seamlessly after Portal Transition or Skip) */}
       <div
         ref={navChromeRef}
-        className="transition-opacity duration-200"
+        className="transition-opacity duration-300"
         style={{
-          opacity: initialInIntro ? 0 : 1,
-          pointerEvents: initialInIntro ? 'none' : 'auto',
+          opacity: ashesIntroActive ? 0 : 1,
+          pointerEvents: ashesIntroActive ? 'none' : 'auto',
         }}
       >
         <Navbar
@@ -738,15 +671,16 @@ export function App() {
       {/* Unobtrusive Cinematic Web Audio Soundscape Toggle */}
       <AudioControl />
 
-      {/* Master 7-Chapter 3D Flight Journey + Complete Functional Festival Website */}
-      <main id="main-content" className="relative z-10">
-        <CinematicFlightStage
-          onProgress={handleJourneyProgress}
-          onSkip={handleSkipJourney}
-          onNavigate={scrollToSection}
-          onJumpToY={scrollToY}
-          onRelicReveal={handleRelicReveal}
-        />
+      {/* Complete Functional Festival Website (strictly concealed while 3D intro is active to prevent text bleed) */}
+      <main
+        id="main-content"
+        aria-hidden={ashesIntroActive}
+        className={
+          ashesIntroActive
+            ? 'relative z-10 opacity-0 invisible pointer-events-none'
+            : 'relative z-10 opacity-100 visible transition-opacity duration-500'
+        }
+      >
 
         <HeroSection
           festival={festival}
