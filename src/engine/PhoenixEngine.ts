@@ -2397,6 +2397,11 @@ export class PhoenixEngine {
                 const fallbackCb = this.ashesPerformanceFallback
                 this.stopRisesFromAshesIntro()
                 fallbackCb?.()
+                if (this.isSoftwareGl) {
+                  this.afterDraw(tick)
+                } else {
+                  this.rafId = requestAnimationFrame(tick)
+                }
                 return
               }
             } else {
