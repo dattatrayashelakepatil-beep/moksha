@@ -1,0 +1,732 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* ============================================================
+       MOKSHA X — PHOENIX FIRE, OBSIDIAN, AMBER & GOLD IDENTITY
+       Dark Backgrounds:      Deep Obsidian (#080604), Dark Charcoal (#15100C),
+                              Burnt Umber (#26140C), Deep Ember Brown (#32190D)
+       Primary Orange Accents: Burnt Orange (#A94312), Phoenix Orange (#D95C18),
+                              Flame Orange (#F07822), Bright Amber (#F2A33A)
+       Gold Highlights:       Molten Gold (#FFC15A), Antique Gold (#A98743),
+                              Champagne Gold (#E8C98D), Warm White (#FFF0D6)
+       Typography:            Primary (#FFF0D6), Secondary (#D8C5A5), Muted (#A89478)
+       ============================================================ */
+    --bg-obsidian: #080604;
+    --bg-void: #080604;
+    --bg-charcoal-1: #15100c;
+    --bg-charcoal-2: #26140c;
+    --bg-charcoal-3: #32190d;
+    --bg-ember: #a94312;
+    --bg-surface: rgba(21, 16, 12, 0.78);
+    --bg-surface-elevated: rgba(38, 20, 12, 0.62);
+
+    /* Unified Gold & Ivory Typography Hierarchy */
+    --ink-ivory: #fff0d6;
+    --ink-gold: #e8c98d;
+    --ink-muted-champagne: #d8c5a5;
+    --ink-primary: #fff0d6;
+    --ink-heading: #fff0d6;
+    --ink-secondary: #d8c5a5;
+    --ink-muted: #d8c5a5;
+    --ink-subtle: rgba(216, 197, 165, 0.72);
+
+    /* Phoenix Fire, Amber & Antique Gold Structural Accents */
+    --fire-burnt: #a94312;
+    --fire-phoenix: #d95c18;
+    --fire-flame: #f07822;
+    --fire-amber: #f2a33a;
+    --gold-molten: #ffc15a;
+    --gold-antique: #a98743;
+    --gold-warm: #c39a54;
+    --gold-bright: #e8c98d;
+    --gold-champagne: #e8c98d;
+    --gold-deep: #856830;
+    --bronze-muted: #7a6133;
+
+    /* Golden Ratio (1.618) 3-Family Festival Typography Tokens
+       10px -> 16px -> 26px -> 42px -> 68px -> 110px */
+    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-editorial: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-meta: clamp(0.65rem, 0.62rem + 0.08vw, 0.72rem);
+    --text-body: clamp(0.9375rem, 0.91rem + 0.14vw, 1.03125rem);
+    --text-h3: clamp(1.25rem, 1.08rem + 0.65vw, 1.625rem);
+    --text-h2: clamp(1.75rem, 1.38rem + 1.55vw, 2.625rem);
+    --text-h1-major: clamp(2.375rem, 1.55rem + 3vw, 4.25rem);
+    --text-hero: clamp(2.875rem, 1.45rem + 5.6vw, 6.875rem);
+
+    /* Architectural Hairline Borders */
+    --border-subtle: rgba(169, 135, 67, 0.24);
+    --border-bronze: rgba(169, 135, 67, 0.42);
+    --border-gold: rgba(232, 201, 141, 0.56);
+    --border-gold-strong: rgba(255, 193, 90, 0.86);
+
+    /* Generous Editorial Section Rhythm */
+    --section-py: clamp(5.25rem, 9.5vw, 9.25rem);
+    --container-px: clamp(1.25rem, 4vw, 3.5rem);
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+    --shadow-royal-type: none;
+  }
+
+  html {
+    background-color: var(--bg-obsidian);
+    color: var(--ink-ivory);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    scroll-behavior: auto;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-obsidian);
+    color: var(--ink-ivory);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold-champagne);
+    outline-offset: 3px;
+  }
+}
+
+/* ============================================================
+   3-FAMILY INTERNATIONAL FESTIVAL TYPOGRAPHY SYSTEM
+   - Display / Headings / Performer Names: Cinzel (400, 500, 600)
+   - Functional UI / Navigation / Body: Manrope (400, 500, 600)
+   - Dates / Stage Codes / Metadata: IBM Plex Mono (400, 500)
+   ============================================================ */
+
+.font-display,
+.font-editorial {
+  font-family: var(--font-display);
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1, "liga" 1, "kern" 1;
+}
+
+.font-editorial-italic {
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: 500;
+  font-feature-settings: "liga" 1, "kern" 1;
+}
+
+.font-body,
+.font-serif-body {
+  font-family: var(--font-sans);
+}
+
+.font-mono,
+.font-mono-meta {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+/* Golden Ratio (1.618) Fluid Type Scale Classes */
+.type-hero {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  font-weight: 500;
+  line-height: 0.96;
+  letter-spacing: 0.015em;
+}
+
+.type-major {
+  font-family: var(--font-display);
+  font-size: var(--text-h1-major);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+}
+
+.type-section {
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.005em;
+}
+
+.type-subheading,
+.type-card-title {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+}
+
+.type-performer {
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: 0.005em;
+}
+
+.type-body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: 1.68;
+  letter-spacing: 0.005em;
+}
+
+.type-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Unified Gold & Ivory Typography Tokens
+   Gold and ivory share identical font family, weight, tracking, proportions, and shadow. */
+.text-ivory {
+  color: var(--ink-ivory);
+}
+
+.text-gold,
+.gold-text-gradient,
+.gold-foil-text {
+  color: var(--ink-gold);
+  font-family: inherit;
+  font-weight: inherit;
+  font-style: normal;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+}
+
+.text-champagne-muted {
+  color: var(--ink-muted-champagne);
+}
+
+.phoenix-text-accent {
+  color: var(--ink-gold);
+}
+
+/* ============================================================
+   LAYOUT & SAFE AREA UTILITIES
+   ============================================================ */
+
+.section-shell {
+  padding-top: var(--section-py);
+  padding-bottom: var(--section-py);
+  padding-left: var(--container-px);
+  padding-right: var(--container-px);
+}
+
+.container-editorial {
+  width: 100%;
+  max-width: 82rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================
+   ARCHITECTURAL OBSIDIAN & BURNT UMBER SURFACES + GOLD HAIRLINES
+   Restrained single-level depth: Dark Charcoal (#15100C) / Burnt Umber (#26140C) + Antique Gold (#A98743).
+   No glassmorphism haze, no mouse-sheen spotlights, no glowing borders.
+   ============================================================ */
+
+.editorial-surface,
+.cosmic-card {
+  position: relative;
+  border-radius: 6px;
+  background-color: #15100c;
+  border: 1px solid rgba(255, 240, 214, 0.08);
+  transition: background-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .editorial-surface:hover,
+  .cosmic-card:hover {
+    background-color: #1d150f;
+  }
+}
+
+/* Restrained Antique Gold horizontal hairline dividers */
+.hairline-subtle {
+  height: 1px;
+  background-color: rgba(169, 135, 67, 0.18);
+}
+
+.hairline-gold {
+  height: 1px;
+  background-color: rgba(169, 135, 67, 0.34);
+}
+
+/* ============================================================
+   TACTILE ARCHITECTURAL BUTTON SYSTEM (MOKSHA PALETTE)
+   Solid face, subtle 2px tactile depth edge, soft small shadow, zero glow/gloss/gradients.
+   4px corner radius, >=48px tap targets, touch-action: manipulation.
+   ============================================================ */
+
+@layer components {
+.moksha-btn-primary,
+.btn-primary-gold,
+.btn-primary-orange,
+.cosmic-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  background-color: #e8c98d;
+  color: #080604;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.1;
+  box-shadow:
+    0 2px 0 #8a6c35,
+    0 4px 10px rgba(0, 0, 0, 0.28);
+  transform: translate3d(0, 0, 0);
+  transition-property: transform, box-shadow, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.moksha-btn-primary svg,
+.btn-primary-gold svg,
+.btn-primary-orange svg,
+.cosmic-pill svg {
+  color: #080604;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-primary:hover:not(:disabled):not([aria-busy='true']),
+  .btn-primary-gold:hover:not(:disabled):not([aria-busy='true']),
+  .btn-primary-orange:hover:not(:disabled):not([aria-busy='true']),
+  .cosmic-pill:hover:not(:disabled):not([aria-busy='true']) {
+    background-color: #eed4a0;
+    transform: translate3d(0, -1px, 0);
+    box-shadow:
+      0 3px 0 #8a6c35,
+      0 6px 12px rgba(0, 0, 0, 0.34);
+  }
+}
+
+.moksha-btn-primary:active:not(:disabled):not([aria-busy='true']),
+.btn-primary-gold:active:not(:disabled):not([aria-busy='true']),
+.btn-primary-orange:active:not(:disabled):not([aria-busy='true']),
+.cosmic-pill:active:not(:disabled):not([aria-busy='true']) {
+  transform: translate3d(0, 2px, 0);
+  transition-duration: 80ms;
+  box-shadow:
+    0 0 0 #8a6c35,
+    0 1px 3px rgba(0, 0, 0, 0.24);
+}
+
+.moksha-btn-primary:focus-visible,
+.btn-primary-gold:focus-visible,
+.btn-primary-orange:focus-visible,
+.cosmic-pill:focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+.moksha-btn-primary:disabled,
+.btn-primary-gold:disabled,
+.moksha-btn-primary[aria-busy='true'] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Secondary & Utility Tactile Button: Solid Dark Charcoal face + subtle 2px obsidian edge */
+.moksha-btn-secondary,
+.btn-secondary-editorial,
+.btn-ivory-secondary,
+.moksha-btn-icon,
+.moksha-control-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  max-width: 100%;
+  border: 1px solid rgba(255, 240, 214, 0.1);
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  background-color: #15100c;
+  color: #fff0d6;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1.1;
+  box-shadow:
+    0 2px 0 #080604,
+    0 4px 8px rgba(0, 0, 0, 0.32);
+  transform: translate3d(0, 0, 0);
+  transition-property: transform, box-shadow, background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-secondary:hover:not(:disabled):not([aria-busy='true']),
+  .btn-secondary-editorial:hover:not(:disabled):not([aria-busy='true']),
+  .btn-ivory-secondary:hover:not(:disabled):not([aria-busy='true']),
+  .moksha-btn-icon:hover:not(:disabled):not([aria-busy='true']),
+  .moksha-control-shell:hover:not(:disabled):not([aria-busy='true']) {
+    background-color: #1f1711;
+    border-color: rgba(232, 201, 141, 0.24);
+    transform: translate3d(0, -1px, 0);
+    box-shadow:
+      0 3px 0 #080604,
+      0 6px 12px rgba(0, 0, 0, 0.36);
+  }
+}
+
+.moksha-btn-secondary:active:not(:disabled):not([aria-busy='true']),
+.btn-secondary-editorial:active:not(:disabled):not([aria-busy='true']),
+.btn-ivory-secondary:active:not(:disabled):not([aria-busy='true']),
+.moksha-btn-icon:active:not(:disabled):not([aria-busy='true']),
+.moksha-control-shell:active:not(:disabled):not([aria-busy='true']) {
+  transform: translate3d(0, 2px, 0);
+  transition-duration: 80ms;
+  box-shadow:
+    0 0 0 #080604,
+    0 1px 3px rgba(0, 0, 0, 0.24);
+}
+
+.moksha-btn-secondary.is-active,
+.btn-secondary-editorial.is-active,
+.moksha-btn-icon.is-active {
+  background-color: #2f2319;
+  color: #e8c98d;
+}
+
+.moksha-btn-secondary:focus-visible,
+.btn-secondary-editorial:focus-visible,
+.btn-ivory-secondary:focus-visible,
+.moksha-btn-icon:focus-visible,
+.moksha-control-shell:focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+.moksha-btn-secondary:disabled,
+.btn-secondary-editorial:disabled,
+.moksha-btn-icon:disabled,
+.moksha-btn-secondary[aria-busy='true'] {
+  opacity: 0.46;
+  cursor: not-allowed;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Editorial Text Link — Clean inline trigger */
+.moksha-btn-text,
+.link-editorial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: #d8c5a5;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  transition: color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-text:hover,
+  .link-editorial:hover {
+    color: #fff0d6;
+  }
+}
+
+.moksha-btn-text:focus-visible,
+.link-editorial:focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moksha-btn-primary,
+  .btn-primary-gold,
+  .btn-primary-orange,
+  .cosmic-pill,
+  .moksha-btn-secondary,
+  .btn-secondary-editorial,
+  .btn-ivory-secondary,
+  .moksha-btn-icon,
+  .moksha-control-shell,
+  .moksha-btn-text,
+  .link-editorial {
+    transition-duration: 0ms !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================
+   3D LEGACY ARCHIVE — MUSEUM EXHIBITION WALL DEPTH & MOUNTING
+   ============================================================ */
+
+.legacy-exhibition-stage {
+  perspective: 1450px;
+  perspective-origin: 50% 48%;
+  transform-style: preserve-3d;
+}
+
+.legacy-print-plate {
+  position: relative;
+  background-color: #15100c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 214, 0.08),
+    0 16px 36px rgba(0, 0, 0, 0.56);
+  transition: background-color 220ms var(--ease-editorial);
+}
+
+.legacy-print-plate.is-featured {
+  background-color: #18120e;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 201, 141, 0.14),
+    0 20px 44px rgba(0, 0, 0, 0.68);
+}
+
+.legacy-print-mat {
+  position: relative;
+  overflow: hidden;
+  background-color: #0b0806;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 214, 0.06),
+    inset 0 8px 22px rgba(0, 0, 0, 0.42);
+}
+
+.legacy-index-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+  background-color: #1c1612;
+  color: #c8b698;
+  box-shadow:
+    0 5px 0 #0d0907,
+    0 7px 12px rgba(0, 0, 0, 0.38);
+  transform: translate3d(0, 0, 0);
+  transition-property: transform, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .legacy-index-item:hover {
+    color: #fff0d6;
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 7px 0 #0d0907,
+      0 10px 16px rgba(0, 0, 0, 0.44);
+  }
+}
+
+.legacy-index-item:active {
+  transform: translate3d(0, 4px, 0);
+  transition-duration: 80ms;
+  box-shadow:
+    0 1px 0 #0d0907,
+    0 2px 4px rgba(0, 0, 0, 0.28);
+}
+
+.legacy-index-item.is-selected {
+  background-color: #2b1f15;
+  color: #fff0d6;
+}
+
+.legacy-index-item:focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legacy-index-item {
+    transition-duration: 0ms !important;
+    transform: none !important;
+  }
+}
+}
+
+/* ============================================================
+   MARQUEE, AUDIO EQUALIZER & AMBIENT MOTION
+   ============================================================ */
+
+@keyframes ticker-scroll-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ticker-scroll-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ticker-track-left {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ticker-scroll-left var(--ticker-duration, 46s) linear infinite;
+}
+
+.ticker-track-right {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ticker-scroll-right var(--ticker-duration, 58s) linear infinite;
+}
+
+.ticker-wrapper:hover .ticker-track-left,
+.ticker-wrapper:hover .ticker-track-right {
+  animation-play-state: paused;
+}
+
+@keyframes audio-bar-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.38);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.audio-bar-1 {
+  transform-origin: bottom;
+  animation: audio-bar-bounce 0.9s ease-in-out infinite;
+}
+
+.audio-bar-2 {
+  transform-origin: bottom;
+  animation: audio-bar-bounce 0.72s ease-in-out 0.18s infinite;
+}
+
+.audio-bar-3 {
+  transform-origin: bottom;
+  animation: audio-bar-bounce 1.05s ease-in-out 0.35s infinite;
+}
+
+@keyframes loader-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loader-ring-spin {
+  animation: loader-ring-spin 6.4s linear infinite;
+}
+
+.awakening-ring-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loader-ring-spin 56s linear infinite;
+}
+
+.awakening-ring-counter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loader-ring-spin 38s linear infinite reverse;
+}
+
+/* Scrollbar styling — Deep Obsidian track with Antique Gold thumb */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080604;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(169, 135, 67, 0.45);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #f2a33a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track-left,
+  .ticker-track-right,
+  .audio-bar-1,
+  .audio-bar-2,
+  .audio-bar-3,
+  .loader-ring-spin,
+  .awakening-ring-slow,
+  .awakening-ring-counter {
+    animation: none;
+  }
+
+  .ticker-track-left,
+  .ticker-track-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

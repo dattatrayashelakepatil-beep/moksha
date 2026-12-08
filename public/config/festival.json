@@ -1,0 +1,38 @@
+{
+  "edition": {
+    "roman": "X",
+    "number": 10,
+    "title": "MOKSHA X",
+    "subtitle": "THE 10TH EDITION",
+    "tagline": "A DECADE OF CULTURE. A NEW ERA RISES."
+  },
+  "dates": {
+    "isConfirmed": false,
+    "dayDisplay": "TBA",
+    "monthDisplay": "2026",
+    "yearTarget": "2026",
+    "yearPrevious": "2025",
+    "note": "Schedule TBA · NIT Agartala"
+  },
+  "links": {
+    "registerUrl": "#register-coming-soon",
+    "eventsUrl": "#arenas",
+    "officialWebsite": "https://www.nita.ac.in",
+    "instagram": "https://www.instagram.com/",
+    "youtube": "https://www.youtube.com/",
+    "facebook": "https://www.facebook.com/",
+    "contactEmail": "bcc.moksha@nita.ac.in"
+  },
+  "chairman": {
+    "isPlaceholder": true,
+    "name": "Chairman, Board of Cultural Committee",
+    "designation": "Board of Cultural Committee · NIT Agartala",
+    "photoUrl": "/assets/chairman/chairman.jpg",
+    "hasLocalPhoto": false,
+    "draftMessage": [
+      "Ten editions of music, theatre, and student-led stagecraft at NIT Agartala.",
+      "Moksha brings artists, alumni, and students together beneath one sky."
+    ],
+    "signatureText": "Chairman, BCC · NIT Agartala"
+  }
+}
