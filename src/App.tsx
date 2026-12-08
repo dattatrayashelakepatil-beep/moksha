@@ -1,8 +1,16 @@
-import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Component,
+  lazy,
+  Suspense,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
-import { CosmosStage } from './components/CosmosStage'
 import { Navbar } from './components/Navbar'
 import { RisesFromAshesIntro } from './components/RisesFromAshesIntro'
 import {
@@ -52,6 +60,12 @@ import {
 
 gsap.registerPlugin(ScrollTrigger)
 ScrollTrigger.config({ ignoreMobileResize: true })
+
+// Three.js and the WebGL engine stay off the critical path: the editorial shell
+// paints first, then the cosmos stage streams in behind the CinematicLoader.
+const CosmosStage = lazy(() =>
+  import('./components/CosmosStage').then((module) => ({ default: module.CosmosStage }))
+)
 
 class StageErrorBoundary extends Component<
   { children: ReactNode },
@@ -691,13 +705,15 @@ export function App() {
 
       {/* Persistent 3D Universe + Upgraded Multi-Viewport Phoenix Stage */}
       <StageErrorBoundary>
-        <CosmosStage
-          assetConfig={assetConfig}
-          activeScene={activeScene}
-          engineRef={engineRef}
-          reloadNonce={reloadNonce}
-          onLoadProgress={handleEngineLoadProgress}
-        />
+        <Suspense fallback={null}>
+          <CosmosStage
+            assetConfig={assetConfig}
+            activeScene={activeScene}
+            engineRef={engineRef}
+            reloadNonce={reloadNonce}
+            onLoadProgress={handleEngineLoadProgress}
+          />
+        </Suspense>
       </StageErrorBoundary>
 
       {/* RISES FROM THE ASHES — Interactive 3D Open-World Prelude (Desktop-only, seamless portal handoff) */}

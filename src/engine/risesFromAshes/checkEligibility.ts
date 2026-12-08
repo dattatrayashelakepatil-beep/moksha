@@ -1,4 +1,4 @@
-import { isWebGLAvailable } from '../PhoenixEngine'
+import { isWebGLAvailable } from '../webglSupport'
 import {
   ASHES_CHECKPOINT_STORAGE_KEY,
   ASHES_SESSION_STORAGE_KEY,
