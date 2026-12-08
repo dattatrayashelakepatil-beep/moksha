@@ -23,6 +23,7 @@ export class TunnelAndPortal {
   private readonly beaconMat: THREE.ShaderMaterial
   private readonly portalMesh: THREE.Mesh
   private readonly portalMat: THREE.ShaderMaterial
+  private readonly sealHaloMat: THREE.ShaderMaterial
   private readonly portalLight: THREE.PointLight
   private readonly entranceLight: THREE.PointLight
   private readonly streamMat: THREE.ShaderMaterial
@@ -399,14 +400,24 @@ export class TunnelAndPortal {
           if (r > 1.0) discard;
           // Gate parts cleanly outward from center when unlocked!
           if (r < uDissolve * 1.05) discard;
+          float ang = atan(p.y, p.x);
           float rim = smoothstep(0.84, 0.99, r);
           float openEdge = smoothstep(0.12, 0.0, abs(r - uDissolve * 1.05)) * step(0.02, uDissolve);
-          float radialVein = 0.5 + 0.5 * sin(atan(p.y, p.x) * 6.0 + r * 8.0 - uTime * 0.45);
-          float alpha = (0.94 + rim * 0.04) * (1.0 - uDissolve * 0.78);
-          vec3 darkSeal = vec3(0.004, 0.0025, 0.0018);
-          vec3 amberEdge = vec3(0.88, 0.42, 0.08);
-          float edgeGlow = rim * (0.08 + radialVein * 0.06 + uDissolve * 0.35) + openEdge * 0.95;
-          vec3 col = mix(darkSeal, amberEdge, clamp(edgeGlow, 0.0, 1.0));
+          float radialVein = 0.5 + 0.5 * sin(ang * 6.0 + r * 8.0 - uTime * 0.45);
+          // Cooled ember fissures inside the ash-glass seal keep it reading as
+          // a sealed gate rather than an empty hole.
+          float fissure = pow(0.5 + 0.5 * sin(ang * 11.0 + r * 26.0 - uTime * 0.28), 14.0) *
+                          smoothstep(0.12, 0.92, r);
+          float charRing = smoothstep(0.96, 0.90, r) * smoothstep(0.64, 0.84, r);
+          float breath = 0.82 + 0.18 * sin(uTime * 0.9 + r * 5.0);
+          float alpha = (0.96 + rim * 0.03) * (1.0 - uDissolve * 0.82);
+          vec3 darkSeal = vec3(0.028, 0.018, 0.012);
+          vec3 ashVein = vec3(0.34, 0.14, 0.045);
+          vec3 amberEdge = vec3(1.0, 0.55, 0.16);
+          float innerHeat = (fissure * 0.022 + charRing * 0.03) * breath;
+          float edgeGlow = rim * (0.1 + radialVein * 0.06 + uDissolve * 0.35) + openEdge * 1.1 + innerHeat;
+          vec3 col = mix(darkSeal, ashVein, clamp(innerHeat * 1.6, 0.0, 1.0));
+          col = mix(col, amberEdge, clamp(edgeGlow, 0.0, 1.0));
           gl_FragColor = vec4(col, max(0.0, alpha));
         }
       `,
@@ -419,6 +430,48 @@ export class TunnelAndPortal {
     this.lockSealMesh.lookAt(lookTarget)
     this.lockSealMesh.renderOrder = 3
     this.group.add(this.lockSealMesh)
+
+    // 4b. Soft ember corona behind the seal so the locked gate glows in the
+    // ash haze instead of silhouetting as a flat black disc.
+    const haloGeo = new THREE.CircleGeometry(TUNNEL_CONSTANTS.tunnelRadius + 2.4, 40)
+    this.geometries.push(haloGeo)
+    this.sealHaloMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uFade: { value: 1 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uFade;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          float ring = exp(-pow((r - 0.84) * 7.0, 2.0));
+          float breathe = 0.82 + 0.18 * sin(uTime * 0.8);
+          float alpha = ring * 0.1 * breathe * uFade * smoothstep(1.0, 0.9, r);
+          gl_FragColor = vec4(vec3(1.0, 0.45, 0.12), alpha);
+        }
+      `,
+    })
+    this.materials.push(this.sealHaloMat)
+    const haloMesh = new THREE.Mesh(haloGeo, this.sealHaloMat)
+    haloMesh.position.copy(entrancePt).addScaledVector(entranceTan, -0.12)
+    haloMesh.lookAt(lookTarget)
+    haloMesh.renderOrder = 2
+    this.group.add(haloMesh)
 
     // 5. Vertical Golden Beacon above tunnel entrance (hidden until all 6 sockets lit)
     const beaconGeo = new THREE.CylinderGeometry(0.9, 3.6, 86, 20, 1, true)
@@ -652,6 +705,9 @@ export class TunnelAndPortal {
     this.lockSealMat.uniforms.uTime.value = time
     this.lockSealMat.uniforms.uDissolve.value = this.unlockAnim
     this.lockSealMesh.visible = this.unlockAnim < 0.96
+
+    this.sealHaloMat.uniforms.uTime.value = time
+    this.sealHaloMat.uniforms.uFade.value = 1 - this.unlockAnim
 
     this.beaconMesh.visible = this.unlockAnim > 0.02
     this.beaconMat.uniforms.uTime.value = time

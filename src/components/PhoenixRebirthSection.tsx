@@ -23,7 +23,7 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
             p < 0.34 ? 'Embers Gather' : p < 0.68 ? 'Forming' : 'Reborn'
         }
         if (headingRef.current) {
-          headingRef.current.style.opacity = (0.4 + p * 0.6).toFixed(3)
+          headingRef.current.style.opacity = (0.62 + p * 0.38).toFixed(3)
         }
       },
     }))

@@ -1162,6 +1162,12 @@ export class RuinedCityEnvironment {
               mat.map.colorSpace = THREE.SRGBColorSpace
               this.textures.push(mat.map)
             }
+            // Grade the surveyed ash terrain into the ember-night palette:
+            // warm charcoal rather than bright grey, so the gate reads as the
+            // brightest landmark instead of the ground.
+            mat.color.set('#8f7a66')
+            mat.roughness = 1.0
+            mat.metalness = 0.0
             mat.needsUpdate = true
           }
         }

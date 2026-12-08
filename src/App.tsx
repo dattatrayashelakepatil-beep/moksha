@@ -333,7 +333,7 @@ export function App() {
       return undefined
     }
 
-    const targets = ['guests', 'chairman', 'excited']
+    const targets = ['arenas', 'guests', 'chairman', 'excited']
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el))
 
@@ -767,7 +767,7 @@ export function App() {
           tabIndex={relaunchHidden ? -1 : undefined}
           aria-hidden={relaunchHidden || undefined}
           className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:left-auto sm:right-[max(1rem,env(safe-area-inset-right))] sm:translate-x-0 z-30 text-[11px] uppercase tracking-[0.14em] transition-opacity duration-300 ${
-            relaunchHidden ? 'pointer-events-none opacity-0' : 'opacity-100'
+            relaunchHidden ? 'pointer-events-none opacity-0 invisible' : 'opacity-100 visible'
           }`}
         >
           Fly Phoenix
