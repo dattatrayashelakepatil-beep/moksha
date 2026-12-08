@@ -28,7 +28,7 @@ export function LegacyAndVoicesSection() {
       <div className="container-editorial">
         {/* Asymmetric Header + Inline Editorial Filter Bar */}
         <header
-          className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#A98743]/32 mb-12 sm:mb-16"
+          className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-4 mb-10 sm:mb-14"
           data-reveal="up"
         >
           <div>
@@ -74,7 +74,7 @@ export function LegacyAndVoicesSection() {
           {visibleTestimonials.map((item, idx) => (
             <article
               key={item.id}
-              className="border-t border-[#A98743]/32 pt-7 flex flex-col justify-between gap-7"
+              className="pt-4 flex flex-col justify-between gap-7"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">

@@ -117,7 +117,7 @@ export const UniverseManifestoSection = forwardRef<
         </div>
 
         {/* Restrained Institutional Stewardship Colophon */}
-        <div className="border-y border-[#A98743]/32 py-10 sm:py-12" data-reveal="up">
+        <div className="py-10 sm:py-12" data-reveal="up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-12 items-baseline">
             <div className="lg:col-span-3">
               <p className="type-meta text-[#E8C98D]">Organised By</p>

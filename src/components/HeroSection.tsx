@@ -44,18 +44,18 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
         {/* Upper sky canvas for Mobile & Tablet */}
         <div className="h-[24svh] sm:h-[34svh] min-[1100px]:hidden shrink-0" />
 
-        {/* Royal Display Typography Block — Cinzel Display + Manrope UI */}
+        {/* Editorial Festival Display Block — Cormorant Garamond + Manrope UI + IBM Plex Mono */}
         <div className="min-[1100px]:col-span-7 flex flex-col items-center text-center min-[1100px]:items-end min-[1100px]:text-right pb-3 min-[1100px]:pb-0">
           <p className="type-meta text-[#D8C5A5] mb-5 hero-stagger">
             NIT Agartala · <span className="text-[#E8C98D]">{festival.edition.subtitle}</span>
           </p>
 
           <h1 className="type-hero text-[#FFF0D6] whitespace-nowrap hero-stagger">
-            MOKSHA <span className="text-gold">{festival.edition.roman}</span>
+            MOKSHA <span className="font-editorial-italic text-gold">{festival.edition.roman}</span>
           </h1>
 
-          <p className="mt-5 sm:mt-6 type-subheading text-[#FFF0D6] max-w-[28ch] hero-stagger">
-            A decade of culture. A new era <span className="text-gold">rises.</span>
+          <p className="mt-5 sm:mt-6 type-subheading text-[#FFF0D6]/92 max-w-[34ch] text-balance hero-stagger font-normal">
+            A decade of culture. A new era <span className="font-editorial-italic text-gold">rises.</span>
           </p>
 
           {/* Primary Action + Secondary Link */}
@@ -90,7 +90,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
       </div>
 
       {/* Quiet Editorial Bottom Rail */}
-      <div className="mt-6 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 border-t border-[#A98743]/32 pt-4 xl:pr-16">
+      <div className="mt-6 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 pt-4 xl:pr-16">
         <span className="whitespace-nowrap truncate">
           Gymkhana · Board of Cultural Committee
         </span>

@@ -630,9 +630,9 @@ export class PhoenixEngine {
 
         const bloomPass = new UnrealBloomPass(
           new THREE.Vector2(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2))),
-          this.isMobile ? 0.36 : 0.48,
-          0.56,
-          0.86
+          this.isMobile ? 0.28 : 0.34,
+          0.48,
+          0.92
         )
         composer.addPass(bloomPass)
         composer.addPass(new OutputPass())
@@ -2048,7 +2048,7 @@ export class PhoenixEngine {
         Math.max(1, Math.floor(w / bloomDiv)),
         Math.max(1, Math.floor(h / bloomDiv))
       )
-      this.bloomPass.strength = this.isMobile ? 0.36 : 0.48
+      this.bloomPass.strength = this.qualityTier === 'high' ? (this.isMobile ? 0.28 : 0.34) : 0.22
     }
 
     this.skyMat.uniforms.uResolution.value.set(w, h)
@@ -2093,7 +2093,11 @@ export class PhoenixEngine {
     this.particleAssembly?.setQualityScale(fireScale)
     this.realms?.setQualityScale(fireScale)
 
-    this.bloomActive = this.bloomSupported && tier !== 'performance'
+    // Keep the active render pipeline (composer vs direct) consistent across quality tiers
+    // so adaptive FPS scaling never toggles OutputPass/bloom on and off mid-scene.
+    if (!updateRendererTargets) {
+      this.bloomActive = this.bloomSupported && tier !== 'performance'
+    }
 
     if (updateRendererTargets) {
       const w = window.innerWidth
@@ -2109,6 +2113,7 @@ export class PhoenixEngine {
           Math.max(1, Math.floor(w / bloomDiv)),
           Math.max(1, Math.floor(h / bloomDiv))
         )
+        this.bloomPass.strength = tier === 'performance' ? 0.16 : tier === 'balanced' ? 0.24 : this.isMobile ? 0.28 : 0.34
       }
       this.starMat.uniforms.uPixelRatio.value = dpr
       this.dustMat.uniforms.uPixelRatio.value = dpr
@@ -2185,12 +2190,11 @@ export class PhoenixEngine {
     } else if (fps >= 58) {
       this.lowFpsStrikes = 0
       this.highFpsStreak++
-      // Gently promote back up after 4 consecutive steady 58+ FPS seconds
-      if (this.highFpsStreak >= 4) {
+      // Gently promote balanced -> high after 6 consecutive steady 58+ FPS seconds;
+      // avoid oscillating back out of performance tier to keep rendering rock-steady.
+      if (this.highFpsStreak >= 6) {
         this.highFpsStreak = 0
-        if (this.qualityTier === 'performance') {
-          this.applyQualityTier('balanced', true)
-        } else if (this.qualityTier === 'balanced' && !this.isMobile) {
+        if (this.qualityTier === 'balanced' && !this.isMobile) {
           this.applyQualityTier('high', true)
         }
       }

@@ -1,9 +1,9 @@
 /**
- * MOKSHA X — Golden Ratio (1.618) Typography Scale & Gold/Ivory Color Tokens
+ * MOKSHA X — Golden Ratio (1.618) 3-Family Festival Typography Scale
  *
- * Strictly two font families across the entire website:
- * - Display / Headings / Titles / Prominent Labels: Cinzel
- * - Body / Descriptions / Navigation / Functional UI / Metadata: Manrope
+ * - Display / Headings / Performer Names: Cormorant Garamond
+ * - Body / Navigation / Functional UI: Manrope
+ * - Dates / Stage Codes / Metadata: IBM Plex Mono
  */
 
 export const GOLDEN_RATIO = 1.618
@@ -16,7 +16,7 @@ export const TYPOGRAPHY_COLORS = {
 
 export interface TypeScaleLevel {
   id: 'meta' | 'body' | 'secondaryHeading' | 'sectionHeading' | 'majorHeading' | 'heroDisplay'
-  fontFamily: 'Cinzel' | 'Manrope'
+  fontFamily: 'Cormorant Garamond' | 'Manrope' | 'IBM Plex Mono'
   desktopPx: number
   mobilePx: number
   clampCss: string
@@ -26,7 +26,7 @@ export interface TypeScaleLevel {
 export const GOLDEN_TYPE_SCALE: readonly TypeScaleLevel[] = [
   {
     id: 'meta',
-    fontFamily: 'Manrope',
+    fontFamily: 'IBM Plex Mono',
     desktopPx: 10,
     mobilePx: 10,
     clampCss: 'clamp(0.625rem, 0.6rem + 0.08vw, 0.6875rem)',
@@ -42,35 +42,35 @@ export const GOLDEN_TYPE_SCALE: readonly TypeScaleLevel[] = [
   },
   {
     id: 'secondaryHeading',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant Garamond',
     desktopPx: 26,
     mobilePx: 20,
     clampCss: 'clamp(1.25rem, 1.08rem + 0.65vw, 1.625rem)',
-    lineHeight: 1.24,
+    lineHeight: 1.2,
   },
   {
     id: 'sectionHeading',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant Garamond',
     desktopPx: 42,
     mobilePx: 28,
     clampCss: 'clamp(1.75rem, 1.38rem + 1.55vw, 2.625rem)',
-    lineHeight: 1.14,
-  },
-  {
-    id: 'majorHeading',
-    fontFamily: 'Cinzel',
-    desktopPx: 68,
-    mobilePx: 38,
-    clampCss: 'clamp(2.375rem, 1.55rem + 3.0vw, 4.25rem)',
     lineHeight: 1.08,
   },
   {
+    id: 'majorHeading',
+    fontFamily: 'Cormorant Garamond',
+    desktopPx: 68,
+    mobilePx: 38,
+    clampCss: 'clamp(2.375rem, 1.55rem + 3.0vw, 4.25rem)',
+    lineHeight: 1.04,
+  },
+  {
     id: 'heroDisplay',
-    fontFamily: 'Cinzel',
+    fontFamily: 'Cormorant Garamond',
     desktopPx: 110,
     mobilePx: 46,
     clampCss: 'clamp(2.875rem, 1.45rem + 5.6vw, 6.875rem)',
-    lineHeight: 1.0,
+    lineHeight: 0.96,
   },
 ] as const
 

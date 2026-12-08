@@ -99,7 +99,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
         </div>
 
         {/* Honest Festival Participation & Logistics Strip */}
-        <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 w-full max-w-2xl border-t border-b border-[#A98743]/35 py-5 text-left sm:text-center">
+        <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 w-full max-w-2xl py-5 text-left sm:text-center">
           <div className="space-y-1">
             <p className="type-meta text-[#E8C98D]">
               Edition
@@ -205,7 +205,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
                   Delegate passes and event registrations open upon official announcement by
                   Gymkhana &amp; Board of Cultural Committee, NIT Agartala.
                 </p>
-                <div className="pt-4 border-t border-[#A98743]/32 font-body text-xs text-[#D8C5A5] space-y-1.5">
+                <div className="pt-4 font-body text-xs text-[#D8C5A5] space-y-1.5">
                   <p>
                     Enquiries:{' '}
                     <a
@@ -226,7 +226,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
                 <h3 className="type-section text-[#FFF0D6]">
                   Festival Arenas
                 </h3>
-                <div className="divide-y divide-[#A98743]/28 border-t border-[#A98743]/28 max-h-[55vh] overflow-y-auto pr-1">
+                <div className="divide-y divide-[#FFF0D6]/[0.06] max-h-[55vh] overflow-y-auto pr-1">
                   {CULTURAL_ARENAS.map((ev) => (
                     <div key={ev.id} className="py-3.5 flex items-baseline justify-between gap-4">
                       <div className="flex items-baseline gap-3.5 min-w-0">

@@ -13,11 +13,11 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
     <footer
       id="footer"
       data-scene="footer"
-      className="relative pt-16 sm:pt-20 pb-16 sm:pb-12 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] border-t border-[#A98743]/35 safe-bottom"
+      className="relative pt-16 sm:pt-20 pb-16 sm:pb-12 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] safe-bottom"
     >
       <div className="container-editorial">
         {/* Top Wordmark + Return-to-Top Control */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-10 border-b border-[#A98743]/28">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8">
           <h2 className="type-section tracking-[0.06em] text-[#FFF0D6] leading-none">
             MOKSHA <span className="text-gold">{festival.edition.roman}</span>
           </h2>
@@ -34,7 +34,7 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
         </div>
 
         {/* Structured Institutional Colophon Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 py-12 border-b border-[#A98743]/28">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 py-10">
           {/* Identity & Stewardship */}
           <div className="sm:col-span-2 lg:col-span-4 space-y-3">
             <p className="type-meta text-[#E8C98D]">

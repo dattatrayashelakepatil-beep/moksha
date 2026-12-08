@@ -34,7 +34,7 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
             </div>
 
             {/* Quiet Unboxed Active Index Readout (Desktop) */}
-            <div className="hidden lg:block pt-6 border-t border-[#A98743]/32 space-y-2">
+            <div className="hidden lg:block pt-6 space-y-2">
               <p className="type-meta text-[#E8C98D] tabular-nums">
                 {activeArena.index} / {String(CULTURAL_ARENAS.length).padStart(2, '0')}
               </p>
@@ -48,7 +48,7 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
           </div>
 
           {/* Right Architectural Programme List */}
-          <div className="lg:col-span-8 border-t border-[#A98743]/35" data-reveal="up">
+          <div className="lg:col-span-8" data-reveal="up">
             {CULTURAL_ARENAS.map((arena) => {
               const isActive = arena.id === activeArena.id
               return (
@@ -101,7 +101,7 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
                   </button>
 
                   {isActive && (
-                    <div className="px-2 sm:px-4 pb-5 sm:pb-6 sm:pl-[calc(8.333%+1.75rem)] flex flex-wrap items-center justify-between gap-3 border-t border-[#A98743]/24 pt-3.5 mx-2 sm:mx-4">
+                    <div className="px-2 sm:px-4 pb-5 sm:pb-6 sm:pl-[calc(8.333%+1.75rem)] flex flex-wrap items-center justify-between gap-3 pt-3.5 mx-2 sm:mx-4">
                       <p className="type-meta text-[#D8C5A5]">
                         NIT Agartala · Schedule TBA
                       </p>

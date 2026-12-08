@@ -75,25 +75,25 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
       onMouseLeave={() => setPaused(false)}
       data-rolling-logo="true"
       data-active-index={step.active}
-      className="relative inline-flex items-center h-10 md:h-12 min-w-[180px] overflow-hidden text-[#e6cc93] drop-shadow-[0_0_12px_rgba(212,175,55,0.3)] select-none"
+      className="relative inline-flex items-center h-10 md:h-12 min-w-[180px] overflow-hidden text-[#e6cc93] select-none"
     >
       {/* Screen-reader accessible label */}
       <span className="sr-only">MOKSHA {roman}</span>
 
-      {/* State 1: Regal Editorial Serif (Cinzel + italicized larger serif X) */}
+      {/* State 1: Regal Editorial Serif (Cormorant Garamond + italicized roman X) */}
       <span
         aria-hidden="true"
         data-logo-state="0"
         style={{
           ...getLayerStyle(0),
-          fontFamily: "'Cinzel', serif",
+          fontFamily: "var(--font-display)",
         }}
-        className="absolute inset-0 flex items-center gap-2 text-lg sm:text-xl font-medium uppercase tracking-[0.14em] text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
+        className="absolute inset-0 flex items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[0.08em] text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
       >
         <span>MOKSHA</span>
         <span
-          style={{ fontFamily: "'Cinzel', Georgia, serif" }}
-          className="italic text-[1.15em] font-semibold tracking-normal text-[#e6cc93] leading-none"
+          style={{ fontFamily: "var(--font-display)" }}
+          className="italic text-[1.12em] font-semibold tracking-normal text-[#e6cc93] leading-none"
         >
           {roman}
         </span>
@@ -113,14 +113,14 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
           MOKSHA
         </span>
         <span
-          style={{ fontFamily: "'Yatra One', 'Cinzel', serif" }}
+          style={{ fontFamily: "var(--font-display)" }}
           className="italic text-[1.12em] tracking-normal text-[#e6cc93] leading-none"
         >
           {roman}
         </span>
       </span>
 
-      {/* State 3: Modern Minimalist Hindi Devanagari (Noto Serif Devanagari मोक्ष + refined italic serif X) */}
+      {/* State 3: Modern Minimalist Hindi Devanagari */}
       <span
         aria-hidden="true"
         data-logo-state="2"
@@ -128,13 +128,13 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
         className="absolute inset-0 flex items-center gap-2.5 text-lg sm:text-xl text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
       >
         <span
-          style={{ fontFamily: "'Noto Serif Devanagari', serif" }}
+          style={{ fontFamily: "var(--font-display)" }}
           className="font-normal tracking-[0.04em] text-[1.08em] text-[#e6cc93] leading-none"
         >
           मोक्ष
         </span>
         <span
-          style={{ fontFamily: "'Cinzel', Georgia, serif" }}
+          style={{ fontFamily: "var(--font-display)" }}
           className="italic text-[1.15em] font-medium tracking-normal text-[#e6cc93] leading-none"
         >
           {roman}

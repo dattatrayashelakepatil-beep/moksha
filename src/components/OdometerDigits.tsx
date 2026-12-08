@@ -108,7 +108,7 @@ export const EditionDateOdometer = forwardRef<EditionDateOdometerHandle, Edition
     }))
 
     return (
-      <div className="relative py-12 sm:py-16 border-y border-[#A98743]/32">
+      <div className="relative py-12 sm:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
           {/* Left: Scroll-Controlled Edition Counter -> X */}
           <div className="lg:col-span-6 flex flex-col gap-3">
@@ -146,7 +146,7 @@ export const EditionDateOdometer = forwardRef<EditionDateOdometerHandle, Edition
           </div>
 
           {/* Right: Mechanical Date Odometer */}
-          <div className="lg:col-span-6 pt-8 lg:pt-0 border-t lg:border-t-0 border-[#A98743]/28 lg:pl-8 flex flex-col gap-3.5">
+          <div className="lg:col-span-6 pt-8 lg:pt-0 lg:pl-8 flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 type-meta">
               <span className="text-[#D8C5A5]">Festival Dates</span>
               <span className="text-[#E8C98D]">

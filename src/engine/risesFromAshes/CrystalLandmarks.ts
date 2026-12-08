@@ -49,17 +49,18 @@ function createInnerTextTexture(
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
 
-    const fontWeight = isTheme ? 600 : 600
-    const baseSize = isTheme ? 52 : lines.length > 1 ? 82 : 92
+    const fontWeight = isTheme ? 500 : 600
+    const fontStyle = isTheme ? 'italic ' : ''
+    const baseSize = isTheme ? 50 : lines.length > 1 ? 86 : 96
     const maxW = canvas.width * 0.88
 
-    // Fit widest line cleanly within ~88% of canvas width
+    // Fit widest line cleanly within ~88% of canvas width using Cormorant Garamond editorial serif
     let fontSize = baseSize
-    ctx.font = `${fontWeight} ${fontSize}px 'Cinzel', Georgia, serif`
+    ctx.font = `${fontStyle}${fontWeight} ${fontSize}px "Cormorant Garamond", Georgia, serif`
     for (const line of lines) {
       while (ctx.measureText(line).width > maxW && fontSize > 30) {
         fontSize -= 2
-        ctx.font = `${fontWeight} ${fontSize}px 'Cinzel', Georgia, serif`
+        ctx.font = `${fontStyle}${fontWeight} ${fontSize}px "Cormorant Garamond", Georgia, serif`
       }
     }
 
@@ -117,10 +118,13 @@ export class CrystalLandmarks {
 
   private refreshFontsWhenReady(): void {
     if (typeof document === 'undefined' || !document.fonts?.ready) return
-    const loadCinzel = document.fonts.load
-      ? document.fonts.load("600 64px 'Cinzel'").catch(() => undefined)
+    const loadDisplay = document.fonts.load
+      ? Promise.all([
+          document.fonts.load("600 64px 'Cormorant Garamond'"),
+          document.fonts.load("italic 500 44px 'Cormorant Garamond'"),
+        ]).catch(() => undefined)
       : Promise.resolve()
-    void Promise.all([document.fonts.ready, loadCinzel]).then(() => {
+    void Promise.all([document.fonts.ready, loadDisplay]).then(() => {
       if (this.disposed) return
       this.instances.forEach((inst) => {
         const oldNameTex = inst.nameMat.map

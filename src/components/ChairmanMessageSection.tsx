@@ -32,7 +32,7 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
         />
 
         {/* Open Editorial Spread — Unboxed Asymmetric Composition */}
-        <div className="border-t border-[#A98743]/35 pt-10 sm:pt-14" data-reveal="up">
+        <div className="pt-8 sm:pt-12" data-reveal="up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
             {/* Clean Rectangular Architectural Portrait Plate */}
             <div className="lg:col-span-4">
@@ -82,7 +82,7 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
               </div>
 
               {/* Clean Institutional Attribution */}
-              <div className="pt-6 border-t border-[#A98743]/32 space-y-1">
+              <div className="pt-6 space-y-1">
                 <p className="type-subheading text-[#FFF0D6]">
                   {chairman.name}
                 </p>

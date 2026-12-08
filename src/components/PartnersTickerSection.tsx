@@ -57,7 +57,7 @@ export function PartnersTickerSection({ festival }: PartnersTickerSectionProps) 
 
       {/* Single Calm Hairline-Framed Partner Ribbon */}
       <div
-        className="relative border-y border-[#A98743]/32 py-2 ticker-wrapper overflow-hidden"
+        className="relative py-2 ticker-wrapper overflow-hidden"
         style={{
           maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)',
           WebkitMaskImage:

@@ -118,6 +118,7 @@ export class RuinedCityEnvironment {
   private readonly interiorEmberLights: THREE.PointLight[] = []
   private readonly legacyRuinGroup = new THREE.Group()
   private readonly blenderKitGroup = new THREE.Group()
+  private readonly groundMesh: THREE.Mesh
   private readonly emberKitMaterials: THREE.MeshStandardMaterial[] = []
   private readonly rubblePlacements: THREE.Matrix4[] = []
   private kitReadyPromise: Promise<void> = Promise.resolve()
@@ -225,8 +226,8 @@ export class RuinedCityEnvironment {
     })
     this.materials.push(this.groundMat)
 
-    const groundMesh = new THREE.Mesh(groundGeo, this.groundMat)
-    this.group.add(groundMesh)
+    this.groundMesh = new THREE.Mesh(groundGeo, this.groundMat)
+    this.group.add(this.groundMesh)
 
     // 2. Shared textured architectural materials (concrete, charred brick, steel girders, dark window voids)
     const concreteTex = createWeatheredRuinTexture('concrete')
@@ -473,6 +474,10 @@ export class RuinedCityEnvironment {
 
     // Progressive enhancement: swap primitive ruins for sculpted Blender obsidian-gold architecture
     this.kitReadyPromise = this.loadBlenderRuinKit(lowBudget)
+    // Lazy non-blocking ruined farmhouse & broken house outskirts (zero landing-page delay)
+    void this.loadRuinedHousesKit(lowBudget)
+    // Lazy non-blocking sculpted destroyed ground floor
+    void this.loadDestroyedGround()
 
     // 8. Soft Atmospheric Smoke Haze Layers (renderOrder = 1, depthWrite = false)
     const smokeGeo = new THREE.PlaneGeometry(58, 22)
@@ -922,7 +927,7 @@ export class RuinedCityEnvironment {
     }
 
     if (this.emberKitMaterials.length > 0) {
-      const emberPulse = 1.65 + 0.55 * Math.sin(time * 2.4) + ashAscension * 0.8 + renewalWarmth * 0.9
+      const emberPulse = 1.35 + 0.22 * Math.sin(time * 2.2) + ashAscension * 0.65 + renewalWarmth * 0.75
       for (const m of this.emberKitMaterials) {
         m.emissiveIntensity = emberPulse
       }
@@ -1031,6 +1036,143 @@ export class RuinedCityEnvironment {
     } catch (err) {
       dracoLoader.dispose()
       console.warn('[RuinedCityEnvironment] Blender ruins kit unavailable, keeping procedural ruins:', err)
+    }
+  }
+
+  private async loadRuinedHousesKit(lowBudget: boolean): Promise<void> {
+    const dracoLoader = new DRACOLoader()
+    dracoLoader.setDecoderPath('/draco/')
+    const gltfLoader = new GLTFLoader()
+    gltfLoader.setDRACOLoader(dracoLoader)
+
+    try {
+      const gltf = await gltfLoader.loadAsync('/assets/world/moksha_ruined_houses.glb')
+      dracoLoader.dispose()
+      if (this.disposed) return
+
+      const brokenHouseSpots: ReadonlyArray<{ x: number; z: number; rotY: number; scale: number }> = lowBudget
+        ? [
+            { x: -24, z: -4, rotY: 0.42, scale: 1.75 },
+            { x: 24, z: 10, rotY: -0.38, scale: 1.7 },
+          ]
+        : [
+            { x: -24, z: -4, rotY: 0.42, scale: 1.75 },
+            { x: 24, z: 10, rotY: -0.38, scale: 1.7 },
+            { x: -26, z: -34, rotY: 0.25, scale: 1.8 },
+          ]
+
+      const farmhouseSpots: ReadonlyArray<{ x: number; z: number; rotY: number; scale: number }> = lowBudget
+        ? [
+            { x: 24, z: -34, rotY: -0.32, scale: 1.8 },
+            { x: -32, z: 16, rotY: 0.52, scale: 1.75 },
+          ]
+        : [
+            { x: 24, z: -34, rotY: -0.32, scale: 1.8 },
+            { x: -32, z: 16, rotY: 0.52, scale: 1.75 },
+            { x: 30, z: -4, rotY: -0.55, scale: 1.7 },
+          ]
+
+      const placementsByNode: Array<{
+        nodeName: string
+        spots: ReadonlyArray<{ x: number; z: number; rotY: number; scale: number }>
+      }> = [
+        { nodeName: 'RuinedBrokenHouse', spots: brokenHouseSpots },
+        { nodeName: 'RuinedFarmhouse', spots: farmhouseSpots },
+      ]
+
+      const dummy = new THREE.Object3D()
+      const subMatrix = new THREE.Matrix4()
+
+      for (const { nodeName, spots } of placementsByNode) {
+        const rootNode = gltf.scene.getObjectByName(nodeName)
+        if (!rootNode || spots.length === 0) continue
+
+        const worldMatrices: THREE.Matrix4[] = []
+        for (const s of spots) {
+          // Sink slightly (-0.18) so foundations sit naturally into uneven ash terrain
+          dummy.position.set(s.x, -0.18, s.z)
+          dummy.rotation.set(0, s.rotY, 0)
+          dummy.scale.setScalar(s.scale)
+          dummy.updateMatrix()
+          worldMatrices.push(dummy.matrix.clone())
+        }
+
+        // Convert Blender Z-up local mesh matrix cleanly if exporter baked or unbaked
+        rootNode.updateMatrixWorld(true)
+        rootNode.traverse((child) => {
+          if (!(child as THREE.Mesh).isMesh) return
+          const mesh = child as THREE.Mesh
+          const geo = mesh.geometry
+          this.geometries.push(geo)
+
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          const primaryMat = mats[0]
+          if (!primaryMat) return
+          this.materials.push(primaryMat)
+          if (primaryMat instanceof THREE.MeshStandardMaterial && primaryMat.map) {
+            this.textures.push(primaryMat.map)
+          }
+
+          const inst = new THREE.InstancedMesh(geo, primaryMat, worldMatrices.length)
+          for (let i = 0; i < worldMatrices.length; i++) {
+            subMatrix.multiplyMatrices(worldMatrices[i], mesh.matrix)
+            inst.setMatrixAt(i, subMatrix)
+          }
+          inst.instanceMatrix.needsUpdate = true
+          this.blenderKitGroup.add(inst)
+        })
+      }
+    } catch (err) {
+      dracoLoader.dispose()
+      console.warn('[RuinedCityEnvironment] Ruined houses GLB unavailable:', err)
+    }
+  }
+
+  private async loadDestroyedGround(): Promise<void> {
+    const dracoLoader = new DRACOLoader()
+    dracoLoader.setDecoderPath('/draco/')
+    const gltfLoader = new GLTFLoader()
+    gltfLoader.setDRACOLoader(dracoLoader)
+
+    try {
+      const gltf = await gltfLoader.loadAsync('/assets/world/moksha_destroyed_ground.glb')
+      dracoLoader.dispose()
+      if (this.disposed) return
+
+      const root = gltf.scene
+      root.scale.set(1.35, 0.36, 1.35)
+      root.position.set(0, 0.02, 0)
+
+      root.traverse((child) => {
+        if (!(child as THREE.Mesh).isMesh) return
+        const mesh = child as THREE.Mesh
+        this.geometries.push(mesh.geometry)
+        mesh.castShadow = false
+        mesh.receiveShadow = false
+
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const mat of mats) {
+          this.materials.push(mat)
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            mat.side = THREE.FrontSide
+            mat.polygonOffset = true
+            mat.polygonOffsetFactor = -1
+            mat.polygonOffsetUnits = -1
+            if (mat.map) {
+              mat.map.colorSpace = THREE.SRGBColorSpace
+              this.textures.push(mat.map)
+            }
+            mat.needsUpdate = true
+          }
+        }
+      })
+
+      // Lower procedural ember horizon plane slightly so far-distance edge fades cleanly with zero z-fighting
+      this.groundMesh.position.y = -0.75
+      this.group.add(root)
+    } catch (err) {
+      dracoLoader.dispose()
+      console.warn('[RuinedCityEnvironment] Destroyed ground GLB unavailable, keeping procedural floor:', err)
     }
   }
 

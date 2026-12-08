@@ -44,12 +44,14 @@
     --gold-deep: #856830;
     --bronze-muted: #7a6133;
 
-    /* Golden Ratio (1.618) Fluid Typography Tokens
+    /* Golden Ratio (1.618) 3-Family Festival Typography Tokens
        10px -> 16px -> 26px -> 42px -> 68px -> 110px */
-    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --font-editorial: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
     --font-sans: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --text-meta: clamp(0.625rem, 0.6rem + 0.08vw, 0.6875rem);
-    --text-body: clamp(0.9375rem, 0.91rem + 0.14vw, 1rem);
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-meta: clamp(0.65rem, 0.62rem + 0.08vw, 0.72rem);
+    --text-body: clamp(0.9375rem, 0.91rem + 0.14vw, 1.03125rem);
     --text-h3: clamp(1.25rem, 1.08rem + 0.65vw, 1.625rem);
     --text-h2: clamp(1.75rem, 1.38rem + 1.55vw, 2.625rem);
     --text-h1-major: clamp(2.375rem, 1.55rem + 3vw, 4.25rem);
@@ -94,16 +96,24 @@
 }
 
 /* ============================================================
-   STRICT 2-FONT ROYAL TYPOGRAPHY SYSTEM
-   Headings, Titles & Prominent Labels: Cinzel (400, 500, 600, 700)
-   Body, Descriptions, Navigation & Functional UI: Manrope (400, 500, 600, 700)
+   3-FAMILY INTERNATIONAL FESTIVAL TYPOGRAPHY SYSTEM
+   - Display / Headings / Performer Names: Cormorant Garamond (500, 600, 500i)
+   - Functional UI / Navigation / Body: Manrope (400, 500, 600)
+   - Dates / Stage Codes / Metadata: IBM Plex Mono (400, 500)
    ============================================================ */
 
 .font-display,
 .font-editorial {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-feature-settings: "lnum" 1;
+  font-feature-settings: "lnum" 1, "liga" 1, "kern" 1;
+}
+
+.font-editorial-italic {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-weight: 500;
+  font-feature-settings: "liga" 1, "kern" 1;
 }
 
 .font-body,
@@ -111,48 +121,54 @@
   font-family: var(--font-sans);
 }
 
+.font-mono,
 .font-mono-meta {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
-/* Golden Ratio (1.618) Fluid Type Scale Classes
-   Hero (110px) · Major (68px) · Section (42px) · Subheading (26px) · Body (16px) · Meta (10px) */
+/* Golden Ratio (1.618) Fluid Type Scale Classes */
 .type-hero {
   font-family: var(--font-display);
   font-size: var(--text-hero);
   font-weight: 500;
-  line-height: 1.0;
-  letter-spacing: 0.06em;
-  text-shadow: var(--shadow-royal-type);
+  line-height: 0.96;
+  letter-spacing: -0.015em;
+  text-shadow: 0 2px 14px rgba(8, 6, 4, 0.52);
 }
 
 .type-major {
   font-family: var(--font-display);
   font-size: var(--text-h1-major);
   font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: 0.04em;
-  text-shadow: var(--shadow-royal-type);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
 }
 
 .type-section {
   font-family: var(--font-display);
   font-size: var(--text-h2);
   font-weight: 500;
-  line-height: 1.14;
-  letter-spacing: 0.03em;
-  text-shadow: var(--shadow-royal-type);
+  line-height: 1.08;
+  letter-spacing: -0.005em;
 }
 
 .type-subheading,
 .type-card-title {
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 500;
-  line-height: 1.24;
-  letter-spacing: 0.025em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+}
+
+.type-performer {
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: 0.005em;
 }
 
 .type-body {
@@ -164,12 +180,11 @@
 }
 
 .type-meta {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-size: var(--text-meta);
   font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  line-height: 1.45;
+  letter-spacing: 0.1em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -422,11 +437,10 @@
 
 .moksha-btn-secondary.is-active,
 .btn-secondary-editorial.is-active {
-  background-image: linear-gradient(180deg, #291f16 0%, #1d150f 100%);
-  color: #e8c98d;
+  background-image: linear-gradient(180deg, #2d2015 0%, #20160f 100%);
+  color: #fff0d6;
   box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.2),
-    inset 0 -1.5px 0 #d4a75a,
+    inset 0 1px 0 rgba(255, 240, 214, 0.14),
     0 1px 0 rgba(0, 0, 0, 0.88),
     0 2px 6px rgba(0, 0, 0, 0.34);
 }
@@ -704,11 +718,10 @@
 }
 
 .legacy-index-item.is-selected {
-  background-image: linear-gradient(180deg, #281e15 0%, #1c140e 100%);
+  background-image: linear-gradient(180deg, #2b1f15 0%, #1e150e 100%);
   color: #fff0d6;
   box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.2),
-    inset 0 -1.5px 0 #d4a75a,
+    inset 0 1px 0 rgba(255, 240, 214, 0.14),
     0 1px 0 rgba(0, 0, 0, 0.88),
     0 3px 8px rgba(0, 0, 0, 0.36);
 }

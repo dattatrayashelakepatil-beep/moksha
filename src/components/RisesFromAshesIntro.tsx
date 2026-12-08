@@ -597,16 +597,16 @@ export function RisesFromAshesIntro({
               : '3.5rem',
           }}
         >
-          <p className="text-[11px] uppercase tracking-[0.34em] text-[#e6cc93]/80 mb-2.5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-[#e6cc93]/80 mb-2.5">
             {openingCopy.eyebrow}
           </p>
           <h1
-            className="font-serif text-3xl sm:text-5xl tracking-[0.16em] uppercase text-[#FFF0D6] drop-shadow-[0_2px_18px_rgba(0,0,0,0.92)]"
-            style={{ fontFamily: "'Cinzel', serif" }}
+            className="text-4xl sm:text-6xl font-medium tracking-[0.04em] text-[#FFF0D6]"
+            style={{ fontFamily: "var(--font-display)" }}
           >
             {openingCopy.title}
           </h1>
-          <p className="mt-3 text-xs tracking-[0.22em] uppercase text-[#e6cc93]/80">
+          <p className="mt-3 font-sans text-xs tracking-[0.14em] uppercase text-[#e6cc93]/80">
             {openingCopy.hint}
           </p>
 
@@ -852,10 +852,10 @@ export function RisesFromAshesIntro({
               RISES FROM THE ASHES
             </p>
             <h2
-              className="mt-2 text-2xl uppercase tracking-[0.2em] text-[#FFF0D6]"
-              style={{ fontFamily: "'Cinzel', serif" }}
+              className="mt-2 text-3xl font-medium tracking-[0.06em] text-[#FFF0D6]"
+              style={{ fontFamily: "var(--font-display)" }}
             >
-              PAUSED
+              Paused
             </h2>
             <div className="mx-auto my-4 h-px w-14 bg-[#e6cc93]/35" />
 

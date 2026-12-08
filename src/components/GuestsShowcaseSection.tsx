@@ -439,7 +439,7 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
 
         {/* Integrated Editorial Information Panel */}
         {activeEntry && (
-          <div className="mt-8 sm:mt-10 border-t border-[#FFF0D6]/[0.09] pt-8 sm:pt-10">
+          <div className="mt-8 sm:mt-10 pt-6 sm:pt-8">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
               {/* Performer Record Copy */}
               <div className="lg:col-span-8">
@@ -461,11 +461,11 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
                   </span>
                 </div>
 
-                <h3 className="mt-2.5 font-display text-2xl sm:text-3xl lg:text-[2.35rem] font-medium tracking-[0.03em] text-[#FFF0D6] leading-tight">
+                <h3 className="mt-2.5 font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold tracking-[-0.01em] text-[#FFF0D6] leading-[1.08]">
                   {activeEntry.profile.name}
                 </h3>
 
-                <p className="mt-1.5 text-sm sm:text-[15px] font-medium text-[#E8C98D]">
+                <p className="mt-1.5 font-editorial-italic text-base sm:text-lg text-[#E8C98D]">
                   {activeEntry.categoryLabel}
                   {activeEntry.profile.eventAssociation
                     ? ` — ${activeEntry.profile.eventAssociation}`
@@ -535,7 +535,7 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
             </div>
 
             {/* Selectable Archive Entry Strip */}
-            <div className="mt-8 sm:mt-10 pt-6 border-t border-[#FFF0D6]/[0.06]">
+            <div className="mt-8 sm:mt-10 pt-4">
               <div
                 aria-label="Archive entries"
                 className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:flex lg:flex-wrap lg:gap-2.5"
@@ -646,18 +646,18 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
               {/* Structured Curatorial Typography */}
               <div className="md:col-span-7 flex flex-col justify-between">
                 <div>
-                  <p className="text-xs font-semibold tracking-[0.14em] uppercase text-[#E8C98D]">
+                  <p className="type-meta text-[#E8C98D]">
                     {activeEntry.editionTitle} · {activeEntry.yearDisplay}
                   </p>
 
                   <h3
                     id="monograph-title"
-                    className="mt-2 font-display text-2xl sm:text-4xl font-medium tracking-[0.03em] text-[#FFF0D6] leading-tight"
+                    className="mt-2 font-display text-3xl sm:text-4xl font-semibold tracking-[-0.01em] text-[#FFF0D6] leading-[1.08]"
                   >
                     {activeEntry.profile.name}
                   </h3>
 
-                  <p className="mt-2 text-sm sm:text-base font-medium text-[#D8C6AA]">
+                  <p className="mt-2 font-editorial-italic text-base sm:text-lg text-[#D8C6AA]">
                     {activeEntry.categoryLabel}
                   </p>
 

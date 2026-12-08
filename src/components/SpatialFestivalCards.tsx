@@ -214,15 +214,15 @@ function paintSuspendedInteriorInscription(
   ctx.fillStyle = coreGrad
   ctx.fillRect(0, 0, w, h)
 
-  // Calibrate Cinzel font size to fit cleanly inside the central crystal volume (never clipped by edges)
+  // Calibrate Cormorant Garamond font size to fit cleanly inside the central crystal volume
   const maxTextWidth = w * 0.68
-  const baseFontPx = artistName.length > 14 ? Math.round(w * 0.088) : Math.round(w * 0.102)
-  const fontPx = Math.max(16, Math.min(24, baseFontPx))
-  ctx.font = `600 ${fontPx}px "Cinzel", Georgia, serif`
+  const baseFontPx = artistName.length > 14 ? Math.round(w * 0.095) : Math.round(w * 0.112)
+  const fontPx = Math.max(18, Math.min(26, baseFontPx))
+  ctx.font = `600 ${fontPx}px "Cormorant Garamond", Georgia, serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
-  const lines = wrapArtistLines(ctx, artistName.toUpperCase(), maxTextWidth)
+  const lines = wrapArtistLines(ctx, artistName, maxTextWidth)
   const lineHeight = fontPx * 1.24
   const totalTitleH = lines.length * lineHeight
   const blockStartY = cy - totalTitleH * 0.5 - 10
@@ -251,7 +251,7 @@ function paintSuspendedInteriorInscription(
 
     // 1. Deep obsidian readability halo + controlled warm amber emissive aura
     ctx.save()
-    ctx.font = `600 ${fontPx}px "Cinzel", Georgia, serif`
+    ctx.font = `600 ${fontPx}px "Cormorant Garamond", Georgia, serif`
     ctx.shadowColor = 'rgba(8, 6, 4, 0.94)'
     ctx.shadowBlur = 10
     ctx.fillStyle = 'rgba(217, 92, 24, 0.55)'
@@ -260,7 +260,7 @@ function paintSuspendedInteriorInscription(
 
     // 2. Controlled warm amber inner glow
     ctx.save()
-    ctx.font = `600 ${fontPx}px "Cinzel", Georgia, serif`
+    ctx.font = `600 ${fontPx}px "Cormorant Garamond", Georgia, serif`
     ctx.shadowColor = 'rgba(242, 163, 58, 0.65)'
     ctx.shadowBlur = 12
     const goldGrad = ctx.createLinearGradient(0, ly - fontPx * 0.55, 0, ly + fontPx * 0.55)
@@ -272,11 +272,11 @@ function paintSuspendedInteriorInscription(
     ctx.restore()
   }
 
-  // Render Performance Date (DAY 01 / DAY 02 / DAY 03) directly underneath in smaller Cinzel typography
-  const dayFontPx = Math.max(10, Math.min(13, Math.round(fontPx * 0.54)))
+  // Render Performance Date (DAY 01 / DAY 02 / DAY 03) directly underneath in restrained IBM Plex Mono
+  const dayFontPx = Math.max(10, Math.min(12, Math.round(fontPx * 0.48)))
   const dayY = blockStartY + totalTitleH + 13
   ctx.save()
-  ctx.font = `600 ${dayFontPx}px "Cinzel", Georgia, serif`
+  ctx.font = `500 ${dayFontPx}px "IBM Plex Mono", ui-monospace, monospace`
   ctx.shadowColor = 'rgba(8, 6, 4, 0.95)'
   ctx.shadowBlur = 8
   const dayGrad = ctx.createLinearGradient(0, dayY - dayFontPx * 0.5, 0, dayY + dayFontPx * 0.5)
