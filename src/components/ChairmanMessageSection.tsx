@@ -16,7 +16,7 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
     <section
       id="chairman"
       data-scene="chairman"
-      className="relative section-shell"
+      className="relative section-shell scroll-mt-20"
     >
       <div className="container-editorial max-w-6xl">
         <ChapterHeader
@@ -34,9 +34,9 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
         {/* Open Editorial Spread — Unboxed Asymmetric Composition */}
         <div className="pt-8 sm:pt-12" data-reveal="up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
-            {/* Clean Rectangular Architectural Portrait Plate */}
+            {/* Clean Rectangular Architectural Portrait Plate / Institutional Seal */}
             <div className="lg:col-span-4">
-              <div className="relative w-full max-w-[290px] aspect-[3/4] overflow-hidden border border-[#A98743]/42 bg-[#15100C]">
+              <div className="relative w-full max-w-[290px] aspect-[4/3] lg:aspect-[3/4] overflow-hidden rounded-[6px] border border-[#FFF0D6]/[0.08] bg-[#15100C]">
                 {showImage ? (
                   <img
                     src={chairman.photoUrl}
@@ -49,9 +49,18 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
                     <span className="type-meta text-[#E8C98D]">
                       NIT Agartala
                     </span>
+                    <div className="my-auto flex flex-col items-start gap-2">
+                      <span className="font-display italic text-5xl font-medium text-[#E8C98D]/85 leading-none select-none">
+                        X
+                      </span>
+                      <span className="h-px w-10 bg-[#A98743]/45" aria-hidden="true" />
+                    </div>
                     <div className="space-y-1">
                       <p className="type-subheading text-[#FFF0D6]">
                         BCC Chairman
+                      </p>
+                      <p className="type-meta text-[#D8C5A5]/75">
+                        Board of Cultural Committee
                       </p>
                     </div>
                   </div>
@@ -67,10 +76,8 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
                     key={idx}
                     className={
                       idx === 0
-                        ? 'first-letter:font-display first-letter:font-medium first-letter:text-5xl first-letter:text-[#E8C98D] first-letter:float-left first-letter:mr-3 first-letter:leading-[0.88]'
-                        : idx === chairman.draftMessage.length - 1
-                          ? 'text-[#D8C5A5]/80 text-xs sm:text-sm pt-2'
-                          : 'text-[#D8C5A5]'
+                        ? 'text-lg sm:text-xl leading-[1.6] text-[#FFF0D6]'
+                        : 'text-[#D8C5A5]'
                     }
                   >
                     {para}

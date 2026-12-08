@@ -11,25 +11,16 @@ interface PhoenixRebirthSectionProps {
 
 export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixRebirthSectionProps>(
   function PhoenixRebirthSection({ onReplayAssembly }, ref) {
-    const pctRef = useRef<HTMLSpanElement | null>(null)
     const stageRef = useRef<HTMLParagraphElement | null>(null)
-    const barRef = useRef<HTMLDivElement | null>(null)
     const headingRef = useRef<HTMLHeadingElement | null>(null)
 
     useImperativeHandle(ref, () => ({
       setProgress(rawProgress: number) {
         const p = Math.max(0, Math.min(1, rawProgress))
-        const pct = Math.round(p * 100)
 
-        if (pctRef.current) {
-          pctRef.current.textContent = `${pct}%`
-        }
         if (stageRef.current) {
           stageRef.current.textContent =
             p < 0.34 ? 'Embers Gather' : p < 0.68 ? 'Forming' : 'Reborn'
-        }
-        if (barRef.current) {
-          barRef.current.style.transform = `scaleX(${p.toFixed(4)})`
         }
         if (headingRef.current) {
           headingRef.current.style.opacity = (0.4 + p * 0.6).toFixed(3)
@@ -45,13 +36,9 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
       >
         {/* Top-pinned minimalist cinema title card — leaves center 72%+ open for the soaring 3D Phoenix */}
         <div className="sticky top-20 sm:top-24 z-10 max-w-3xl mx-auto w-full text-center pointer-events-none">
-          <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-3 tabular-nums">
-            <span className="text-[#E8C98D]">Rebirth</span>
-            <span className="text-[#A98743]/65">·</span>
-            <span ref={pctRef} className="text-[#FFF0D6] font-semibold">
-              0%
-            </span>
-          </div>
+          <p className="type-meta text-[#E8C98D] mb-3">
+            Rebirth
+          </p>
 
           <h2
             ref={headingRef}
@@ -67,15 +54,6 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
           >
             Embers Gather
           </p>
-
-          {/* Clean Antique Gold hairline progress rule */}
-          <div className="mt-4 max-w-[220px] mx-auto h-px bg-[#A98743]/35 overflow-hidden">
-            <div
-              ref={barRef}
-              className="h-full w-full origin-center bg-[#E8C98D] will-change-transform"
-              style={{ transform: 'scaleX(0)' }}
-            />
-          </div>
         </div>
 
         {/* Interactive GPU Particle Assembly Replay */}

@@ -56,9 +56,9 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
                   <button
                     type="button"
                     onClick={() => onNavigate(item.id)}
-                    className="hover:text-[#FFF0D6] transition-colors cursor-pointer py-1 text-left inline-flex items-baseline gap-2.5"
+                    className="hover:text-[#FFF0D6] transition-colors cursor-pointer py-1 text-left inline-flex items-baseline gap-2"
                   >
-                    <span className="type-meta text-[#E8C98D]/75 w-5">
+                    <span className="type-meta text-[#E8C98D]/75 w-10 shrink-0">
                       {item.roman}
                     </span>
                     <span>{item.shortLabel}</span>
@@ -128,7 +128,7 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
         </div>
 
         {/* Quiet Legal & Creator Colophon */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+        <div className="pt-8 pb-20 sm:pb-4 sm:pr-36 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <p className="type-meta text-[#D8C5A5]/80">
             &copy; {festival.dates.yearTarget} MOKSHA X · GYMKHANA, NIT AGARTALA.
           </p>

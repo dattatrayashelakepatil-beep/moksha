@@ -119,6 +119,7 @@ export function App() {
   const navChromeRef = useRef<HTMLDivElement | null>(null)
   const manifestoRef = useRef<UniverseManifestoHandle | null>(null)
   const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
+  const [overlayOpen, setOverlayOpen] = useState(false)
   const overlayStateRef = useRef({ nav: false, modal: false })
 
   // Non-blocking runtime config hydration + real typography readiness tracking
@@ -277,6 +278,7 @@ export function App() {
   const syncScrollLock = useCallback((source: 'nav' | 'modal', open: boolean) => {
     overlayStateRef.current[source] = open
     const locked = overlayStateRef.current.nav || overlayStateRef.current.modal
+    setOverlayOpen(locked)
     if (locked) {
       lenisRef.current?.stop()
       document.body.style.overflow = 'hidden'
@@ -563,7 +565,7 @@ export function App() {
     soundEngine.playUiCue('chapter')
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (lenisRef.current && !prefersReducedMotion) {
-      lenisRef.current.scrollTo(el, { offset: -20, duration: 1.15 })
+      lenisRef.current.scrollTo(el, { offset: -76, duration: 1.15 })
     } else {
       el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' })
     }
@@ -667,13 +669,13 @@ export function App() {
       {ashesIntroActive && !touchIntroDevice && <AudioControl />}
 
       {/* Discreet Relaunch Trigger for the interactive Rises From The Ashes 3D flight */}
-      {!ashesIntroActive && ashesCapable && (
+      {!ashesIntroActive && ashesCapable && !overlayOpen && (
         <MokshaButton
           variant="secondary"
           size="sm"
           data-testid="relaunch-ashes-flight"
           onClick={handleReplayAshesIntro}
-          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] z-[110] text-[10px] uppercase tracking-[0.14em]"
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] z-30 text-[10px] uppercase tracking-[0.14em]"
         >
           Fly Phoenix
         </MokshaButton>

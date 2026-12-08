@@ -186,7 +186,7 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
       <header
         className={`fixed inset-x-0 top-0 z-40 safe-top transition-all duration-300 ${
           scrolled
-            ? 'bg-[#080604]/95 border-b border-[#A98743]/32 py-2.5 sm:py-3'
+            ? 'bg-[#080604] border-b border-[#FFF0D6]/[0.08] py-2.5 sm:py-3'
             : 'bg-gradient-to-b from-[#080604]/90 via-[#080604]/44 to-transparent py-3.5 sm:py-5'
         }`}
       >

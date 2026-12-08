@@ -234,7 +234,7 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
       id="guests"
       data-scene="guests"
       aria-labelledby="legacy-archive-heading"
-      className="relative overflow-x-clip bg-[#080604] py-16 sm:py-24 lg:py-28"
+      className="relative overflow-x-clip bg-[#080604] py-20 sm:py-24 lg:py-28 scroll-mt-20"
     >
       {/* Subtle overhead museum spotlight illuminating the gallery wall */}
       <div

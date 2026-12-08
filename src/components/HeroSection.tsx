@@ -14,7 +14,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
     <section
       id="hero"
       data-scene="hero"
-      className="relative min-h-[100svh] flex flex-col justify-between pt-20 sm:pt-24 pb-20 sm:pb-10 px-5 sm:px-8 lg:px-14 safe-bottom"
+      className="relative min-h-[100svh] flex flex-col justify-between pt-20 sm:pt-24 pb-[max(5.5rem,env(safe-area-inset-bottom))] sm:pb-10 px-5 sm:px-8 lg:px-14"
     >
       {/* Subtle Deep Obsidian bottom legibility gradient on mobile/tablet */}
       <div
@@ -42,7 +42,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
         <div className="hidden min-[1100px]:block min-[1100px]:col-span-5 min-h-[440px]" />
 
         {/* Upper sky canvas for Mobile & Tablet */}
-        <div className="h-[24svh] sm:h-[34svh] min-[1100px]:hidden shrink-0" />
+        <div className="h-[14svh] sm:h-[30svh] min-[1100px]:hidden shrink-0" />
 
         {/* Editorial Festival Display Block — Cormorant Garamond + Manrope UI + IBM Plex Mono */}
         <div className="min-[1100px]:col-span-7 flex flex-col items-center text-center min-[1100px]:items-end min-[1100px]:text-right pb-3 min-[1100px]:pb-0">
@@ -90,9 +90,9 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
       </div>
 
       {/* Quiet Editorial Bottom Rail */}
-      <div className="mt-6 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 pt-4 xl:pr-16">
+      <div className="mt-4 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 pt-3 sm:pr-32 xl:pr-16">
         <span className="whitespace-nowrap truncate">
-          Gymkhana · Board of Cultural Committee
+          Gymkhana · BCC · NIT Agartala
         </span>
       </div>
     </section>

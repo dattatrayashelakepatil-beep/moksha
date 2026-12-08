@@ -54,9 +54,9 @@ export const UniverseManifestoSection = forwardRef<
         const isGold = el.dataset.gold === '1'
         const wordPosition = i / denom
         const illumination = Math.min(1, Math.max(0, (clamped - wordPosition * 0.78) / 0.22))
-        el.style.opacity = (0.22 + illumination * 0.78).toFixed(3)
+        el.style.opacity = (0.54 + illumination * 0.46).toFixed(3)
         if (isGold) {
-          el.style.color = `rgba(232, 201, 141, ${(0.55 + illumination * 0.45).toFixed(3)})`
+          el.style.color = `rgba(232, 201, 141, ${(0.72 + illumination * 0.28).toFixed(3)})`
         }
       }
     },
@@ -101,8 +101,8 @@ export const UniverseManifestoSection = forwardRef<
                     data-gold={isGold ? '1' : '0'}
                     className="inline-block mr-[0.28em]"
                     style={{
-                      opacity: 0.24,
-                      color: isGold ? 'rgba(232, 201, 141, 0.55)' : '#FFF0D6',
+                      opacity: 0.54,
+                      color: isGold ? 'rgba(232, 201, 141, 0.72)' : '#FFF0D6',
                     }}
                   >
                     {word}
