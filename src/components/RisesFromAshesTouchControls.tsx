@@ -324,7 +324,7 @@ export function RisesFromAshesTouchControls({
         {!renderedJoyActive && (
           <div
             aria-hidden="true"
-            className="absolute flex items-center justify-center rounded-full border border-[#e6cc93]/30 bg-[#0c0906]/40 backdrop-blur-[2px] transition-opacity duration-200"
+            className="absolute flex items-center justify-center rounded-full border border-[#e6cc93]/30 bg-[#0c0906]/70 transition-opacity duration-200"
             style={{
               width: RING_RADIUS * 2,
               height: RING_RADIUS * 2,

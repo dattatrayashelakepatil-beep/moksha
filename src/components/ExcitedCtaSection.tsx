@@ -44,18 +44,15 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
       {/* Dedicated upper sky window so the reborn soaring Phoenix crowns the invitation */}
       <div className="h-[34svh] sm:h-[38svh] lg:h-[40svh] shrink-0" />
 
-      <div className="relative z-10 container-editorial max-w-4xl text-center flex flex-col items-center" data-reveal="up">
-        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
-          <span className="text-[#E8C98D] font-semibold">09</span>
-          <span>Tenth Edition</span>
-        </div>
+      <div className="relative z-10 container-editorial max-w-4xl text-center flex flex-col items-center">
+        <p className="type-meta text-[#E8C98D] mb-4">Tenth Edition</p>
 
         <h2 className="type-major text-[#FFF0D6] text-balance">
           Moksha X <span className="text-gold">is calling.</span>
         </h2>
 
         {/* Primary Molten Gold & Secondary Deep Charcoal 3D Action Hierarchy */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+        <div className="mt-8 w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5">
           {festival.links.registerUrl.startsWith('#') ? (
             <MokshaButton
               variant="primary"
@@ -64,7 +61,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
                 soundEngine.playUiCue('cta')
                 setModalMode('register')
               }}
-              className="uppercase whitespace-nowrap"
+              className="w-full sm:w-auto uppercase whitespace-nowrap"
             >
               <span>Register</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -77,7 +74,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
               variant="primary"
               size="lg"
               onClick={() => soundEngine.playUiCue('cta')}
-              className="uppercase whitespace-nowrap"
+              className="w-full sm:w-auto uppercase whitespace-nowrap"
             >
               <span>Register</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -91,7 +88,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
               soundEngine.playUiCue('cta')
               setModalMode('events')
             }}
-            className="uppercase whitespace-nowrap"
+            className="w-full sm:w-auto uppercase whitespace-nowrap"
           >
             <span>Arenas</span>
             <ArrowUpRight className="w-4 h-4 text-[#FFC15A] shrink-0" />
@@ -196,18 +193,16 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
             {modalMode === 'register' ? (
               <div className="space-y-4 pr-10">
                 <p className="type-meta text-[#E8C98D]">
-                  Registrations Opening Soon
+                  Passes · Opening Soon
                 </p>
                 <h3 className="type-section text-[#FFF0D6]">
-                  Moksha X Registrations
+                  Registrations
                 </h3>
-                <p className="type-body text-[#D8C5A5]">
-                  Delegate passes and event registrations open upon official announcement by
-                  Gymkhana &amp; Board of Cultural Committee, NIT Agartala.
-                </p>
-                <div className="pt-4 font-body text-xs text-[#D8C5A5] space-y-1.5">
+                <div className="pt-2 font-body text-xs text-[#D8C5A5] space-y-1.5">
+                  <p>Status: TBA</p>
+                  <p>Venue: NIT Agartala, Jirania</p>
                   <p>
-                    Enquiries:{' '}
+                    Contact:{' '}
                     <a
                       href={`mailto:${festival.links.contactEmail}`}
                       className="text-[#E8C98D] hover:text-[#FFF0D6] hover:underline font-medium"
@@ -215,7 +210,6 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
                       {festival.links.contactEmail}
                     </a>
                   </p>
-                  <p>NIT Agartala, Jirania, Tripura</p>
                 </div>
               </div>
             ) : (

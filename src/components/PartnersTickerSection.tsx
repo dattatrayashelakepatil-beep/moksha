@@ -28,7 +28,6 @@ function PartnerWordmark({ item }: { item: SponsorItem }) {
         </span>
       </div>
 
-      {/* Minimal Muted Bronze vertical hairline separator */}
       <span aria-hidden="true" className="h-7 w-px bg-[#A98743]/38 shrink-0" />
     </div>
   )
@@ -55,7 +54,7 @@ export function PartnersTickerSection({ festival }: PartnersTickerSectionProps) 
         />
       </div>
 
-      {/* Single Calm Hairline-Framed Partner Ribbon */}
+      {/* Rotating Partner Names Ribbon */}
       <div
         className="relative py-2 ticker-wrapper overflow-hidden"
         style={{
@@ -74,16 +73,16 @@ export function PartnersTickerSection({ festival }: PartnersTickerSectionProps) 
         </div>
       </div>
 
-      {/* Sponsor Collaboration Enquiry Bar */}
-      <div className="container-editorial mt-8 sm:mt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4" data-reveal="up">
-        <p className="type-body text-[#D8C5A5]">
-          Collaborate with Moksha X.
+      {/* Direct Partnership Enquiry Bar */}
+      <div className="container-editorial mt-8 sm:mt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 xl:pr-20">
+        <p className="type-body text-[#D8C5A5] max-w-[46ch]">
+          Sponsorship &amp; partnership enquiries.
         </p>
         <MokshaLinkButton
           href={`mailto:${festival.links.contactEmail}?subject=MOKSHA%20X%20Partnership%20Enquiry`}
-          variant="text"
+          variant="secondary"
           size="md"
-          className="whitespace-nowrap"
+          className="w-full sm:w-auto whitespace-nowrap"
         >
           <span>Partnership Enquiries</span>
           <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" />

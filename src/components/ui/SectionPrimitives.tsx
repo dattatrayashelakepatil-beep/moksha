@@ -19,7 +19,6 @@ interface ChapterHeaderProps {
  * - Subtitle & aside: Manrope (#D8C5A5 Muted Champagne)
  */
 export function ChapterHeader({
-  index,
   kicker,
   title,
   subtitle,
@@ -29,12 +28,8 @@ export function ChapterHeader({
 }: ChapterHeaderProps) {
   if (align === 'center') {
     return (
-      <header className={`text-center max-w-3xl mx-auto ${className}`} data-reveal="up">
-        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
-          <span className="text-[#E8C98D] tabular-nums">{index}</span>
-          <span className="w-6 h-px bg-[#A98743]/70" aria-hidden="true" />
-          <span>{kicker}</span>
-        </div>
+      <header className={`text-center max-w-3xl mx-auto ${className}`}>
+        <p className="type-meta text-[#E8C98D] mb-4">{kicker}</p>
         <h2 className="type-section text-[#FFF0D6] text-balance">{title}</h2>
         {subtitle && (
           <p className="mt-4 type-body text-[#D8C5A5] max-w-2xl mx-auto">
@@ -47,12 +42,8 @@ export function ChapterHeader({
 
   if (align === 'left') {
     return (
-      <header className={`max-w-3xl ${className}`} data-reveal="up">
-        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
-          <span className="text-[#E8C98D] tabular-nums">{index}</span>
-          <span className="w-6 h-px bg-[#A98743]/70" aria-hidden="true" />
-          <span>{kicker}</span>
-        </div>
+      <header className={`max-w-3xl ${className}`}>
+        <p className="type-meta text-[#E8C98D] mb-4">{kicker}</p>
         <h2 className="type-section text-[#FFF0D6] text-balance">{title}</h2>
         {subtitle && (
           <p className="mt-3 type-meta text-[#D8C5A5]">{subtitle}</p>
@@ -67,11 +58,7 @@ export function ChapterHeader({
       data-reveal="up"
     >
       <div className="lg:col-span-7 xl:col-span-8">
-        <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
-          <span className="text-[#E8C98D] tabular-nums">{index}</span>
-          <span className="w-7 h-px bg-[#A98743]/70" aria-hidden="true" />
-          <span>{kicker}</span>
-        </div>
+        <p className="type-meta text-[#E8C98D] mb-4">{kicker}</p>
         <h2 className="type-section text-[#FFF0D6] text-balance">{title}</h2>
         {subtitle && (
           <p className="mt-3 type-body text-[#D8C5A5]">{subtitle}</p>

@@ -82,11 +82,8 @@ export const UniverseManifestoSection = forwardRef<
 
         {/* Scroll-Illuminated Editorial Manifesto */}
         <div id="manifesto-trigger" className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          <div className="lg:col-span-3 lg:sticky lg:top-28" data-reveal="up">
-            <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5]">
-              <span className="text-[#E8C98D]">02</span>
-              <span>Manifesto</span>
-            </div>
+          <div className="lg:col-span-3 lg:sticky lg:top-28">
+            <p className="type-meta text-[#E8C98D]">Manifesto</p>
           </div>
 
           <div className="lg:col-span-9">

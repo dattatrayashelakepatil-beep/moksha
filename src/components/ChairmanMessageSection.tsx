@@ -49,12 +49,9 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
                     <span className="type-meta text-[#E8C98D]">
                       NIT Agartala
                     </span>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <p className="type-subheading text-[#FFF0D6]">
                         BCC Chairman
-                      </p>
-                      <p className="type-meta text-[#D8C5A5]">
-                        Portrait Pending
                       </p>
                     </div>
                   </div>

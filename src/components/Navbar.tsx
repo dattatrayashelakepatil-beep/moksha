@@ -18,7 +18,6 @@ const DESKTOP_QUICK_LINKS: { id: SceneId; label: string }[] = [
   { id: 'arenas', label: 'Arenas' },
   { id: 'guests', label: 'Guests' },
   { id: 'partners', label: 'Partners' },
-  { id: 'legacy', label: 'Voices' },
 ]
 
 const ROLLING_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
@@ -75,7 +74,7 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
       onMouseLeave={() => setPaused(false)}
       data-rolling-logo="true"
       data-active-index={step.active}
-      className="relative inline-flex items-center h-10 md:h-12 min-w-[180px] overflow-hidden text-[#e6cc93] select-none"
+      className="relative inline-flex items-center h-10 md:h-12 min-w-[112px] sm:min-w-[180px] overflow-hidden text-[#e6cc93] select-none"
     >
       {/* Screen-reader accessible label */}
       <span className="sr-only">MOKSHA {roman}</span>
@@ -234,7 +233,7 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
           {/* Right: Single Sound Control (Sound ON/OFF + Master Volume) + Register CTA + Index Trigger */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div
-              className="moksha-control-shell h-8 gap-1.5 sm:gap-2 px-2 sm:px-2.5"
+              className={`moksha-control-shell h-12 ${soundEnabled ? 'gap-2 px-3' : 'w-12'}`}
               data-nav-audio-control="true"
               data-sound-state={soundEnabled ? 'on' : 'off'}
             >
@@ -243,26 +242,25 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
                 onClick={() => void soundEngine.toggle()}
                 aria-pressed={soundEnabled}
                 aria-label={soundEnabled ? 'Sound On — click to mute' : 'Sound Off — click to enable sound'}
-                className="inline-flex h-full items-center justify-center gap-1.5 text-[11px] font-medium tracking-[0.06em] uppercase text-[#EFE2CC] hover:text-[#E8C98D] transition-colors whitespace-nowrap shrink-0 cursor-pointer border-0 bg-transparent"
+                className="inline-flex h-full items-center justify-center text-[#EFE2CC] hover:text-[#E8C98D] transition-colors shrink-0 cursor-pointer border-0 bg-transparent"
               >
-                <span className="flex h-3 w-3.5 items-end justify-center gap-[2px]" aria-hidden="true">
+                <span className="flex h-3.5 w-4 items-end justify-center gap-[2px]" aria-hidden="true">
                   <span
                     className={`w-[2px] rounded-full transition-all duration-300 ${
-                      soundEnabled ? 'audio-bar-1 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
+                      soundEnabled ? 'audio-bar-1 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/55 h-[5px]'
                     }`}
                   />
                   <span
                     className={`w-[2px] rounded-full transition-all duration-300 ${
-                      soundEnabled ? 'audio-bar-2 bg-[#FFF0D6] h-full' : 'bg-[#D8C5A5]/50 h-[7px]'
+                      soundEnabled ? 'audio-bar-2 bg-[#FFF0D6] h-full' : 'bg-[#D8C5A5]/55 h-[8px]'
                     }`}
                   />
                   <span
                     className={`w-[2px] rounded-full transition-all duration-300 ${
-                      soundEnabled ? 'audio-bar-3 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/50 h-[4px]'
+                      soundEnabled ? 'audio-bar-3 bg-[#E8C98D] h-full' : 'bg-[#D8C5A5]/55 h-[5px]'
                     }`}
                   />
                 </span>
-                <span className="hidden sm:inline">{soundEnabled ? 'Sound On' : 'Sound Off'}</span>
               </button>
 
               {soundEnabled && (
@@ -289,7 +287,7 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
                   handleLink('excited')
                 }
               }}
-              className="px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
+              className="hidden min-[380px]:inline-flex px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
             >
               <span>Register</span>
               <ArrowUpRight className="w-3 h-3 shrink-0" />
@@ -299,7 +297,7 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
               variant="secondary"
               size="sm"
               onClick={() => setMenuOpen(true)}
-              className="w-8 sm:w-auto px-0 sm:px-3 shrink-0 whitespace-nowrap"
+              className="w-12 sm:w-auto px-0 sm:px-3 shrink-0 whitespace-nowrap"
               aria-label="Open full chapter index"
               aria-expanded={menuOpen}
             >

@@ -22,7 +22,6 @@ import {
 import { CulturalArenasSection } from './components/CulturalArenasSection'
 import { GuestsShowcaseSection } from './components/GuestsShowcaseSection'
 import { PartnersTickerSection } from './components/PartnersTickerSection'
-import { LegacyAndVoicesSection } from './components/LegacyAndVoicesSection'
 import {
   PhoenixRebirthSection,
   type PhoenixRebirthHandle,
@@ -32,7 +31,7 @@ import { ExcitedCtaSection } from './components/ExcitedCtaSection'
 import { FooterSection } from './components/FooterSection'
 import { AudioControl } from './components/AudioControl'
 import { CinematicLoader } from './components/CinematicLoader'
-import { ChapterRail, SectionDivider } from './components/ui/SectionPrimitives'
+import { SectionDivider } from './components/ui/SectionPrimitives'
 import { MokshaButton } from './components/ui/MokshaButton'
 import { soundEngine } from './engine/SoundEngine'
 import { DEFAULT_PHOENIX_CONFIG, loadPhoenixAssetConfig } from './config/phoenixConfig'
@@ -501,28 +500,7 @@ export function App() {
         })
       })
 
-      // 8. Editorial Section Reveals (subtle, purposeful motion, bidirectional-safe, respects reduced-motion)
-      if (!prefersReducedMotion) {
-        const revealEls = gsap.utils.toArray<HTMLElement>('[data-reveal]')
-        revealEls.forEach((el) => {
-          gsap.fromTo(
-            el,
-            { y: 22, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.85,
-              ease: 'power3.out',
-              clearProps: 'transform',
-              scrollTrigger: {
-                trigger: el,
-                start: 'top 86%',
-                toggleActions: 'play none none reverse',
-              },
-            }
-          )
-        })
-      }
+      // Section blocks remain immediately crisp without blanket fade-in animations
     })
 
     // Debounced ScrollTrigger + Lenis refresh on viewport resize & orientation change
@@ -682,9 +660,6 @@ export function App() {
             onNavigate={scrollToSection}
             onMenuOpenChange={handleNavMenuChange}
           />
-
-          {/* Desktop Right-Edge Editorial Chapter Progress Rail */}
-          <ChapterRail activeScene={activeScene} onNavigate={scrollToSection} />
         </div>
       )}
 
@@ -755,11 +730,7 @@ export function App() {
 
         <PartnersTickerSection festival={festival} />
 
-        <SectionDivider subtle />
-
-        <LegacyAndVoicesSection />
-
-        {/* Golden Feather Bridge 2: Performer Showcase & Legacy -> Festival Finale (The Phoenix Returns) */}
+        {/* Golden Feather Bridge 2: Performer Showcase -> Festival Finale (The Phoenix Returns) */}
         <div
           id="feather-bridge-2"
           data-feather-bridge="2"

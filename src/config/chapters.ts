@@ -13,8 +13,7 @@ export const CHAPTER_INDEX_ITEMS: ChapterIndexItem[] = [
   { id: 'arenas', roman: 'III', shortLabel: 'Arenas', fullLabel: 'Cultural Arenas' },
   { id: 'guests', roman: 'IV', shortLabel: 'Legacy', fullLabel: 'Guests & Stage Legacy' },
   { id: 'partners', roman: 'V', shortLabel: 'Partners', fullLabel: 'Our Partners' },
-  { id: 'legacy', roman: 'VI', shortLabel: 'Voices', fullLabel: 'Voices of Moksha' },
-  { id: 'rebirth', roman: 'VII', shortLabel: 'Rebirth', fullLabel: 'Phoenix Rebirth' },
-  { id: 'chairman', roman: 'VIII', shortLabel: 'Address', fullLabel: "Chairman's Message" },
-  { id: 'excited', roman: 'IX', shortLabel: 'Join', fullLabel: 'Moksha X Is Calling' },
+  { id: 'rebirth', roman: 'VI', shortLabel: 'Rebirth', fullLabel: 'Phoenix Rebirth' },
+  { id: 'chairman', roman: 'VII', shortLabel: 'Address', fullLabel: "Chairman's Message" },
+  { id: 'excited', roman: 'VIII', shortLabel: 'Join', fullLabel: 'Moksha X Is Calling' },
 ]

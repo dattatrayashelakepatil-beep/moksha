@@ -609,14 +609,6 @@ export function RisesFromAshesIntro({
           <p className="mt-3 font-sans text-xs tracking-[0.14em] uppercase text-[#e6cc93]/80">
             {openingCopy.hint}
           </p>
-
-          {/* Hairline Scroll / Swipe Progress Track */}
-          <div className="mt-5 w-48 sm:w-64 h-[2px] bg-[#e6cc93]/20 overflow-hidden">
-            <div
-              className="h-full bg-[#e6cc93] transition-[width] duration-150 ease-out"
-              style={{ width: `${Math.round(snapshot.scrollProgress * 100)}%` }}
-            />
-          </div>
         </div>
       )}
 

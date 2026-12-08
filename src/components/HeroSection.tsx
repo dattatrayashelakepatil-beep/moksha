@@ -47,7 +47,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
         {/* Editorial Festival Display Block — Cormorant Garamond + Manrope UI + IBM Plex Mono */}
         <div className="min-[1100px]:col-span-7 flex flex-col items-center text-center min-[1100px]:items-end min-[1100px]:text-right pb-3 min-[1100px]:pb-0">
           <p className="type-meta text-[#D8C5A5] mb-5 hero-stagger">
-            NIT Agartala · <span className="text-[#E8C98D]">{festival.edition.subtitle}</span>
+            NIT Agartala · <span className="text-[#E8C98D]">2026</span>
           </p>
 
           <h1 className="type-hero text-[#FFF0D6] whitespace-nowrap hero-stagger">
@@ -55,11 +55,11 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
           </h1>
 
           <p className="mt-5 sm:mt-6 type-subheading text-[#FFF0D6]/92 max-w-[34ch] text-balance hero-stagger font-normal">
-            A decade of culture. A new era <span className="font-editorial-italic text-gold">rises.</span>
+            A decade of culture.
           </p>
 
           {/* Primary Action + Secondary Link */}
-          <div className="mt-9 sm:mt-11 flex flex-wrap items-center justify-center min-[1100px]:justify-end gap-5 sm:gap-7 hero-stagger">
+          <div className="mt-9 sm:mt-11 w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center min-[1100px]:justify-end gap-4 sm:gap-7 hero-stagger">
             <MokshaButton
               variant="primary"
               size="lg"
@@ -67,7 +67,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
                 soundEngine.playUiCue('cta')
                 onExploreClick()
               }}
-              className="whitespace-nowrap"
+              className="w-full sm:w-auto whitespace-nowrap"
             >
               <span>Enter the Decade</span>
               <ArrowDown className="w-4 h-4 shrink-0" />
@@ -80,7 +80,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
                 soundEngine.playUiCue('cta')
                 onRegisterClick()
               }}
-              className="whitespace-nowrap"
+              className="w-full sm:w-auto whitespace-nowrap"
             >
               <span>Passes</span>
               <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" />

@@ -40,18 +40,12 @@ export class TunnelAndPortal {
     const pts = TUNNEL_WAYPOINTS.map(([x, y, z]) => new THREE.Vector3(x, y, z))
     this.curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5)
 
-    // 1. Curved monumental tunnel tube shell
-    const tubeGeo = new THREE.TubeGeometry(
-      this.curve,
-      isMobileQuality ? 56 : 84,
-      TUNNEL_CONSTANTS.tunnelRadius,
-      isMobileQuality ? 16 : 24,
-      false
-    )
-    this.geometries.push(tubeGeo)
-
+    // 1. Boundless 3-Layer Additive Fire Wormhole (NO opaque cylinder walls or hard tube boundary)
     this.tunnelShellMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
         uUnlocked: { value: 0 },
@@ -70,28 +64,74 @@ export class TunnelAndPortal {
         uniform float uProgress;
         varying vec2 vUv;
 
-        void main() {
-          float ribs = smoothstep(0.74, 0.96, abs(sin(vUv.x * 110.0)));
-          float flow = 0.5 + 0.5 * sin(vUv.x * 38.0 - uTime * 3.4 + sin(vUv.y * 12.566));
-          vec3 darkStone = vec3(0.04, 0.032, 0.028);
-          vec3 goldVein = vec3(0.95, 0.66, 0.24);
-          vec3 portalBloom = vec3(1.0, 0.86, 0.52);
+        float hash11(float n) {
+          return fract(sin(n * 127.1) * 43758.5453);
+        }
 
-          float farGlow = pow(smoothstep(0.42, 1.0, vUv.x), 2.1) * uUnlocked;
-          vec3 col = darkStone;
-          col += goldVein * ribs * (0.04 + uUnlocked * 0.24 + uProgress * 0.35);
-          col += goldVein * flow * 0.14 * uUnlocked * (0.35 + vUv.x * 0.65);
-          col += portalBloom * farGlow * (0.45 + uProgress * 0.7);
-          gl_FragColor = vec4(col, 1.0);
+        void main() {
+          float ang = vUv.y * 6.2831853;
+          float speedBoost = 3.2 + uProgress * 9.0;
+
+          // Dense packed light-streak grid (acts like a solid tunnel of rushing lights, zero static wall)
+          float sA = pow(0.5 + 0.5 * sin(ang * 140.0 + sin(vUv.x * 18.0) * 0.25), 2.2) *
+                     smoothstep(0.18, 0.92, fract(vUv.x * 7.0 - uTime * speedBoost * 0.72 + hash11(floor(vUv.y * 140.0))));
+          float sB = pow(0.5 + 0.5 * sin(ang * 260.0 + 1.7), 2.8) *
+                     smoothstep(0.28, 0.96, fract(vUv.x * 12.0 - uTime * speedBoost * 1.25 + hash11(floor(vUv.y * 260.0))));
+          float sC = pow(0.5 + 0.5 * sin(ang * 380.0 + 3.1), 3.4) *
+                     smoothstep(0.42, 0.98, fract(vUv.x * 18.0 - uTime * speedBoost * 1.85 + hash11(floor(vUv.y * 380.0))));
+
+          // Continuous moving light-wash base (keeps path boundary solid & readable while still flowing dynamically)
+          float plasmaFlow = 0.55 + 0.45 * sin(vUv.x * 26.0 - uTime * speedBoost * 1.1 + sin(ang * 6.0) * 0.6);
+          float baseVeil = (0.24 + 0.22 * plasmaFlow) * (0.2 + uUnlocked * 0.8 + uProgress * 0.5);
+
+          vec3 colCrimson   = vec3(0.478, 0.059, 0.059); // #7a0f0f
+          vec3 colOrange    = vec3(1.000, 0.353, 0.039); // #ff5a0a
+          vec3 colGold      = vec3(1.000, 0.714, 0.153); // #ffb627
+          vec3 colWhiteGold = vec3(1.000, 0.953, 0.816); // #fff3d0
+
+          float streakEnergy = (sA * 0.75 + sB * 1.05 + sC * 1.25) * (0.28 + uUnlocked * 0.72 + uProgress * 0.75);
+          float totalLight = baseVeil + streakEnergy;
+
+          // Fire palette cooling from bright white-gold destination outward toward crimson entry
+          float cool = clamp(1.0 - vUv.x, 0.0, 1.0);
+          vec3 col = mix(colWhiteGold, colGold, smoothstep(0.0, 0.34, cool));
+          col = mix(col, colOrange, smoothstep(0.24, 0.68, cool));
+          col = mix(col, colCrimson, smoothstep(0.60, 1.0, cool));
+
+          float endFade = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.93, vUv.x);
+          float farBeacon = pow(smoothstep(0.50, 1.0, vUv.x), 2.2) * uUnlocked;
+          vec3 finalCol = col * totalLight * endFade;
+          finalCol += mix(colGold, colWhiteGold, farBeacon) * farBeacon * (0.45 + uProgress * 0.65) * endFade;
+
+          float alpha = clamp((totalLight * 0.78 + farBeacon * 0.45) * endFade, 0.0, 0.96);
+          if (alpha < 0.005) discard;
+          gl_FragColor = vec4(finalCol, alpha);
         }
       `,
     })
     this.materials.push(this.tunnelShellMat)
 
-    const shellMesh = new THREE.Mesh(tubeGeo, this.tunnelShellMat)
-    this.group.add(shellMesh)
+    // 3 tightly-nested additive wormhole shells along the actual corridor (dense light wall, no floor clipping)
+    const wormholeRadii = [
+      TUNNEL_CONSTANTS.tunnelRadius * 0.96,
+      TUNNEL_CONSTANTS.tunnelRadius * 1.08,
+      TUNNEL_CONSTANTS.tunnelRadius * 1.22,
+    ]
+    for (const r of wormholeRadii) {
+      const layerGeo = new THREE.TubeGeometry(
+        this.curve,
+        isMobileQuality ? 40 : 64,
+        r,
+        isMobileQuality ? 14 : 20,
+        false
+      )
+      this.geometries.push(layerGeo)
+      const layerMesh = new THREE.Mesh(layerGeo, this.tunnelShellMat)
+      layerMesh.renderOrder = 3
+      this.group.add(layerMesh)
+    }
 
-    // 2. Sculpted structural ribs along the curved tunnel
+    // 2. Entrance Stone Checkpoint Gateway at Tunnel Mouth only (no internal tunnel ribs/rings)
     const ribMat = new THREE.MeshStandardMaterial({
       color: '#1b1511',
       roughness: 0.78,
@@ -113,25 +153,18 @@ export class TunnelAndPortal {
     })
     this.materials.push(ribMat, this.entranceArchMat, this.kintsugiMat)
 
-    const ribGeo = new THREE.TorusGeometry(TUNNEL_CONSTANTS.tunnelRadius + 0.25, 0.55, 10, 28)
-    const entranceRingGeo = new THREE.TorusGeometry(TUNNEL_CONSTANTS.tunnelRadius + 1.0, 1.15, 12, 36)
-    this.geometries.push(ribGeo, entranceRingGeo)
+    const entranceRingGeo = new THREE.TorusGeometry(TUNNEL_CONSTANTS.tunnelRadius + 1.0, 1.05, 10, 32)
+    this.geometries.push(entranceRingGeo)
 
-    const ribCount = isMobileQuality ? 12 : 18
     const up = new THREE.Vector3(0, 1, 0)
     const lookTarget = new THREE.Vector3()
-    for (let i = 0; i < ribCount; i++) {
-      const t = i / (ribCount - 1)
-      const pt = this.curve.getPointAt(t)
-      const tan = this.curve.getTangentAt(t)
-      const mat = i === 0 || i === ribCount - 1 ? this.entranceArchMat : ribMat
-      const geo = i === 0 ? entranceRingGeo : ribGeo
-      const rib = new THREE.Mesh(geo, mat)
-      rib.position.copy(pt)
-      lookTarget.copy(pt).add(tan)
-      rib.lookAt(lookTarget)
-      this.group.add(rib)
-    }
+    const mouthPt = this.curve.getPointAt(0)
+    const mouthTan = this.curve.getTangentAt(0)
+    const mouthRing = new THREE.Mesh(entranceRingGeo, this.entranceArchMat)
+    mouthRing.position.copy(mouthPt)
+    lookTarget.copy(mouthPt).add(mouthTan)
+    mouthRing.lookAt(lookTarget)
+    this.group.add(mouthRing)
 
     // 3. Decorative Checkpoint Gateway at Tunnel Mouth (z = -72):
     // Broken stone arch repaired with gold kintsugi seams, 6 crystal sockets, & 2 flame braziers
@@ -425,7 +458,7 @@ export class TunnelAndPortal {
     this.group.add(this.entranceLight)
 
     // 6. Streaming energy particles along tunnel spline (visible once unlocked)
-    const streamCount = isMobileQuality ? 180 : 420
+    const streamCount = isMobileQuality ? 300 : 680
     const streamGeo = new THREE.BufferGeometry()
     const sPos = new Float32Array(streamCount * 3)
     const sParams = new Float32Array(streamCount * 3)
@@ -438,7 +471,8 @@ export class TunnelAndPortal {
       rightVec.crossVectors(tan, up).normalize()
       binormVec.crossVectors(rightVec, tan).normalize()
       const ang = i * 2.39996
-      const rad = 2.8 + (i % 9) * 0.72
+      // Hug closely around the true tunnel corridor radius so the path ahead is unmistakable
+      const rad = TUNNEL_CONSTANTS.tunnelRadius * (0.86 + ((i * 37) % 100) / 100 * 0.34)
       sPos[i * 3] = pt.x + (rightVec.x * Math.cos(ang) + binormVec.x * Math.sin(ang)) * rad
       sPos[i * 3 + 1] = pt.y + (rightVec.y * Math.cos(ang) + binormVec.y * Math.sin(ang)) * rad
       sPos[i * 3 + 2] = pt.z + (rightVec.z * Math.cos(ang) + binormVec.z * Math.sin(ang)) * rad
@@ -466,24 +500,38 @@ export class TunnelAndPortal {
         uniform float uUnlocked;
         uniform float uPixelRatio;
         varying float vAlpha;
+        varying float vHeat;
         void main() {
           vec3 p = position;
-          p.y += sin(uTime * 1.8 + aParam.x * 16.0) * 0.35;
+          // Continuous wormhole stream drifting forward along the passage + gentle orbital twist
+          float flowZ = fract(aParam.x + uTime * (0.18 + aParam.z * 0.24)) - aParam.x;
+          p.z -= flowZ * 28.0;
+          p.x += sin(uTime * 1.4 * aParam.z + aParam.x * 18.0) * 0.65;
+          p.y += cos(uTime * 1.2 * aParam.z + aParam.y * 14.0) * 0.55;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          float sz = (14.0 + aParam.y * 12.0) * uUnlocked;
-          gl_PointSize = clamp((sz * uPixelRatio) / max(-mv.z, 1.0), 0.0, 9.0);
-          vAlpha = (0.35 + 0.55 * aParam.x) * uUnlocked;
+          float sz = (14.0 + aParam.y * 16.0) * uUnlocked;
+          gl_PointSize = clamp((sz * uPixelRatio) / max(-mv.z, 1.0), 0.0, 11.0);
+          vAlpha = (0.35 + 0.65 * aParam.x) * uUnlocked;
+          vHeat = aParam.y;
         }
       `,
       fragmentShader: /* glsl */ `
         varying float vAlpha;
+        varying float vHeat;
         void main() {
           if (vAlpha <= 0.01) discard;
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
-          float soft = smoothstep(0.5, 0.06, d);
-          gl_FragColor = vec4(1.0, 0.82, 0.45, soft * vAlpha);
+          float soft = pow(smoothstep(0.5, 0.04, d), 1.6);
+          vec3 crimson = vec3(0.478, 0.059, 0.059);
+          vec3 orange  = vec3(1.000, 0.353, 0.039);
+          vec3 gold    = vec3(1.000, 0.714, 0.153);
+          vec3 whiteG  = vec3(1.000, 0.953, 0.816);
+          vec3 col = mix(crimson, orange, smoothstep(0.0, 0.4, vHeat));
+          col = mix(col, gold, smoothstep(0.35, 0.78, vHeat));
+          col = mix(col, whiteG, smoothstep(0.76, 1.0, vHeat));
+          gl_FragColor = vec4(col, soft * vAlpha);
         }
       `,
     })
@@ -521,13 +569,15 @@ export class TunnelAndPortal {
           float r = length(p);
           if (r > 1.0) discard;
           float ang = atan(p.y, p.x);
-          float swirl = 0.5 + 0.5 * sin(ang * 5.0 - uTime * 3.2 + r * 9.0);
-          float core = smoothstep(0.98, 0.06, r);
-          float ring = smoothstep(0.14, 0.0, abs(r - 0.76)) * 0.85;
-          vec3 innerGold = vec3(1.0, 0.95, 0.78);
-          vec3 outerAmber = vec3(0.98, 0.62, 0.16);
-          vec3 col = mix(outerAmber, innerGold, clamp(core * 0.85 + swirl * 0.25, 0.0, 1.0));
-          float alpha = clamp((core * 0.82 + ring + swirl * 0.18) * uIntensity, 0.0, 1.0);
+          float rays = 0.5 + 0.5 * sin(ang * 14.0 - uTime * 2.4 + r * 4.0);
+          float core = exp(-r * r * 5.2);
+          float softOuter = pow(smoothstep(1.0, 0.08, r), 2.1);
+          vec3 innerWhiteGold = vec3(1.0, 0.953, 0.816); // #fff3d0
+          vec3 midGold = vec3(1.0, 0.714, 0.153);        // #ffb627
+          vec3 outerOrange = vec3(1.0, 0.353, 0.039);    // #ff5a0a
+          vec3 col = mix(outerOrange, midGold, clamp(softOuter + rays * 0.2, 0.0, 1.0));
+          col = mix(col, innerWhiteGold, clamp(core * 1.15, 0.0, 1.0));
+          float alpha = clamp((core * 0.92 + softOuter * 0.42 + rays * softOuter * 0.18) * uIntensity, 0.0, 1.0);
           gl_FragColor = vec4(col, alpha);
         }
       `,

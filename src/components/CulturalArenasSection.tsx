@@ -24,10 +24,7 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
           {/* Sticky Left Editorial Anchor */}
           <div className="lg:col-span-4 lg:sticky lg:top-28 space-y-8" data-reveal="up">
             <div>
-              <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-4">
-                <span className="text-[#E8C98D] tabular-nums">03</span>
-                <span>Cultural Arenas</span>
-              </div>
+              <p className="type-meta text-[#E8C98D] mb-4">Cultural Arenas</p>
               <h2 className="type-section text-[#FFF0D6] text-balance">
                 Six stages of <span className="text-gold">sound &amp; art.</span>
               </h2>
@@ -103,7 +100,7 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
                   {isActive && (
                     <div className="px-2 sm:px-4 pb-5 sm:pb-6 sm:pl-[calc(8.333%+1.75rem)] flex flex-wrap items-center justify-between gap-3 pt-3.5 mx-2 sm:mx-4">
                       <p className="type-meta text-[#D8C5A5]">
-                        NIT Agartala · Schedule TBA
+                        Schedule TBA
                       </p>
                       {onRegisterClick && (
                         <MokshaButton

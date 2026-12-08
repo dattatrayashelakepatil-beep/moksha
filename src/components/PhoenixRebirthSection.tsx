@@ -46,8 +46,7 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
         {/* Top-pinned minimalist cinema title card — leaves center 72%+ open for the soaring 3D Phoenix */}
         <div className="sticky top-20 sm:top-24 z-10 max-w-3xl mx-auto w-full text-center pointer-events-none">
           <div className="inline-flex items-center gap-3 type-meta text-[#D8C5A5] mb-3 tabular-nums">
-            <span className="text-[#E8C98D] font-semibold">07</span>
-            <span>Rebirth</span>
+            <span className="text-[#E8C98D]">Rebirth</span>
             <span className="text-[#A98743]/65">·</span>
             <span ref={pctRef} className="text-[#FFF0D6] font-semibold">
               0%

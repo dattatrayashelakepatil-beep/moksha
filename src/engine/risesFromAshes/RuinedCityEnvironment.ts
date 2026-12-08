@@ -1140,7 +1140,7 @@ export class RuinedCityEnvironment {
       if (this.disposed) return
 
       const root = gltf.scene
-      root.scale.set(1.35, 0.36, 1.35)
+      root.scale.set(2.45, 0.36, 2.45)
       root.position.set(0, 0.02, 0)
 
       root.traverse((child) => {
@@ -1167,8 +1167,8 @@ export class RuinedCityEnvironment {
         }
       })
 
-      // Lower procedural ember horizon plane slightly so far-distance edge fades cleanly with zero z-fighting
-      this.groundMesh.position.y = -0.75
+      // Keep procedural ember-fissure ground tucked slightly underneath so far-distance horizon stays seamless
+      this.groundMesh.position.y = -0.35
       this.group.add(root)
     } catch (err) {
       dracoLoader.dispose()

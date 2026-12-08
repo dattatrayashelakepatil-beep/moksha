@@ -261,17 +261,17 @@
 .editorial-surface,
 .cosmic-card {
   position: relative;
-  background-color: rgba(21, 16, 12, 0.72);
-  border: 1px solid rgba(169, 135, 67, 0.30);
-  transition:
-    border-color 0.18s var(--ease-editorial),
-    background-color 0.18s var(--ease-editorial);
+  border-radius: 6px;
+  background-color: #15100c;
+  border: 1px solid rgba(255, 240, 214, 0.08);
+  transition: background-color 150ms ease;
 }
 
-.editorial-surface:hover,
-.cosmic-card:hover {
-  border-color: rgba(255, 193, 90, 0.54);
-  background-color: rgba(38, 20, 12, 0.66);
+@media (hover: hover) and (pointer: fine) {
+  .editorial-surface:hover,
+  .cosmic-card:hover {
+    background-color: #1d150f;
+  }
 }
 
 /* Restrained Antique Gold horizontal hairline dividers */
@@ -293,11 +293,10 @@
 }
 
 /* ============================================================
-   REFINED PRECISION BUTTON SYSTEM (MOKSHA PALETTE)
-   Slim proportions, subtle 1px dimensional depth, champagne-gold primary,
-   dark charcoal secondary, minimal corner rounding, zero heavy glows or
-   repetitive golden outlines. Invisible touch-area expansion maintains
-   44-48px tap comfort on mobile without inflating visible button bulk.
+   TACTILE 3D KEYCAP BUTTON SYSTEM (MOKSHA PALETTE)
+   Solid face, 5px darker bottom edge, soft small shadow, zero glow/gloss/gradients.
+   6px corner radius, >=48px tap targets, touch-action: manipulation.
+   80ms press / 150ms release, hover-only lift on pointer devices.
    ============================================================ */
 
 @layer components {
@@ -309,332 +308,205 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
+  min-height: 48px;
+  max-width: 100%;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  background-color: #d9b36b;
-  background-image: linear-gradient(180deg, #e7c888 0%, #d4ac61 100%);
-  color: #090705;
-  font-family: 'Manrope', system-ui, sans-serif;
+  background-color: #e8c98d;
+  color: #080604;
+  font-family: var(--font-sans);
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.1;
   box-shadow:
-    inset 0 1px 0 rgba(255, 249, 236, 0.44),
-    0 1px 0 rgba(78, 52, 16, 0.72),
-    0 2px 6px rgba(0, 0, 0, 0.34);
+    0 5px 0 #9e7c3e,
+    0 7px 12px rgba(0, 0, 0, 0.34);
   transform: translate3d(0, 0, 0);
-  transition:
-    transform 0.14s var(--ease-editorial),
-    box-shadow 0.14s var(--ease-editorial),
-    background-image 0.14s var(--ease-editorial),
-    color 0.14s var(--ease-editorial);
+  transition-property: transform, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .moksha-btn-primary svg,
 .btn-primary-gold svg,
 .btn-primary-orange svg,
 .cosmic-pill svg {
-  color: #090705;
+  color: #080604;
 }
 
-.moksha-btn-primary:hover,
-.btn-primary-gold:hover,
-.btn-primary-orange:hover,
-.cosmic-pill:hover {
-  background-image: linear-gradient(180deg, #f0d49a 0%, #deb86f 100%);
-  color: #090705;
-  transform: translate3d(0, -0.5px, 0);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 251, 242, 0.56),
-    0 1.5px 0 rgba(78, 52, 16, 0.72),
-    0 4px 10px rgba(0, 0, 0, 0.4);
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-primary:hover:not(:disabled):not([aria-busy='true']),
+  .btn-primary-gold:hover:not(:disabled):not([aria-busy='true']),
+  .btn-primary-orange:hover:not(:disabled):not([aria-busy='true']),
+  .cosmic-pill:hover:not(:disabled):not([aria-busy='true']) {
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 7px 0 #9e7c3e,
+      0 10px 16px rgba(0, 0, 0, 0.38);
+  }
 }
 
-.moksha-btn-primary:active,
-.btn-primary-gold:active,
-.btn-primary-orange:active,
-.cosmic-pill:active {
-  background-image: linear-gradient(180deg, #cca358 0%, #bf9448 100%);
-  color: #090705;
-  transform: translate3d(0, 1px, 0);
+.moksha-btn-primary:active:not(:disabled):not([aria-busy='true']),
+.btn-primary-gold:active:not(:disabled):not([aria-busy='true']),
+.btn-primary-orange:active:not(:disabled):not([aria-busy='true']),
+.cosmic-pill:active:not(:disabled):not([aria-busy='true']) {
+  transform: translate3d(0, 4px, 0);
+  transition-duration: 80ms;
   box-shadow:
-    inset 0 1px 2px rgba(42, 24, 6, 0.3),
-    0 1px 2px rgba(0, 0, 0, 0.32);
+    0 1px 0 #9e7c3e,
+    0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
 .moksha-btn-primary:focus-visible,
 .btn-primary-gold:focus-visible,
 .btn-primary-orange:focus-visible,
 .cosmic-pill:focus-visible {
-  outline: 1.5px solid #fff0d6;
-  outline-offset: 2px;
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
 }
 
 .moksha-btn-primary:disabled,
-.btn-primary-gold:disabled {
-  opacity: 0.45;
+.btn-primary-gold:disabled,
+.moksha-btn-primary[aria-busy='true'] {
+  opacity: 0.48;
   cursor: not-allowed;
-  transform: none;
+  transform: translate3d(0, 0, 0);
 }
 
-/* Secondary Button: Compact dark charcoal plate with subtle 1px dimensional depth */
+/* Secondary & Utility Tactile 3D Button: Solid dark charcoal face + 5px obsidian edge */
 .moksha-btn-secondary,
 .btn-secondary-editorial,
-.btn-ivory-secondary {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  border: 0;
-  border-radius: 2px;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  background-color: #171310;
-  background-image: linear-gradient(180deg, #1f1a15 0%, #14100d 100%);
-  color: #efe2cc;
-  font-family: 'Manrope', system-ui, sans-serif;
-  font-weight: 500;
-  line-height: 1;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.09),
-    0 1px 0 rgba(0, 0, 0, 0.88),
-    0 2px 5px rgba(0, 0, 0, 0.32);
-  transform: translate3d(0, 0, 0);
-  transition:
-    transform 0.14s var(--ease-editorial),
-    box-shadow 0.14s var(--ease-editorial),
-    background-image 0.14s var(--ease-editorial),
-    color 0.14s var(--ease-editorial);
-}
-
-.moksha-btn-secondary:hover,
-.btn-secondary-editorial:hover,
-.btn-ivory-secondary:hover {
-  background-image: linear-gradient(180deg, #29221c 0%, #1c1712 100%);
-  color: #fff5e4;
-  transform: translate3d(0, -0.5px, 0);
-  box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.18),
-    0 1.5px 0 rgba(0, 0, 0, 0.88),
-    0 4px 10px rgba(0, 0, 0, 0.38);
-}
-
-.moksha-btn-secondary:active,
-.btn-secondary-editorial:active,
-.btn-ivory-secondary:active {
-  background-image: linear-gradient(180deg, #120e0b 0%, #17120e 100%);
-  color: #e8c98d;
-  transform: translate3d(0, 1px, 0);
-  box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.55),
-    0 1px 2px rgba(0, 0, 0, 0.3);
-}
-
-.moksha-btn-secondary.is-active,
-.btn-secondary-editorial.is-active {
-  background-image: linear-gradient(180deg, #2d2015 0%, #20160f 100%);
-  color: #fff0d6;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.14),
-    0 1px 0 rgba(0, 0, 0, 0.88),
-    0 2px 6px rgba(0, 0, 0, 0.34);
-}
-
-.moksha-btn-secondary:focus-visible,
-.btn-secondary-editorial:focus-visible,
-.btn-ivory-secondary:focus-visible {
-  outline: 1.5px solid #fff0d6;
-  outline-offset: 2px;
-}
-
-.moksha-btn-secondary:disabled,
-.btn-secondary-editorial:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  transform: none;
-}
-
-/* Precision Compact Icon Button */
-.moksha-btn-icon {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 2px;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  background-color: #171310;
-  background-image: linear-gradient(180deg, #1f1a15 0%, #14100d 100%);
-  color: #efe2cc;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.09),
-    0 1px 0 rgba(0, 0, 0, 0.88),
-    0 2px 5px rgba(0, 0, 0, 0.32);
-  transform: translate3d(0, 0, 0);
-  transition:
-    transform 0.14s var(--ease-editorial),
-    box-shadow 0.14s var(--ease-editorial),
-    background-image 0.14s var(--ease-editorial),
-    color 0.14s var(--ease-editorial);
-}
-
-.moksha-btn-icon:hover {
-  background-image: linear-gradient(180deg, #2a221c 0%, #1d1713 100%);
-  color: #e8c98d;
-  transform: translate3d(0, -0.5px, 0);
-  box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.18),
-    0 1.5px 0 rgba(0, 0, 0, 0.88),
-    0 4px 10px rgba(0, 0, 0, 0.38);
-}
-
-.moksha-btn-icon:active {
-  background-image: linear-gradient(180deg, #120e0b 0%, #17120e 100%);
-  color: #e8c98d;
-  transform: translate3d(0, 1px, 0);
-  box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.55),
-    0 1px 2px rgba(0, 0, 0, 0.3);
-}
-
-.moksha-btn-icon.is-active {
-  background-image: linear-gradient(180deg, #2b2016 0%, #1d150f 100%);
-  color: #e8c98d;
-  box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.22),
-    inset 0 -1.5px 0 #d4a75a,
-    0 1px 0 rgba(0, 0, 0, 0.88),
-    0 2px 6px rgba(0, 0, 0, 0.34);
-}
-
-.moksha-btn-icon:focus-visible {
-  outline: 1.5px solid #fff0d6;
-  outline-offset: 2px;
-}
-
-.moksha-btn-icon:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
-  transform: none;
-}
-
-/* Slim charcoal utility shell (single Sound control) */
+.btn-ivory-secondary,
+.moksha-btn-icon,
 .moksha-control-shell {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  max-width: 100%;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  background-image: linear-gradient(180deg, #1e1915 0%, #130f0c 100%);
-  color: #efe2cc;
+  background-color: #211a14;
+  color: #fff0d6;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1.1;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.09),
-    0 1px 0 rgba(0, 0, 0, 0.88),
-    0 2px 5px rgba(0, 0, 0, 0.3);
+    0 5px 0 #0d0907,
+    0 7px 12px rgba(0, 0, 0, 0.42);
   transform: translate3d(0, 0, 0);
-  transition:
-    transform 0.14s var(--ease-editorial),
-    box-shadow 0.14s var(--ease-editorial),
-    background-image 0.14s var(--ease-editorial),
-    color 0.14s var(--ease-editorial);
+  transition-property: transform, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.moksha-control-shell:hover {
-  background-image: linear-gradient(180deg, #28211b 0%, #1b1612 100%);
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-secondary:hover:not(:disabled):not([aria-busy='true']),
+  .btn-secondary-editorial:hover:not(:disabled):not([aria-busy='true']),
+  .btn-ivory-secondary:hover:not(:disabled):not([aria-busy='true']),
+  .moksha-btn-icon:hover:not(:disabled):not([aria-busy='true']),
+  .moksha-control-shell:hover:not(:disabled):not([aria-busy='true']) {
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 7px 0 #0d0907,
+      0 10px 16px rgba(0, 0, 0, 0.48);
+  }
+}
+
+.moksha-btn-secondary:active:not(:disabled):not([aria-busy='true']),
+.btn-secondary-editorial:active:not(:disabled):not([aria-busy='true']),
+.btn-ivory-secondary:active:not(:disabled):not([aria-busy='true']),
+.moksha-btn-icon:active:not(:disabled):not([aria-busy='true']),
+.moksha-control-shell:active:not(:disabled):not([aria-busy='true']) {
+  transform: translate3d(0, 4px, 0);
+  transition-duration: 80ms;
+  box-shadow:
+    0 1px 0 #0d0907,
+    0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.moksha-btn-secondary.is-active,
+.btn-secondary-editorial.is-active,
+.moksha-btn-icon.is-active {
+  background-color: #2f2319;
   color: #e8c98d;
-  transform: translate3d(0, -0.5px, 0);
-  box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.16),
-    0 1.5px 0 rgba(0, 0, 0, 0.88),
-    0 4px 10px rgba(0, 0, 0, 0.36);
 }
 
-.moksha-control-shell:active {
-  transform: translate3d(0, 1px, 0);
-  box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.52),
-    0 1px 2px rgba(0, 0, 0, 0.28);
-}
-
+.moksha-btn-secondary:focus-visible,
+.btn-secondary-editorial:focus-visible,
+.btn-ivory-secondary:focus-visible,
+.moksha-btn-icon:focus-visible,
 .moksha-control-shell:focus-visible {
-  outline: 1.5px solid #fff0d6;
-  outline-offset: 2px;
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
 }
 
-/* Editorial Text Link — Minimal clean typography, subtle animated hairline underline */
+.moksha-btn-secondary:disabled,
+.btn-secondary-editorial:disabled,
+.moksha-btn-icon:disabled,
+.moksha-btn-secondary[aria-busy='true'] {
+  opacity: 0.46;
+  cursor: not-allowed;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Editorial Text Link — Clean inline trigger */
 .moksha-btn-text,
 .link-editorial {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
+  min-height: 48px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   cursor: pointer;
+  touch-action: manipulation;
   color: #d8c5a5;
-  font-family: 'Manrope', system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 500;
-  transition: color 0.16s ease;
+  transition: color 150ms ease;
 }
 
-.moksha-btn-text::after,
-.link-editorial::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 1px;
-  height: 1px;
-  background-color: #d4ac61;
-  transform: scaleX(0.24);
-  transform-origin: left;
-  transition: transform 0.22s var(--ease-editorial), opacity 0.2s ease;
-  opacity: 0.65;
-}
-
-.moksha-btn-text:hover,
-.link-editorial:hover {
-  color: #fff0d6;
-}
-
-.moksha-btn-text:hover::after,
-.link-editorial:hover::after {
-  transform: scaleX(1);
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-text:hover,
+  .link-editorial:hover {
+    color: #fff0d6;
+  }
 }
 
 .moksha-btn-text:focus-visible,
 .link-editorial:focus-visible {
-  outline: 1.5px solid #fff0d6;
+  outline: 2px solid #fff0d6;
   outline-offset: 3px;
-  border-radius: 2px;
 }
 
-/* Invisible touch hit-area expansion on mobile/coarse pointers (~44-48px target without visible bulk) */
-@media (pointer: coarse), (max-width: 767px) {
-  .moksha-btn-primary::before,
-  .moksha-btn-secondary::before,
-  .moksha-btn-icon::before,
-  .moksha-control-shell::before,
-  .moksha-btn-text::before,
-  .legacy-index-item::before {
-    content: '';
-    position: absolute;
-    inset: -6px -4px;
-    min-height: 44px;
-    min-width: 44px;
-    pointer-events: auto;
+@media (prefers-reduced-motion: reduce) {
+  .moksha-btn-primary,
+  .btn-primary-gold,
+  .btn-primary-orange,
+  .cosmic-pill,
+  .moksha-btn-secondary,
+  .btn-secondary-editorial,
+  .btn-ivory-secondary,
+  .moksha-btn-icon,
+  .moksha-control-shell,
+  .moksha-btn-text,
+  .link-editorial {
+    transition-duration: 0ms !important;
+    transform: none !important;
   }
 }
 
@@ -684,51 +556,55 @@
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
+  min-height: 48px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   cursor: pointer;
-  background-image: linear-gradient(180deg, #1b1612 0%, #130f0c 100%);
+  touch-action: manipulation;
+  background-color: #1c1612;
   color: #c8b698;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.07),
-    0 1px 0 rgba(0, 0, 0, 0.86),
-    0 2px 5px rgba(0, 0, 0, 0.28);
-  transition:
-    transform 0.14s var(--ease-editorial),
-    box-shadow 0.14s var(--ease-editorial),
-    background-image 0.14s var(--ease-editorial),
-    color 0.14s var(--ease-editorial);
+    0 5px 0 #0d0907,
+    0 7px 12px rgba(0, 0, 0, 0.38);
+  transform: translate3d(0, 0, 0);
+  transition-property: transform, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.legacy-index-item:hover {
-  background-image: linear-gradient(180deg, #251e18 0%, #1a1410 100%);
-  color: #fff0d6;
-  transform: translate3d(0, -0.5px, 0);
-  box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.15),
-    0 1.5px 0 rgba(0, 0, 0, 0.88),
-    0 4px 10px rgba(0, 0, 0, 0.36);
+@media (hover: hover) and (pointer: fine) {
+  .legacy-index-item:hover {
+    color: #fff0d6;
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 7px 0 #0d0907,
+      0 10px 16px rgba(0, 0, 0, 0.44);
+  }
 }
 
 .legacy-index-item:active {
-  transform: translate3d(0, 1px, 0);
+  transform: translate3d(0, 4px, 0);
+  transition-duration: 80ms;
   box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.55),
-    0 1px 2px rgba(0, 0, 0, 0.28);
+    0 1px 0 #0d0907,
+    0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
 .legacy-index-item.is-selected {
-  background-image: linear-gradient(180deg, #2b1f15 0%, #1e150e 100%);
+  background-color: #2b1f15;
   color: #fff0d6;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.14),
-    0 1px 0 rgba(0, 0, 0, 0.88),
-    0 3px 8px rgba(0, 0, 0, 0.36);
 }
 
 .legacy-index-item:focus-visible {
-  outline: 1.5px solid #fff0d6;
-  outline-offset: 2px;
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legacy-index-item {
+    transition-duration: 0ms !important;
+    transform: none !important;
+  }
 }
 }
 

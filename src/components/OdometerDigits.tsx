@@ -112,10 +112,7 @@ export const EditionDateOdometer = forwardRef<EditionDateOdometerHandle, Edition
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
           {/* Left: Scroll-Controlled Edition Counter -> X */}
           <div className="lg:col-span-6 flex flex-col gap-3">
-            <div className="flex items-center gap-3 type-meta text-[#D8C5A5]">
-              <span className="text-[#E8C98D]">01</span>
-              <span>Edition</span>
-            </div>
+            <p className="type-meta text-[#E8C98D]">Edition</p>
 
             <div className="flex items-baseline gap-3 sm:gap-5 flex-wrap pt-1">
               <div className="type-major text-[#FFF0D6] flex items-center">
@@ -150,7 +147,7 @@ export const EditionDateOdometer = forwardRef<EditionDateOdometerHandle, Edition
             <div className="flex flex-wrap items-center justify-between gap-2 type-meta">
               <span className="text-[#D8C5A5]">Festival Dates</span>
               <span className="text-[#E8C98D]">
-                {isConfirmed ? 'Confirmed' : 'To Be Announced'}
+                {isConfirmed ? 'Confirmed' : 'TBA'}
               </span>
             </div>
 

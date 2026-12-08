@@ -830,8 +830,8 @@ export class PhoenixEngine {
       this.fireEffects.setEnabled(false)
     }
 
-    // Scene 5 & 6 Fiery Energy Tunnel (zero draw-call cost outside intro passage)
-    this.portalTunnel = new PhoenixPortalTunnel()
+    // Scene 5 & 6 Warp-Speed Fire Tunnel (zero draw-call cost outside intro passage)
+    this.portalTunnel = new PhoenixPortalTunnel(this.isMobile, this.prefersReducedMotion)
     this.portalTunnel.setAspect(this.camera.aspect)
     this.scene.add(this.portalTunnel.mesh)
   }

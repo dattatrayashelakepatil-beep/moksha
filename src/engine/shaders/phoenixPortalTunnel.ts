@@ -1,36 +1,43 @@
 import * as THREE from 'three'
 
 /**
- * Scene 5 & 6 — Fiery Energy Tunnel & Luminous Wing-Passage Transition Layer.
+ * Scene 5 & 6 — Warp-Speed Fire Tunnel behind the Phoenix.
  *
- * Renders a fullscreen GPU volumetric fire-feather vortex and solar flare rush strictly
- * during the scroll-into-the-Phoenix passage (introProgress ~0.70..0.99), then sets
- * `visible = false` for zero draw-call overhead during normal website interaction.
+ * Renders hundreds of thin radial light streaks across 3 parallax depth layers in an
+ * analogous fire palette cooling outward from the vanishing point:
+ *   white-gold (#fff3d0) -> gold (#ffb627) -> flame orange (#ff5a0a) -> crimson (#7a0f0f)
+ * over a warm near-black (#0d0402) backdrop.
+ *
+ * Uses NDC far-plane depth (z = 0.999) + hardware depthTest so the 3D Phoenix stays
+ * crisp and in front, while dimming streaks directly behind it and adding a thin gold rim.
  */
 export class PhoenixPortalTunnel {
   public readonly mesh: THREE.Mesh
   private geometry: THREE.PlaneGeometry
   private material: THREE.ShaderMaterial
 
-  constructor() {
+  constructor(isMobile = false, prefersReducedMotion = false) {
     this.geometry = new THREE.PlaneGeometry(2, 2)
     this.material = new THREE.ShaderMaterial({
       name: 'MokshaPortalTunnel',
       transparent: true,
       depthWrite: false,
-      depthTest: false,
-      blending: THREE.AdditiveBlending,
+      depthTest: true,
+      blending: THREE.NormalBlending,
       uniforms: {
         uTime: { value: 0 },
         uIntensity: { value: 0 },
         uPhase: { value: 0 },
         uAspect: { value: 16 / 9 },
+        uMobile: { value: isMobile ? 1.0 : 0.0 },
+        uReducedMotion: { value: prefersReducedMotion ? 1.0 : 0.0 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         void main() {
           vUv = uv;
-          gl_Position = vec4(position.xy, 0.0, 1.0);
+          // Sit cleanly behind 3D Phoenix geometry in clip space while staying above skybox
+          gl_Position = vec4(position.xy, 0.9985, 1.0);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -40,22 +47,60 @@ export class PhoenixPortalTunnel {
         uniform float uIntensity;
         uniform float uPhase;
         uniform float uAspect;
+        uniform float uMobile;
+        uniform float uReducedMotion;
 
-        float hash21(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
         }
 
-        float vnoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          float a = hash21(i);
-          float b = hash21(i + vec2(1.0, 0.0));
-          float c = hash21(i + vec2(0.0, 1.0));
-          float d = hash21(i + vec2(1.0, 1.0));
-          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        // Computes one radial depth layer of crisp warp-speed fire streaks
+        vec3 evalWarpLayer(
+          float ang,
+          float r,
+          float speedDrive,
+          float rayCount,
+          float layerSeed,
+          float layerSpeed,
+          vec3 colHot,
+          vec3 colMid,
+          vec3 colOuter
+        ) {
+          float sector = (ang / 6.2831853 + 0.5) * rayCount;
+          float rayId = floor(sector);
+          float rayLocal = fract(sector) - 0.5;
+
+          float h1 = hash12(vec2(rayId, layerSeed));
+          float h2 = hash12(vec2(rayId, layerSeed + 17.3));
+          float h3 = hash12(vec2(rayId, layerSeed + 41.7));
+
+          // Random streak thickness & angular jitter
+          float width = mix(0.06, 0.22, h2 * h2);
+          float angularMask = smoothstep(width, width * 0.15, abs(rayLocal));
+          if (angularMask <= 0.001) return vec3(0.0);
+
+          // Radial streak acceleration: short/faint near center, stretching toward edges
+          float cycle = fract(h1 + speedDrive * layerSpeed * (0.72 + h3 * 0.55));
+          float headR = 0.025 + pow(cycle, 2.35) * 1.38;
+          float streakLen = mix(0.04, 0.42, pow(cycle, 1.45)) * (0.65 + h3 * 0.7);
+          float tailR = max(0.015, headR - streakLen);
+
+          float radialMask =
+            smoothstep(tailR, tailR + streakLen * 0.45, r) *
+            smoothstep(headR + 0.02, headR - 0.015, r);
+
+          // Fade in gently near vanishing point, brighten as streak accelerates outward
+          float radialBright = smoothstep(0.025, 0.16, r) * (0.35 + 0.85 * cycle);
+          float intensity = angularMask * radialMask * radialBright * (0.45 + 0.55 * h2);
+
+          // Fire palette cooling outward: white-gold -> gold -> flame orange -> crimson
+          float coolT = clamp((r - 0.06) / 0.78, 0.0, 1.0);
+          vec3 streakCol = mix(colHot, colMid, smoothstep(0.0, 0.48, coolT));
+          streakCol = mix(streakCol, colOuter, smoothstep(0.38, 1.0, coolT));
+
+          return streakCol * intensity;
         }
 
         void main() {
@@ -65,43 +110,50 @@ export class PhoenixPortalTunnel {
           float r = length(p);
           float ang = atan(p.y, p.x + 0.00001);
 
-          // Polar tunnel coordinates rushing smoothly forward as visitor enters the Phoenix
-          float travel = uPhase * 7.5 + uTime * 1.1;
-          float invR = 0.42 / (r + 0.14);
+          // Analogous Phoenix fire palette
+          vec3 colBg       = vec3(0.051, 0.016, 0.008); // #0d0402 warm near-black
+          vec3 colCrimson  = vec3(0.478, 0.059, 0.059); // #7a0f0f outer crimson
+          vec3 colOrange   = vec3(1.000, 0.353, 0.039); // #ff5a0a flame orange
+          vec3 colGold     = vec3(1.000, 0.714, 0.153); // #ffb627 inner gold
+          vec3 colWhiteGold= vec3(1.000, 0.953, 0.816); // #fff3d0 hottest center
 
-          // Swirling layered fiery feather plumes around the passage perimeter
-          float swirl = ang * 3.0 + sin(invR * 1.4 - travel * 0.6) * 0.85;
-          float n1 = vnoise(vec2(swirl * 1.6, invR * 2.1 - travel));
-          float n2 = vnoise(vec2(ang * 5.0 - uTime * 0.4, invR * 4.2 - travel * 1.45));
-          float featherStreaks = smoothstep(0.32, 0.88, n1 * 0.65 + n2 * 0.35);
+          // Build up speed as Phoenix enters, peak mid-tunnel, ease out on exit; still for reduced motion
+          float phaseBell = sin(clamp(uPhase, 0.0, 1.0) * 3.14159265);
+          float speedMult = mix(0.35 + phaseBell * 1.45, 0.0, uReducedMotion);
+          float drive = mix(uPhase * 4.8 + uTime * (0.55 + phaseBell * 1.25), 1.35, uReducedMotion) * (uReducedMotion > 0.5 ? 1.0 : (0.65 + speedMult * 0.45));
 
-          // Fine high-speed radial ember sparks whipping past the viewport edges
-          float sparkNoise = vnoise(vec2(ang * 14.0, invR * 7.5 - travel * 2.4));
-          float sparkMask = smoothstep(0.68, 0.96, sparkNoise);
-          float sparks = (sparkMask * sparkMask) * smoothstep(0.08, 0.55, r);
+          // Fewer radial sectors on small screens for locked 60fps mobile performance
+          float rayBase = mix(190.0, 110.0, uMobile);
 
-          // Luminous wing-gateway opening: warm glowing aperture in the center that parts as uPhase -> 1
-          float apertureOpen = smoothstep(0.55, 1.0, uPhase);
-          float ringMask = smoothstep(0.04 + apertureOpen * 0.42, 0.52 + apertureOpen * 0.22, r);
-          float centerFlash = exp(-r * r * mix(4.2, 1.6, sin(uPhase * 3.14159265))) *
-                              sin(clamp(uPhase, 0.0, 1.0) * 3.14159265);
+          // 3 parallax depth layers moving at distinct speeds
+          vec3 layerFar  = evalWarpLayer(ang, r, drive, rayBase * 1.25, 1.0, 0.55, colGold, colOrange, colCrimson);
+          vec3 layerMid  = evalWarpLayer(ang, r, drive, rayBase,        7.0, 0.95, colWhiteGold, colOrange, colCrimson);
+          vec3 layerNear = evalWarpLayer(ang, r, drive, rayBase * 0.55, 19.0, 1.45, colWhiteGold, colGold, colOrange);
 
-          // Subtle horizontal anamorphic solar flare bar across the Phoenix's heart
-          float anamorphic = exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 2.1) * centerFlash * 0.65;
+          vec3 streaks = layerFar * 0.65 + layerMid * 0.95 + layerNear * 1.15;
 
-          vec3 deepCrimson = vec3(0.75, 0.12, 0.11);
-          vec3 fieryEmber = vec3(1.45, 0.42, 0.08);
-          vec3 moltenGold = vec3(2.15, 1.35, 0.44);
-          vec3 solarCore = vec3(2.5, 2.05, 1.35);
+          // Keep Phoenix sharpest & brightest: dim streaks directly behind center silhouette
+          float behindPhoenixDim = mix(0.24, 1.0, smoothstep(0.05, 0.27, r));
+          streaks *= behindPhoenixDim;
 
-          vec3 tunnelCol = mix(deepCrimson, fieryEmber, featherStreaks);
-          tunnelCol = mix(tunnelCol, moltenGold, smoothstep(0.45, 0.95, n2) * 0.72);
+          // Subtle trailing tail embers drifting downward-left behind the Phoenix
+          float tailAngleDiff = abs(atan(sin(ang + 1.57), cos(ang + 1.57)));
+          float emberZone = smoothstep(0.95, 0.08, tailAngleDiff) * smoothstep(0.08, 0.22, r) * smoothstep(0.65, 0.18, r);
+          float emberNoise = hash12(floor(vec2(ang * 42.0, r * 36.0 - drive * 3.2)));
+          float tailEmbers = smoothstep(0.965, 0.998, emberNoise) * emberZone;
 
-          vec3 col = tunnelCol * featherStreaks * ringMask * 0.92;
-          col += moltenGold * sparks * 1.35;
-          col += mix(fieryEmber, solarCore, 0.62) * (centerFlash * 0.82 + anamorphic);
+          // Small intense white-gold core at vanishing point + soft boundless aura behind Phoenix
+          float corePoint = exp(-r * r * 145.0) * (0.55 + 0.45 * phaseBell);
+          float softHalo = exp(-r * r * 26.0) * (0.24 + 0.18 * phaseBell);
 
-          float alpha = clamp((featherStreaks * ringMask * 0.68 + sparks * 0.65 + centerFlash * 0.78 + anamorphic) * uIntensity, 0.0, 0.96);
+          // Boundless warm near-black space fading smoothly to zero edge
+          vec3 col = colBg * 0.65;
+          col += streaks;
+          col += mix(colOrange, colGold, 0.55) * tailEmbers * 1.3;
+          col += colGold * softHalo;
+          col += colWhiteGold * corePoint * 1.45;
+
+          float alpha = clamp(uIntensity * (0.94 * smoothstep(0.0, 0.25, uIntensity) + length(streaks) * 0.25), 0.0, 0.98);
           gl_FragColor = vec4(col * uIntensity, alpha);
         }
       `,
@@ -110,7 +162,7 @@ export class PhoenixPortalTunnel {
     this.mesh = new THREE.Mesh(this.geometry, this.material)
     this.mesh.name = 'MokshaPhoenixPortalTunnel'
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = 22
+    this.mesh.renderOrder = -2
     this.mesh.visible = false
   }
 

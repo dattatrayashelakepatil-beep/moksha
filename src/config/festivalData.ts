@@ -109,9 +109,8 @@ export const DEFAULT_FESTIVAL_DATA: FestivalConfigData = {
     photoUrl: '/assets/chairman/chairman.jpg',
     hasLocalPhoto: false,
     draftMessage: [
-      'As NIT Agartala enters the tenth edition of Moksha, we honour a decade of music, stagecraft, and student-led artistry.',
-      "What began on our campus has grown into one of Northeast India's most cherished cultural gatherings — uniting artists, alumni, and students beneath one sky.",
-      'Draft message pending official approval by the Chairman, BCC.',
+      'Ten editions of music, theatre, and student-led stagecraft at NIT Agartala.',
+      'Moksha brings artists, alumni, and students together beneath one sky.',
     ],
     signatureText: 'Chairman, BCC · NIT Agartala',
   },
