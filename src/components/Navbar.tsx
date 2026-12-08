@@ -147,6 +147,7 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
   }, [menuOpen])
 
   const handleLink = (id: string) => {
+    onMenuOpenChange?.(false)
     setMenuOpen(false)
     onNavigate(id)
   }

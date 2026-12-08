@@ -562,11 +562,21 @@ export function App() {
   const scrollToSection = useCallback((id: string) => {
     const el = document.getElementById(id)
     if (!el) return
+    // Synchronously release any active overlay scroll-lock (e.g. Index drawer or modal)
+    // before calling Lenis.scrollTo, otherwise Lenis ignores scrollTo while stopped.
+    overlayStateRef.current.nav = false
+    overlayStateRef.current.modal = false
+    setOverlayOpen(false)
+    document.body.style.overflow = ''
+    lenisRef.current?.start()
+
     markProgrammaticScroll(1400)
     soundEngine.playUiCue('chapter')
+    setActiveScene(id as SceneId)
+
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (lenisRef.current && !prefersReducedMotion) {
-      lenisRef.current.scrollTo(el, { offset: -76, duration: 1.15 })
+      lenisRef.current.scrollTo(el, { offset: -76, duration: 1.15, force: true })
     } else {
       el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' })
     }

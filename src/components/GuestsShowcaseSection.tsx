@@ -134,12 +134,9 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
             >
               <div className="legacy-print-plate is-featured p-3 sm:p-4 rounded-[4px]">
                 <ArchivalPlateMedia entry={activeEntry} featured />
-                <div className="mt-3.5 flex items-baseline justify-between gap-4 px-1">
+                <div className="mt-3.5 px-1">
                   <span className="font-display text-lg font-medium text-[#FFF0D6]">
                     {activeEntry.profile.name}
-                  </span>
-                  <span className="type-meta text-[#E8C98D] shrink-0">
-                    {activeEntry.yearDisplay}
                   </span>
                 </div>
               </div>
@@ -159,30 +156,13 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
                 </h2>
               </div>
 
-              {/* Selected Performer Details */}
-              <div className="pt-6 border-t border-[#A98743]/24 space-y-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <span className="type-meta text-[#E8C98D]">
-                    {activeEntry.editionTitle} · {activeEntry.yearDisplay}
-                  </span>
-                  <span className="type-meta text-[#D8C5A5]/80">
-                    {activeEntry.profile.eventAssociation}
-                  </span>
-                </div>
-
+              {/* Selected Guest Name Only */}
+              <div className="pt-6 border-t border-[#A98743]/24 space-y-5">
                 <h3 className="font-display text-3xl sm:text-4xl font-medium text-[#FFF0D6] leading-[1.1]">
                   {activeEntry.profile.name}
                 </h3>
 
-                <p className="font-body text-base text-[#E8C98D]">
-                  {activeEntry.categoryLabel}
-                </p>
-
-                <p className="type-body text-[#D8C5A5] max-w-[50ch]">
-                  {activeEntry.profile.description}
-                </p>
-
-                <div className="pt-2 flex flex-wrap items-center gap-3">
+                <div className="pt-1 flex flex-wrap items-center gap-3">
                   <MokshaButton
                     variant="secondary"
                     size="sm"
@@ -276,27 +256,27 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
           <div className="relative my-auto w-full max-w-4xl rounded-[4px] border border-[#A98743]/28 bg-[#15100C] p-5 sm:p-8 lg:p-10">
             <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#FFF0D6]/[0.08]">
               <span className="type-meta text-[#E8C98D]">
-                {activeEntry.editionTitle} · {activeEntry.yearDisplay}
+                Legacy Exhibition
               </span>
 
               <MokshaButton
                 variant="icon"
                 size="sm"
-                aria-label="Close monograph"
+                aria-label="Close portrait view"
                 onClick={() => setMonographOpen(false)}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </MokshaButton>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-7 md:grid-cols-12 md:items-start">
+            <div className="mt-6 grid grid-cols-1 gap-7 md:grid-cols-12 md:items-center">
               <div className="md:col-span-5">
                 <div className="legacy-print-plate is-featured p-3 rounded-[4px]">
                   <ArchivalPlateMedia entry={activeEntry} featured monograph />
                 </div>
               </div>
 
-              <div className="md:col-span-7 flex flex-col justify-between">
+              <div className="md:col-span-7 flex flex-col justify-between gap-8">
                 <div>
                   <h3
                     id="monograph-title"
@@ -304,44 +284,9 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
                   >
                     {activeEntry.profile.name}
                   </h3>
-
-                  <p className="mt-2 font-body text-base text-[#E8C98D]">
-                    {activeEntry.categoryLabel}
-                  </p>
-
-                  <p className="mt-5 type-body text-[#D8C5A5]">
-                    {activeEntry.profile.description}
-                  </p>
-
-                  <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#FFF0D6]/[0.08] pt-5">
-                    <div>
-                      <dt className="type-meta text-[#D8C5A5]/70">Edition</dt>
-                      <dd className="mt-1 font-body text-sm font-medium text-[#FFF0D6]">
-                        {activeEntry.editionTitle}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="type-meta text-[#D8C5A5]/70">Year</dt>
-                      <dd className="mt-1 font-body text-sm font-medium text-[#FFF0D6] tabular-nums">
-                        {activeEntry.yearDisplay}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="type-meta text-[#D8C5A5]/70">Association</dt>
-                      <dd className="mt-1 font-body text-sm font-medium text-[#FFF0D6]">
-                        {activeEntry.profile.eventAssociation}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="type-meta text-[#D8C5A5]/70">Record</dt>
-                      <dd className="mt-1 font-body text-sm font-semibold text-[#E8C98D]">
-                        {activeEntry.statusLabel}
-                      </dd>
-                    </div>
-                  </dl>
                 </div>
 
-                <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#FFF0D6]/[0.08] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#FFF0D6]/[0.08] pt-5">
                   <span className="type-meta tabular-nums text-[#D8C5A5]/70">
                     {activeIndex + 1} / {authenticEntries.length}
                   </span>
