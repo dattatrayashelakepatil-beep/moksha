@@ -28,6 +28,7 @@ import {
 } from './components/PhoenixRebirthSection'
 import { ChairmanMessageSection } from './components/ChairmanMessageSection'
 import { ExcitedCtaSection } from './components/ExcitedCtaSection'
+import { RegistrationModal } from './components/RegistrationModal'
 import { FooterSection } from './components/FooterSection'
 import { AudioControl } from './components/AudioControl'
 import { CinematicLoader } from './components/CinematicLoader'
@@ -121,6 +122,8 @@ export function App() {
   const manifestoRef = useRef<UniverseManifestoHandle | null>(null)
   const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
   const [overlayOpen, setOverlayOpen] = useState(false)
+  const [registerOpen, setRegisterOpen] = useState(false)
+  const [relaunchHidden, setRelaunchHidden] = useState(false)
   const overlayStateRef = useRef({ nav: false, modal: false })
 
   // Non-blocking runtime config hydration + real typography readiness tracking
@@ -298,6 +301,45 @@ export function App() {
     (open: boolean) => syncScrollLock('modal', open),
     [syncScrollLock]
   )
+
+  const handleRegisterOpen = useCallback(() => {
+    soundEngine.playUiCue('cta')
+    setRegisterOpen(true)
+  }, [])
+
+  const handleRegisterClose = useCallback(() => {
+    setRegisterOpen(false)
+  }, [])
+
+  // Keep the floating flight relaunch discoverable outside content-dense chapters
+  // (guest archive, chairman letter, closing invitation) so it never covers them.
+  useEffect(() => {
+    if (ashesIntroActive || typeof IntersectionObserver === 'undefined') {
+      setRelaunchHidden(false)
+      return undefined
+    }
+
+    const targets = ['guests', 'chairman', 'excited']
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el))
+
+    if (targets.length === 0) return undefined
+
+    const visible = new Set<Element>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visible.add(entry.target)
+          else visible.delete(entry.target)
+        })
+        setRelaunchHidden(visible.size > 0)
+      },
+      { rootMargin: '-30% 0px -30% 0px', threshold: 0 }
+    )
+
+    targets.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [ashesIntroActive])
 
   // Hero entrance choreography (runs when website Hero becomes visible; respects prefers-reduced-motion)
   useEffect(() => {
@@ -688,6 +730,7 @@ export function App() {
             activeScene={activeScene}
             onNavigate={scrollToSection}
             onMenuOpenChange={handleNavMenuChange}
+            onRegisterClick={handleRegisterOpen}
           />
           {!overlayOpen && (
             <ChapterRail activeScene={activeScene} onNavigate={scrollToSection} />
@@ -705,7 +748,11 @@ export function App() {
           size="sm"
           data-testid="relaunch-ashes-flight"
           onClick={handleReplayAshesIntro}
-          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] z-30 text-[10px] uppercase tracking-[0.14em]"
+          tabIndex={relaunchHidden ? -1 : undefined}
+          aria-hidden={relaunchHidden || undefined}
+          className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:left-auto sm:right-[max(1rem,env(safe-area-inset-right))] sm:translate-x-0 z-30 text-[11px] uppercase tracking-[0.14em] transition-opacity duration-300 ${
+            relaunchHidden ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
         >
           Fly Phoenix
         </MokshaButton>
@@ -725,7 +772,7 @@ export function App() {
         <HeroSection
           festival={festival}
           onExploreClick={() => scrollToSection('universe')}
-          onRegisterClick={() => scrollToSection('excited')}
+          onRegisterClick={handleRegisterOpen}
         />
 
         {/* Golden Feather Bridge 0: Phoenix Cinematic Journey / Hero -> Main Website Discovery */}
@@ -752,7 +799,7 @@ export function App() {
           <SectionDivider subtle />
         </div>
 
-        <CulturalArenasSection onRegisterClick={() => scrollToSection('excited')} />
+        <CulturalArenasSection onRegisterClick={handleRegisterOpen} />
 
         <SectionDivider subtle />
 
@@ -776,10 +823,21 @@ export function App() {
 
         <ChairmanMessageSection festival={festival} />
 
-        <ExcitedCtaSection festival={festival} onModalOpenChange={handleModalChange} />
+        <ExcitedCtaSection
+          festival={festival}
+          onModalOpenChange={handleModalChange}
+          onRegisterClick={handleRegisterOpen}
+        />
 
         <FooterSection festival={festival} onNavigate={scrollToSection} />
       </main>
+
+      <RegistrationModal
+        open={registerOpen}
+        onClose={handleRegisterClose}
+        festival={festival}
+        onOpenChange={handleModalChange}
+      />
     </div>
   )
 }

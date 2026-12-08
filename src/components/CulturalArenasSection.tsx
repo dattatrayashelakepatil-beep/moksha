@@ -30,8 +30,8 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
               </h2>
             </div>
 
-            {/* Active Arena Editorial Dossier */}
-            <div className="pt-6 border-t border-[#A98743]/25 space-y-4">
+            {/* Active Arena Editorial Dossier — desktop only; mobile uses the accordion as the single source */}
+            <div className="hidden lg:block pt-6 border-t border-[#A98743]/25 space-y-4">
               <div className="flex items-baseline justify-between gap-4">
                 <span className="type-meta text-[#E8C98D]">{activeArena.tag}</span>
                 <span className="type-meta text-[#D8C5A5]">Schedule TBA</span>
@@ -114,16 +114,30 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
                         />
                       </span>
                     </div>
-
-                    {isActive && (
-                      <div className="mt-3 space-y-2 lg:hidden">
-                        <p className="type-body text-[#D8C5A5]">{arena.summary}</p>
-                        <p className="type-meta text-[#E8C98D]">
-                          {arena.venue} · {arena.format}
-                        </p>
-                      </div>
-                    )}
                   </button>
+
+                  {isActive && (
+                    <div className="px-3 sm:px-5 pb-5 space-y-3 lg:hidden">
+                      <p className="type-body text-[#D8C5A5]">{arena.summary}</p>
+                      <p className="type-meta text-[#E8C98D]">
+                        {arena.venue} · {arena.format}
+                      </p>
+                      {onRegisterClick && (
+                        <MokshaButton
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            soundEngine.playUiCue('cta')
+                            onRegisterClick()
+                          }}
+                          className="whitespace-nowrap"
+                        >
+                          <span>Passes &amp; Entry</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 text-[#E8C98D]" />
+                        </MokshaButton>
+                      )}
+                    </div>
+                  )}
                 </article>
               )
             })}

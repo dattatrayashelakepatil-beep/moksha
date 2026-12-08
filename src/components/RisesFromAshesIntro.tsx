@@ -825,8 +825,13 @@ export function RisesFromAshesIntro({
       {/* Subtle Creative Tribute Disclaimer (hidden during active portrait touch flight so it never collides with bottom touch controls) */}
       {!(isTouchMode && isPortrait && showTouchControlsLayer && !touchControlsFadedOut && !snapshot.paused) && (
         <p
-          className="fixed inset-x-0 text-center text-[10px] tracking-[0.16em] text-[#e6cc93]/42 pointer-events-none px-4"
-          style={{ bottom: 'max(6px, env(safe-area-inset-bottom))' }}
+          data-testid="intro-tribute-disclaimer"
+          className="fixed inset-x-0 text-center text-[11px] sm:text-[10px] tracking-[0.14em] text-[#e6cc93]/48 pointer-events-none px-4"
+          style={{
+            bottom: 'max(8px, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(4.75rem, calc(env(safe-area-inset-left) + 4.5rem))',
+            paddingRight: 'max(4.75rem, calc(env(safe-area-inset-right) + 4.5rem))',
+          }}
         >
           Symbolic creative tribute. No affiliation or endorsement implied.
         </p>

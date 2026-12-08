@@ -11,6 +11,7 @@ interface NavbarProps {
   activeScene: SceneId
   onNavigate: (targetId: string) => void
   onMenuOpenChange?: (open: boolean) => void
+  onRegisterClick?: () => void
 }
 
 const DESKTOP_QUICK_LINKS: { id: SceneId; label: string }[] = [
@@ -113,7 +114,13 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
   )
 }
 
-export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: NavbarProps) {
+export function Navbar({
+  festival,
+  activeScene,
+  onNavigate,
+  onMenuOpenChange,
+  onRegisterClick,
+}: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState(() => soundEngine.isEnabled())
@@ -248,21 +255,29 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
               )}
             </div>
 
-            <MokshaLinkButton
-              href={festival.links.registerUrl}
-              variant="primary"
-              size="sm"
-              onClick={(e) => {
-                if (festival.links.registerUrl.startsWith('#')) {
-                  e.preventDefault()
-                  handleLink('excited')
-                }
-              }}
-              className="hidden min-[380px]:inline-flex px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
-            >
-              <span>Register</span>
-              <ArrowUpRight className="w-3 h-3 shrink-0" />
-            </MokshaLinkButton>
+            {festival.links.registerUrl.startsWith('#') && onRegisterClick ? (
+              <MokshaButton
+                variant="primary"
+                size="sm"
+                onClick={onRegisterClick}
+                className="hidden min-[380px]:inline-flex px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
+              >
+                <span>Register</span>
+                <ArrowUpRight className="w-3 h-3 shrink-0" />
+              </MokshaButton>
+            ) : (
+              <MokshaLinkButton
+                href={festival.links.registerUrl}
+                target="_blank"
+                rel="noreferrer"
+                variant="primary"
+                size="sm"
+                className="hidden min-[380px]:inline-flex px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
+              >
+                <span>Register</span>
+                <ArrowUpRight className="w-3 h-3 shrink-0" />
+              </MokshaLinkButton>
+            )}
 
             <MokshaButton
               variant="secondary"

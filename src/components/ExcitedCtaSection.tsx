@@ -7,10 +7,15 @@ import { MokshaButton, MokshaLinkButton } from './ui/MokshaButton'
 interface ExcitedCtaSectionProps {
   festival: FestivalConfigData
   onModalOpenChange?: (open: boolean) => void
+  onRegisterClick: () => void
 }
 
-export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSectionProps) {
-  const [modalMode, setModalMode] = useState<'none' | 'register' | 'events'>('none')
+export function ExcitedCtaSection({
+  festival,
+  onModalOpenChange,
+  onRegisterClick,
+}: ExcitedCtaSectionProps) {
+  const [modalMode, setModalMode] = useState<'none' | 'events'>('none')
 
   useEffect(() => {
     onModalOpenChange?.(modalMode !== 'none')
@@ -59,7 +64,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
               size="lg"
               onClick={() => {
                 soundEngine.playUiCue('cta')
-                setModalMode('register')
+                onRegisterClick()
               }}
               className="w-full sm:w-auto uppercase whitespace-nowrap"
             >
@@ -166,15 +171,13 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
         </div>
       </div>
 
-      {/* Accessible Registration / Arenas Modal */}
-      {modalMode !== 'none' && (
+      {/* Accessible Arenas Modal (registration uses the shared dialog) */}
+      {modalMode === 'events' && (
         <div
-          className="fixed inset-0 z-50 bg-[#080604]/92 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[130] bg-[#080604]/95 backdrop-blur-[3px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
-          aria-label={
-            modalMode === 'register' ? 'Moksha X Registrations' : 'Explore Moksha X Arenas'
-          }
+          aria-label="Explore Moksha X Arenas"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalMode('none')
           }}
@@ -190,55 +193,31 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
               <X className="w-4 h-4" />
             </MokshaButton>
 
-            {modalMode === 'register' ? (
-              <div className="space-y-4 pr-10">
-                <p className="type-meta text-[#E8C98D]">
-                  Passes · Opening Soon
-                </p>
-                <h3 className="type-section text-[#FFF0D6]">
-                  Registrations
-                </h3>
-                <div className="pt-2 font-body text-xs text-[#D8C5A5] space-y-1.5">
-                  <p>Status: TBA</p>
-                  <p>Venue: NIT Agartala, Jirania</p>
-                  <p>
-                    Contact:{' '}
-                    <a
-                      href={`mailto:${festival.links.contactEmail}`}
-                      className="text-[#E8C98D] hover:text-[#FFF0D6] hover:underline font-medium"
-                    >
-                      {festival.links.contactEmail}
-                    </a>
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-5 pr-8">
-                <p className="type-meta text-[#E8C98D]">
-                  Moksha X · Arenas
-                </p>
-                <h3 className="type-section text-[#FFF0D6]">
-                  Festival Arenas
-                </h3>
-                <div className="divide-y divide-[#FFF0D6]/[0.06] max-h-[55vh] overflow-y-auto pr-1">
-                  {CULTURAL_ARENAS.map((ev) => (
-                    <div key={ev.id} className="py-3.5 flex items-baseline justify-between gap-4">
-                      <div className="flex items-baseline gap-3.5 min-w-0">
-                        <span className="type-meta text-[#E8C98D] shrink-0 tabular-nums">
-                          {ev.index}
-                        </span>
-                        <p className="font-display font-medium text-lg text-[#FFF0D6] truncate">
-                          {ev.title}
-                        </p>
-                      </div>
-                      <p className="type-meta text-[#D8C5A5] shrink-0 hidden sm:block">
-                        {ev.tag}
+            <div className="space-y-5 pr-8">
+              <p className="type-meta text-[#E8C98D]">
+                Moksha X · Arenas
+              </p>
+              <h3 className="type-section text-[#FFF0D6]">
+                Festival Arenas
+              </h3>
+              <div className="divide-y divide-[#FFF0D6]/[0.06] max-h-[55vh] overflow-y-auto pr-1">
+                {CULTURAL_ARENAS.map((ev) => (
+                  <div key={ev.id} className="py-3.5 flex items-baseline justify-between gap-4">
+                    <div className="flex items-baseline gap-3.5 min-w-0">
+                      <span className="type-meta text-[#E8C98D] shrink-0 tabular-nums">
+                        {ev.index}
+                      </span>
+                      <p className="font-display font-medium text-lg text-[#FFF0D6] truncate">
+                        {ev.title}
                       </p>
                     </div>
-                  ))}
-                </div>
+                    <p className="type-meta text-[#D8C5A5] shrink-0 hidden sm:block">
+                      {ev.tag}
+                    </p>
+                  </div>
+                ))}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}

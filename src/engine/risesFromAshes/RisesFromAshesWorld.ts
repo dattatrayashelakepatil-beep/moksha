@@ -98,6 +98,8 @@ export class RisesFromAshesWorld {
 
   private state: RisesFromAshesState = 'INTRO_DARKNESS'
   private paused = false
+  private visibilityAwayStartedAt = 0
+  private visibilityAwayArmed = false
   private scrollTarget = 0
   private scrollSmooth = 0
   private kinematics: PhoenixFlightKinematics = createInitialPhoenixFlightKinematics()
@@ -410,9 +412,21 @@ export class RisesFromAshesWorld {
   private readonly onVisibilityChange = (): void => {
     if (document.hidden) {
       this.releaseAllKeys()
+      // Do not raise the pause dialog for a brief tab switch. The renderer
+      // already stops on document.hidden, so no state advances meanwhile.
       if (!this.paused && this.state !== 'INTRO_COMPLETE') {
-        this.setPaused(true)
+        this.visibilityAwayStartedAt = performance.now()
+        this.visibilityAwayArmed = true
       }
+      return
+    }
+
+    if (!this.visibilityAwayArmed) return
+    const awayMs = performance.now() - this.visibilityAwayStartedAt
+    this.visibilityAwayArmed = false
+    // Only a genuinely long absence deserves the editorial pause card.
+    if (awayMs > 15000 && !this.paused && this.state !== 'INTRO_COMPLETE') {
+      this.setPaused(true)
     }
   }
 
