@@ -355,7 +355,7 @@ export function RisesFromAshesTouchControls({
           <div
             data-testid="touch-joystick-ring"
             aria-hidden="true"
-            className="absolute flex items-center justify-center rounded-full border border-[#e6cc93]/70 bg-[#0d0906]/60 shadow-[0_0_24px_rgba(242,163,58,0.2)]"
+            className="absolute flex items-center justify-center rounded-full border border-[#A98743]/70 bg-[#15100C]/85"
             style={{
               width: RING_RADIUS * 2,
               height: RING_RADIUS * 2,
@@ -370,7 +370,7 @@ export function RisesFromAshesTouchControls({
 
             <div
               data-testid="touch-joystick-knob"
-              className="rounded-full border border-[#ffd484] bg-gradient-to-b from-[#e6cc93]/85 to-[#b67a2a]/80 shadow-[0_0_18px_rgba(242,163,58,0.45)]"
+              className="rounded-full border border-[#E8C98D] bg-[#A98743]"
               style={{
                 width: KNOB_RADIUS * 2,
                 height: KNOB_RADIUS * 2,

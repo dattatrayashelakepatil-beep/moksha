@@ -54,9 +54,9 @@ export const UniverseManifestoSection = forwardRef<
         const isGold = el.dataset.gold === '1'
         const wordPosition = i / denom
         const illumination = Math.min(1, Math.max(0, (clamped - wordPosition * 0.78) / 0.22))
-        el.style.opacity = (0.54 + illumination * 0.46).toFixed(3)
+        el.style.opacity = (0.72 + illumination * 0.28).toFixed(3)
         if (isGold) {
-          el.style.color = `rgba(232, 201, 141, ${(0.72 + illumination * 0.28).toFixed(3)})`
+          el.style.color = '#E8C98D'
         }
       }
     },
@@ -90,7 +90,7 @@ export const UniverseManifestoSection = forwardRef<
             {TOKENIZED_MANIFESTO.paragraphs.map((tokens, pIdx) => (
               <p
                 key={pIdx}
-                className="font-body text-[clamp(1.25rem,2.1vw,1.625rem)] font-normal leading-[1.62] tracking-[0.005em] text-balance max-w-[44ch]"
+                className="font-body text-[clamp(1.2rem,2vw,1.55rem)] font-normal leading-[1.64] text-balance max-w-[46ch]"
               >
                 {tokens.map(({ word, isGold, idx }) => (
                   <span
@@ -101,8 +101,8 @@ export const UniverseManifestoSection = forwardRef<
                     data-gold={isGold ? '1' : '0'}
                     className="inline-block mr-[0.28em]"
                     style={{
-                      opacity: 0.54,
-                      color: isGold ? 'rgba(232, 201, 141, 0.72)' : '#FFF0D6',
+                      opacity: 0.72,
+                      color: isGold ? '#E8C98D' : '#FFF0D6',
                     }}
                   >
                     {word}

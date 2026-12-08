@@ -31,42 +31,30 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
           className="mb-10 sm:mb-12"
         />
 
-        {/* Open Editorial Spread — Unboxed Asymmetric Composition */}
-        <div className="pt-8 sm:pt-12" data-reveal="up">
+        {/* Open Editorial Spread — Left-Anchored Letter without Empty Portrait Placeholder */}
+        <div className="pt-8 sm:pt-12 border-t border-[#A98743]/22" data-reveal="up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
-            {/* Clean Rectangular Architectural Portrait Plate / Institutional Seal */}
-            <div className="lg:col-span-4">
-              <div className="relative w-full max-w-[290px] aspect-[4/3] lg:aspect-[3/4] overflow-hidden rounded-[6px] border border-[#FFF0D6]/[0.08] bg-[#15100C]">
-                {showImage ? (
+            {showImage ? (
+              <div className="lg:col-span-4">
+                <div className="relative w-full max-w-[290px] aspect-[3/4] overflow-hidden rounded-[4px] bg-[#15100C]">
                   <img
                     src={chairman.photoUrl}
                     alt={chairman.name}
                     onError={() => setPhotoFailed(true)}
                     className="w-full h-full object-cover object-top"
                   />
-                ) : (
-                  <div className="w-full h-full flex flex-col justify-between p-6">
-                    <span className="type-meta text-[#E8C98D]">
-                      NIT Agartala
-                    </span>
-                    <div className="my-auto flex flex-col items-start gap-2">
-                      <span className="font-display italic text-5xl font-medium text-[#E8C98D]/85 leading-none select-none">
-                        X
-                      </span>
-                      <span className="h-px w-10 bg-[#A98743]/45" aria-hidden="true" />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="type-subheading text-[#FFF0D6]">
-                        BCC Chairman
-                      </p>
-                      <p className="type-meta text-[#D8C5A5]/75">
-                        Board of Cultural Committee
-                      </p>
-                    </div>
-                  </div>
-                )}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="lg:col-span-4 space-y-2 lg:sticky lg:top-28">
+                <p className="font-display text-2xl text-[#E8C98D]">
+                  NIT Agartala
+                </p>
+                <p className="type-meta text-[#D8C5A5]/80">
+                  Board of Cultural Committee
+                </p>
+              </div>
+            )}
 
             {/* Institutional Editorial Letter */}
             <div className="lg:col-span-8 space-y-6">

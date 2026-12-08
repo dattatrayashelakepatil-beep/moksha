@@ -20,7 +20,7 @@ import { RisesFromAshesTouchControls } from './RisesFromAshesTouchControls'
 interface RisesFromAshesIntroProps {
   engineRef: MutableRefObject<PhoenixEngine | null>
   active: boolean
-  onComplete: () => void
+  onComplete: (fromPortal?: boolean) => void
 }
 
 const INITIAL_SNAPSHOT: RisesFromAshesSnapshot = {
@@ -228,7 +228,7 @@ export function RisesFromAshesIntro({
         soundEngine.playFinalGoldenResolution()
       }
       engineRef.current?.stopRisesFromAshesIntro()
-      onCompleteRef.current()
+      onCompleteRef.current(!isSkip)
     },
     [engineRef]
   )
@@ -624,38 +624,38 @@ export function RisesFromAshesIntro({
               : 'bottom-24'
           }`}
         >
-          <div className="border border-[#e6cc93]/45 bg-[#0c0806]/90 px-5 py-3.5 sm:px-6 sm:py-4 text-center shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
-            <p className="text-[10px] uppercase tracking-[0.32em] text-[#e6cc93]/75 mb-2">
-              {isTouchMode ? 'TOUCH FLIGHT CONTROLS' : 'FLIGHT CONTROLS'}
+          <div className="rounded-[4px] border border-[#A98743]/35 bg-[#15100C]/92 px-5 py-3.5 sm:px-6 sm:py-4 text-center">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#E8C98D] mb-2">
+              {isTouchMode ? 'Touch Flight Controls' : 'Flight Controls'}
             </p>
             {isTouchMode ? (
-              <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1.5 text-[11px] uppercase tracking-[0.16em] text-[#FFF0D6]">
+              <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1.5 text-[11px] tracking-[0.06em] text-[#FFF0D6]">
                 <span>
-                  <strong className="text-[#f2b35e]">Left Thumb</strong> Fly &amp; Steer
+                  <strong className="text-[#E8C98D]">Left Thumb</strong> Fly &amp; Steer
                 </span>
                 <span>
-                  <strong className="text-[#f2b35e]">Up / Down</strong> Altitude
+                  <strong className="text-[#E8C98D]">Up / Down</strong> Altitude
                 </span>
                 <span>
-                  <strong className="text-[#f2b35e]">Discover</strong> Near Crystals
+                  <strong className="text-[#E8C98D]">Discover</strong> Near Crystals
                 </span>
               </div>
             ) : (
-              <div className="flex flex-wrap justify-center items-center gap-x-5 gap-y-2 text-[11px] uppercase tracking-[0.18em] text-[#FFF0D6]">
+              <div className="flex flex-wrap justify-center items-center gap-x-5 gap-y-2 text-[11px] tracking-[0.06em] text-[#FFF0D6]">
                 <span>
-                  <strong className="font-mono text-[#f2b35e]">W / S</strong> Thrust · Hover
+                  <strong className="font-mono text-[#E8C98D]">W / S</strong> Thrust · Hover
                 </span>
                 <span>
-                  <strong className="font-mono text-[#f2b35e]">A / D</strong> Steer
+                  <strong className="font-mono text-[#E8C98D]">A / D</strong> Steer
                 </span>
                 <span>
-                  <strong className="font-mono text-[#f2b35e]">Space / Shift · C</strong> Altitude
+                  <strong className="font-mono text-[#E8C98D]">Space / Shift · C</strong> Altitude
                 </span>
                 <span>
-                  <strong className="font-mono text-[#f2b35e]">E</strong> Discover
+                  <strong className="font-mono text-[#E8C98D]">E</strong> Discover
                 </span>
                 <span>
-                  <strong className="font-mono text-[#f2b35e]">Esc</strong> Pause
+                  <strong className="font-mono text-[#E8C98D]">Esc</strong> Pause
                 </span>
               </div>
             )}
@@ -672,10 +672,10 @@ export function RisesFromAshesIntro({
             data-testid="crystal-interact-prompt"
             className="fixed inset-x-0 bottom-24 flex justify-center px-6"
           >
-            <div className="border border-[#e6cc93]/65 bg-[#0d0907]/90 px-6 py-2.5 text-center shadow-[0_8px_32px_rgba(0,0,0,0.75)]">
-              <span className="text-xs font-semibold uppercase tracking-[0.28em] text-[#FFF0D6]">
+            <div className="rounded-[4px] border border-[#A98743]/45 bg-[#15100C]/92 px-6 py-2.5 text-center">
+              <span className="text-xs font-medium tracking-[0.12em] text-[#FFF0D6]">
                 Press{' '}
-                <kbd className="mx-1 inline-block border border-[#e6cc93]/80 px-2 py-0.5 text-[#e6cc93] font-mono">
+                <kbd className="mx-1 inline-block rounded-[3px] border border-[#A98743]/70 px-2 py-0.5 text-[#E8C98D] font-mono">
                   E
                 </kbd>{' '}
                 to discover
@@ -706,9 +706,9 @@ export function RisesFromAshesIntro({
           data-testid="checkpoint-reached-toast"
           className="fixed inset-x-0 top-24 flex justify-center px-6"
         >
-          <div className="border border-[#ffd484]/65 bg-[#0e0906]/92 px-6 py-2.5 text-center shadow-[0_10px_32px_rgba(0,0,0,0.8)]">
-            <p className="text-[11px] font-medium uppercase tracking-[0.34em] text-[#ffd484]">
-              CHECKPOINT REACHED
+          <div className="rounded-[4px] border border-[#A98743]/50 bg-[#15100C]/94 px-6 py-2.5 text-center">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#E8C98D]">
+              Checkpoint Reached
             </p>
           </div>
         </div>
@@ -837,11 +837,11 @@ export function RisesFromAshesIntro({
           aria-modal="true"
           aria-label="Flight paused"
           data-testid="ashes-pause-menu"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060403]/82 pointer-events-auto px-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080604]/85 pointer-events-auto px-6"
         >
-          <div className="w-full max-w-sm border border-[#e6cc93]/45 bg-[#0c0907] p-6 sm:p-7 text-center shadow-[0_24px_60px_rgba(0,0,0,0.9)]">
-            <p className="font-mono text-[10px] uppercase tracking-[0.34em] text-[#e6cc93]/70">
-              RISES FROM THE ASHES
+          <div className="w-full max-w-sm rounded-[4px] border border-[#A98743]/35 bg-[#15100C] p-6 sm:p-7 text-center">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#E8C98D]">
+              Rises From The Ashes
             </p>
             <h2
               className="mt-2 text-3xl font-medium tracking-[0.06em] text-[#FFF0D6]"

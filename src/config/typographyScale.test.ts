@@ -33,17 +33,17 @@ test('Mobile font sizes proportionally reduce from desktop sizes without droppin
   }
 })
 
-test('Typography system uses Cormorant Garamond for headings, Manrope for body, and IBM Plex Mono for meta', () => {
-  const allowedFamilies = new Set(['Cormorant Garamond', 'Manrope', 'IBM Plex Mono'])
+test('Typography system uses Cinzel for headings, Manrope for body, and IBM Plex Mono for meta', () => {
+  const allowedFamilies = new Set(['Cinzel', 'Manrope', 'IBM Plex Mono'])
   for (const level of GOLDEN_TYPE_SCALE) {
     assert.ok(allowedFamilies.has(level.fontFamily))
   }
   assert.equal(GOLDEN_TYPE_SCALE[0].fontFamily, 'IBM Plex Mono')
   assert.equal(GOLDEN_TYPE_SCALE[1].fontFamily, 'Manrope')
-  assert.equal(GOLDEN_TYPE_SCALE[2].fontFamily, 'Cormorant Garamond')
-  assert.equal(GOLDEN_TYPE_SCALE[3].fontFamily, 'Cormorant Garamond')
-  assert.equal(GOLDEN_TYPE_SCALE[4].fontFamily, 'Cormorant Garamond')
-  assert.equal(GOLDEN_TYPE_SCALE[5].fontFamily, 'Cormorant Garamond')
+  assert.equal(GOLDEN_TYPE_SCALE[2].fontFamily, 'Cinzel')
+  assert.equal(GOLDEN_TYPE_SCALE[3].fontFamily, 'Cinzel')
+  assert.equal(GOLDEN_TYPE_SCALE[4].fontFamily, 'Cinzel')
+  assert.equal(GOLDEN_TYPE_SCALE[5].fontFamily, 'Cinzel')
 })
 
 test('TYPOGRAPHY_COLORS defines exact Champagne Gold, Warm Ivory, and Muted Champagne tokens', () => {

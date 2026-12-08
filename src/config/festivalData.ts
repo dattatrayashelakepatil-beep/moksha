@@ -18,6 +18,8 @@ export interface CulturalArenaItem {
   index: string
   title: string
   tag: string
+  venue: string
+  format: string
   summary: string
 }
 
@@ -27,16 +29,6 @@ export interface SponsorItem {
   tier: string
   accentColor: string
   logoUrl?: string
-  isPlaceholder: boolean
-}
-
-export interface TestimonialItem {
-  id: string
-  category: 'STUDENT VOICES' | 'ARTIST VOICES' | 'ALUMNI VOICES'
-  quote: string
-  author: string
-  role: string
-  editionTag: string
   isPlaceholder: boolean
 }
 
@@ -138,42 +130,54 @@ export const CULTURAL_ARENAS: CulturalArenaItem[] = [
     index: '01',
     title: 'Pro-Nite Concerts',
     tag: 'Main Stage',
-    summary: 'Open-air headline nights beneath the NIT Agartala sky.',
+    venue: 'Open-Air Main Arena',
+    format: 'Evening Headline Concerts',
+    summary: 'Flagship live music nights uniting national touring artists and the campus beneath the Agartala sky.',
   },
   {
     id: 'elegancia',
     index: '02',
     title: 'Elegancia',
     tag: 'Fashion & Couture',
-    summary: 'Conceptual styling, choreography, and theatrical runway couture.',
+    venue: 'Main Arena Runway',
+    format: 'Thematic Couture & Styling',
+    summary: 'Concept-driven runway direction, original garment design, and choreographed stage presentation.',
   },
   {
     id: 'bands',
     index: '03',
     title: 'Battle of Bands',
     tag: 'Live Music',
-    summary: 'Original ensembles, indie sets, and acoustic sessions.',
+    venue: 'Open-Air Sound Stage',
+    format: 'Original & Live Band Sets',
+    summary: 'Collegiate rock, fusion, and indie ensembles performing original compositions and live arrangements.',
   },
   {
     id: 'nrityanjali',
     index: '04',
     title: 'Nrityanjali & Street Dance',
     tag: 'Classical & Hip-Hop',
-    summary: 'Classical recitals, street battles, and crew choreography.',
+    venue: 'Main Stage & Campus Plazas',
+    format: 'Solo Recitals & Crew Battles',
+    summary: 'Classical repertoire alongside high-tempo street battles and synchronised crew choreography.',
   },
   {
     id: 'dramatics',
     index: '05',
     title: 'Nukkad & Dramatics',
     tag: 'Theatre',
-    summary: 'Street theatre circles and stage productions by student ensembles.',
+    venue: 'Campus Quadrangle & Auditorium',
+    format: 'Street Plays & Stage Theatre',
+    summary: 'Socially rooted open-air nukkad circles and dramatic stage productions led by student troupes.',
   },
   {
     id: 'literary',
     index: '06',
     title: 'Literary & Fine Arts',
     tag: 'Debate · Poetry · Art',
-    summary: 'Parliamentary debate, spoken word, and live visual arts.',
+    venue: 'Academic Hall & Gallery',
+    format: 'Oratory, Verse & Live Art',
+    summary: 'Parliamentary debate, bilingual poetry, quiz circuits, and live studio commissions.',
   },
 ]
 
@@ -285,75 +289,12 @@ export const VERIFIED_AND_ARCHIVE_GUESTS: GuestProfile[] = [
 ]
 
 export const SPONSOR_PLACEHOLDERS: SponsorItem[] = [
-  { id: 'sp-1', name: 'TITLE PARTNER', tier: 'Title Sponsor', accentColor: '#F36B2B', isPlaceholder: true },
-  { id: 'sp-2', name: 'CO-POWERED BY', tier: 'Associate Partner', accentColor: '#FF8247', isPlaceholder: true },
-  { id: 'sp-3', name: 'YOUTH CULTURE PARTNER', tier: 'Cultural Partner', accentColor: '#F36B2B', isPlaceholder: true },
-  { id: 'sp-4', name: 'STAGE & SOUND PARTNER', tier: 'Production Partner', accentColor: '#FFA16B', isPlaceholder: true },
-  { id: 'sp-5', name: 'OFFICIAL MEDIA PARTNER', tier: 'Media Partner', accentColor: '#F36B2B', isPlaceholder: true },
-  { id: 'sp-6', name: 'HOSPITALITY PARTNER', tier: 'Stay & Travel', accentColor: '#FF8247', isPlaceholder: true },
-  { id: 'sp-7', name: 'ENERGY & BEVERAGE', tier: 'Refreshment Partner', accentColor: '#F36B2B', isPlaceholder: true },
-  { id: 'sp-8', name: 'MERCHANDISE PARTNER', tier: 'Apparel Partner', accentColor: '#FFA16B', isPlaceholder: true },
-]
-
-export const TESTIMONIAL_PLACEHOLDERS: TestimonialItem[] = [
-  {
-    id: 'tv-s1',
-    category: 'STUDENT VOICES',
-    quote:
-      'When five thousand voices sing together beneath the NIT Agartala sky, Moksha feels less like a festival and more like home.',
-    author: 'Student Voice',
-    role: 'NIT Agartala',
-    editionTag: 'Sample Quote',
-    isPlaceholder: true,
-  },
-  {
-    id: 'tv-s2',
-    category: 'STUDENT VOICES',
-    quote:
-      'From late-night rehearsals to Elegancia and Pro-Nite, every hour of Moksha outlives our four years on campus.',
-    author: 'Cultural Coordinator',
-    role: 'Board of Cultural Committee',
-    editionTag: 'Sample Quote',
-    isPlaceholder: true,
-  },
-  {
-    id: 'tv-a1',
-    category: 'ARTIST VOICES',
-    quote:
-      'There is an unmatched warmth in Agartala — the moment you step onstage, the crowd carries every note into the night.',
-    author: 'Guest Performer',
-    role: 'Concert Artist',
-    editionTag: 'Sample Quote',
-    isPlaceholder: true,
-  },
-  {
-    id: 'tv-a2',
-    category: 'ARTIST VOICES',
-    quote:
-      'Student-run hospitality with festival-grade stagecraft — one of the most electric campus nights on tour.',
-    author: 'Stage Headliner',
-    role: 'Live Band',
-    editionTag: 'Sample Quote',
-    isPlaceholder: true,
-  },
-  {
-    id: 'tv-al1',
-    category: 'ALUMNI VOICES',
-    quote:
-      'Years after graduating, it is still the golden glow of Moksha nights that brings us back to campus.',
-    author: 'NIT Agartala Alumnus',
-    role: 'Alumni Archive',
-    editionTag: 'Sample Quote',
-    isPlaceholder: true,
-  },
-  {
-    id: 'tv-al2',
-    category: 'ALUMNI VOICES',
-    quote:
-      'Watching Moksha reach its tenth edition feels like seeing a torch we lit in college burn brighter than ever.',
-    author: 'Former Gymkhana Member',
-    role: 'NIT Agartala',
-    editionTag: 'Sample Quote',
-    isPlaceholder: true,
-  },
+  { id: 'sp-1', name: 'TITLE PARTNER', tier: 'Title Sponsor', accentColor: '#D95C18', isPlaceholder: true },
+  { id: 'sp-2', name: 'CO-POWERED BY', tier: 'Associate Partner', accentColor: '#F07822', isPlaceholder: true },
+  { id: 'sp-3', name: 'YOUTH CULTURE PARTNER', tier: 'Cultural Partner', accentColor: '#D95C18', isPlaceholder: true },
+  { id: 'sp-4', name: 'STAGE & SOUND PARTNER', tier: 'Production Partner', accentColor: '#E8C98D', isPlaceholder: true },
+  { id: 'sp-5', name: 'OFFICIAL MEDIA PARTNER', tier: 'Media Partner', accentColor: '#D95C18', isPlaceholder: true },
+  { id: 'sp-6', name: 'HOSPITALITY PARTNER', tier: 'Stay & Travel', accentColor: '#F07822', isPlaceholder: true },
+  { id: 'sp-7', name: 'ENERGY & BEVERAGE', tier: 'Refreshment Partner', accentColor: '#D95C18', isPlaceholder: true },
+  { id: 'sp-8', name: 'MERCHANDISE PARTNER', tier: 'Apparel Partner', accentColor: '#E8C98D', isPlaceholder: true },
 ]

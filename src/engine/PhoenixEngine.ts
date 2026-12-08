@@ -45,6 +45,7 @@ import { AshboundEmberRelics, type CrystalRevealStroke } from './AshboundEmberRe
 import {
   GoldenFeatherTransition,
   computeFeatherToPhoenixTimeline,
+  computePhoenixToFeatherTimeline,
   type FeatherPhaseId,
   type FeatherToPhoenixTimelineSample,
 } from './GoldenFeatherTransition'
@@ -2559,24 +2560,43 @@ export class PhoenixEngine {
           : 0
 
         let rebirthFeatherToPhoenix: FeatherToPhoenixTimelineSample | null = null
+        let heroPhoenixToFeather: FeatherToPhoenixTimelineSample | null = null
         if (isReplayActive) {
           rebirthFeatherToPhoenix = computeFeatherToPhoenixTimeline(replayNorm)
         } else if (isRebirthSection) {
           rebirthFeatherToPhoenix = computeFeatherToPhoenixTimeline(this.rebirthProgress / 0.92)
+        } else if (
+          !this.inJourneyZone &&
+          ((this.activeSceneId === 'hero' && this.heroExitProgress > 0.05) ||
+            (this.activeSceneId === 'universe' &&
+              this.featherBridgeIndex === 0 &&
+              this.featherProgress > 0.005))
+        ) {
+          const heroMorphNorm = THREE.MathUtils.clamp(
+            Math.max(0, (this.heroExitProgress - 0.05) / 0.95) * 0.56 +
+              (this.featherBridgeIndex === 0 ? this.featherProgress * 0.44 : 0),
+            0,
+            1
+          )
+          if (heroMorphNorm > 0.005) {
+            heroPhoenixToFeather = computePhoenixToFeatherTimeline(heroMorphNorm)
+          }
         }
 
+        const activeMorphTimeline = rebirthFeatherToPhoenix ?? heroPhoenixToFeather
         const allowFeatherBridge =
           !this.inJourneyZone &&
           !isRebirthSection &&
           !isReplayActive &&
-          !(this.activeSceneId === 'hero' && this.heroExitProgress < 0.28)
+          !heroPhoenixToFeather &&
+          this.activeSceneId !== 'hero'
 
-        const featherSample = rebirthFeatherToPhoenix
+        const featherSample = activeMorphTimeline
           ? this.goldenFeather?.updateInFeatherToPhoenixMode(
               t,
               this.camera,
-              rebirthFeatherToPhoenix,
-              3,
+              activeMorphTimeline,
+              heroPhoenixToFeather ? 0 : 3,
               this.prefersReducedMotion
             )
           : this.goldenFeather?.update(
@@ -2911,16 +2931,17 @@ export class PhoenixEngine {
             portalIntensity =
               THREE.MathUtils.smoothstep(p, 0.71, 0.855) *
               (1.0 - THREE.MathUtils.smoothstep(p, 0.885, 0.99))
-          } else if (rebirthFeatherToPhoenix) {
-            // Phoenix Returns Page (#rebirth) & Replay Assembly:
-            // Preserves the complete Feather-to-Phoenix transformation (`featherMode = 1.0`).
+          } else if (activeMorphTimeline) {
+            // Mode 1: Both Hero Phoenix -> Golden Feather disintegration AND #rebirth Feather -> Phoenix assembly
             featherMode = 1.0
-            assemblyProgress = rebirthFeatherToPhoenix.particleFlowProgress
-            assemblyHandoff = rebirthFeatherToPhoenix.particleHandoff
-            assemblyVisibility = rebirthFeatherToPhoenix.particleVisibility
-            dissolveMode = 2.0
-            effectiveDissolve = rebirthFeatherToPhoenix.phoenixMeshDissolve
-            awakenGlow = 0.35 + rebirthFeatherToPhoenix.goldenRimLight * 0.85
+            assemblyProgress = activeMorphTimeline.particleFlowProgress
+            assemblyHandoff = activeMorphTimeline.particleHandoff
+            assemblyVisibility = activeMorphTimeline.particleVisibility
+            dissolveMode = heroPhoenixToFeather ? 0.0 : 2.0
+            effectiveDissolve = activeMorphTimeline.phoenixMeshDissolve
+            awakenGlow = heroPhoenixToFeather
+              ? Math.max(0.28, 1.0 - activeMorphTimeline.progress * 0.6) + activeMorphTimeline.goldenRimLight * 0.45
+              : 0.35 + activeMorphTimeline.goldenRimLight * 0.85
 
             if (this.goldenFeather && this.particleAssembly) {
               this.particleAssembly.syncFeatherTransform(

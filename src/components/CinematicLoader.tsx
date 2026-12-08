@@ -348,33 +348,12 @@ export function CinematicLoader({
         }}
       />
 
-      {/* Ambient Ember Aura Behind the Celestial Ring */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 transition-opacity duration-700"
-        style={{
-          opacity: bursting ? 0.95 : 0.35 + (displayPct / 100) * 0.45,
-          background:
-            'radial-gradient(circle at 50% 47%, rgba(240, 120, 34, 0.14) 0%, rgba(169, 67, 18, 0.06) 28%, transparent 56%)',
-        }}
-      />
-
       {/* TOP IDENTITY HEADER */}
       <header className="relative z-10 flex flex-col items-center text-center pt-1 sm:pt-3">
-        <div className="flex items-center gap-3.5 font-display text-sm font-medium tracking-[0.14em] text-[#FFF0D6]">
-          <span
-            aria-hidden="true"
-            className="hidden sm:block h-[1px] w-10 bg-gradient-to-r from-transparent to-[#A98743]/70"
-          />
-          <span>
-            MOKSHA <span className="text-gold">X</span>
-          </span>
-          <span
-            aria-hidden="true"
-            className="hidden sm:block h-[1px] w-10 bg-gradient-to-l from-transparent to-[#A98743]/70"
-          />
-        </div>
-        <p className="mt-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-[#A98743]/90">
+        <span className="font-display text-sm font-medium tracking-[0.14em] text-[#FFF0D6]">
+          MOKSHA <span className="text-gold">X</span>
+        </span>
+        <p className="mt-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-[#A98743]">
           {isOpenworld ? 'Ashes Realm · NIT Agartala' : 'Tenth Edition · NIT Agartala'}
         </p>
       </header>
@@ -395,59 +374,6 @@ export function CinematicLoader({
               className="absolute inset-0 w-full h-full overflow-visible"
               aria-hidden="true"
             >
-              <defs>
-                <linearGradient id="awakening-gold-arc" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#E9E1CC" />
-                  <stop offset="35%" stopColor="#D3BA7A" />
-                  <stop offset="72%" stopColor="#A98743" />
-                  <stop offset="100%" stopColor="#A98743" />
-                </linearGradient>
-
-                <linearGradient id="awakening-crimson-arc" x1="100%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#A98743" stopOpacity="0.16" />
-                  <stop offset="52%" stopColor="#A98743" stopOpacity="0.58" />
-                  <stop offset="100%" stopColor="#E9E1CC" stopOpacity="0.86" />
-                </linearGradient>
-
-                {/* Warm molten-gold-to-Phoenix-ember silhouette gradient */}
-                <linearGradient id="awakening-phoenix-body" x1="50%" y1="0%" x2="50%" y2="100%">
-                  <stop offset="0%" stopColor="#E9E1CC" />
-                  <stop offset="32%" stopColor="#D6A454" />
-                  <stop offset="70%" stopColor="#D46F2A" />
-                  <stop offset="100%" stopColor="#8F5524" />
-                </linearGradient>
-
-                <linearGradient id="awakening-wing-left" x1="100%" y1="40%" x2="0%" y2="10%">
-                  <stop offset="0%" stopColor="#8F5524" />
-                  <stop offset="40%" stopColor="#C9732F" />
-                  <stop offset="76%" stopColor="#D3BA7A" />
-                  <stop offset="100%" stopColor="#E9E1CC" />
-                </linearGradient>
-
-                <linearGradient id="awakening-wing-right" x1="0%" y1="40%" x2="100%" y2="10%">
-                  <stop offset="0%" stopColor="#8F5524" />
-                  <stop offset="40%" stopColor="#C9732F" />
-                  <stop offset="76%" stopColor="#D3BA7A" />
-                  <stop offset="100%" stopColor="#E9E1CC" />
-                </linearGradient>
-
-                <filter id="awakening-soft-glow" x="-25%" y="-25%" width="150%" height="150%">
-                  <feGaussianBlur stdDeviation="3.2" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-
-                <filter id="awakening-eye-flare" x="-80%" y="-80%" width="260%" height="260%">
-                  <feGaussianBlur stdDeviation="2.2" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-
               {/* Outer Engraved Astrolabe Track (Slow Clockwise Rotation) */}
               <g className="awakening-ring-slow origin-center">
                 <circle
@@ -480,21 +406,21 @@ export function CinematicLoader({
                       t.isCardinal
                         ? 'rgba(169, 135, 67, 0.85)'
                         : t.isMajor
-                          ? 'rgba(228, 204, 150, 0.34)'
+                          ? 'rgba(232, 201, 141, 0.36)'
                           : 'rgba(169, 135, 67, 0.22)'
                     }
                     strokeWidth={t.isCardinal ? '1.3' : t.isMajor ? '0.9' : '0.6'}
                   />
                 ))}
 
-                {/* 8 Restrained Ancient Celestial Geometry Markers */}
+                {/* 8 Restrained Celestial Geometry Markers */}
                 {CELESTIAL_GLYPHS.map((g, i) => (
                   <g key={i} transform={`translate(${g.x.toFixed(1)}, ${g.y.toFixed(1)}) rotate(${g.deg})`}>
                     {g.cardinal ? (
                       <polygon
                         points="0,-5 3.2,0 0,5 -3.2,0"
                         fill="rgba(169, 135, 67, 0.86)"
-                        stroke="rgba(228, 204, 150, 0.55)"
+                        stroke="rgba(232, 201, 141, 0.55)"
                         strokeWidth="0.6"
                       />
                     ) : (
@@ -503,7 +429,7 @@ export function CinematicLoader({
                         cy="0"
                         r="1.9"
                         fill="none"
-                        stroke="rgba(228, 204, 150, 0.42)"
+                        stroke="rgba(232, 201, 141, 0.42)"
                         strokeWidth="0.9"
                       />
                     )}
@@ -526,33 +452,31 @@ export function CinematicLoader({
                 cy="220"
                 r="172"
                 fill="none"
-                stroke="url(#awakening-gold-arc)"
-                strokeWidth="2.3"
+                stroke="#E8C98D"
+                strokeWidth="2.1"
                 strokeLinecap="round"
                 strokeDasharray={PROGRESS_CIRCUMFERENCE.toFixed(2)}
                 strokeDashoffset={PROGRESS_CIRCUMFERENCE.toFixed(2)}
                 transform="rotate(-90 220 220)"
-                filter="url(#awakening-soft-glow)"
               />
 
-              {/* Leading Champagne Gold Spark Riding the Real Progress Arc */}
+              {/* Leading Warm White Spark Point Riding the Real Progress Arc */}
               <circle
                 ref={sparkNodeRef}
                 cx="220"
                 cy="48"
-                r="3.4"
-                fill="#E9E1CC"
-                filter="url(#awakening-eye-flare)"
+                r="2.8"
+                fill="#FFF0D6"
               />
 
-              {/* Inner Orbital Track — Counter-Rotating Engraved Filigree + Bronze Filament */}
+              {/* Inner Orbital Track */}
               <g className="awakening-ring-counter origin-center">
                 <circle
                   cx="220"
                   cy="220"
                   r="144"
                   fill="none"
-                  stroke="rgba(169, 135, 67, 0.36)"
+                  stroke="rgba(169, 135, 67, 0.34)"
                   strokeWidth="0.9"
                   strokeDasharray="6 9"
                 />
@@ -561,7 +485,7 @@ export function CinematicLoader({
                   cy="220"
                   r="116"
                   fill="none"
-                  stroke="rgba(228, 204, 150, 0.1)"
+                  stroke="rgba(232, 201, 141, 0.1)"
                   strokeWidth="0.7"
                 />
               </g>
@@ -571,8 +495,8 @@ export function CinematicLoader({
                 cy="220"
                 r="144"
                 fill="none"
-                stroke="url(#awakening-crimson-arc)"
-                strokeWidth="1.35"
+                stroke="#A98743"
+                strokeWidth="1.25"
                 strokeLinecap="round"
                 strokeDasharray={INNER_CIRCUMFERENCE.toFixed(2)}
                 strokeDashoffset={INNER_CIRCUMFERENCE.toFixed(2)}
@@ -590,15 +514,16 @@ export function CinematicLoader({
                 <g ref={leftWingRef} style={{ transformOrigin: '214px 206px' }}>
                   <path
                     d="M214 205 C186 184 152 152 104 128 C120 148 136 164 156 174 C132 168 110 158 88 148 C108 172 132 188 160 196 C134 195 112 190 92 182 C116 204 146 216 182 218 C160 222 140 222 122 218 C146 234 176 238 208 228 Z"
-                    fill="url(#awakening-wing-left)"
+                    fill="#D95C18"
                     fillOpacity="0.88"
-                    stroke="rgba(228, 204, 150, 0.45)"
+                    stroke="#E8C98D"
+                    strokeOpacity="0.55"
                     strokeWidth="0.7"
                   />
                   <path
                     d="M204 208 C176 190 146 168 112 146 M198 214 C168 202 138 190 104 178 M194 221 C168 219 144 214 120 206"
                     fill="none"
-                    stroke="rgba(228, 204, 150, 0.55)"
+                    stroke="rgba(232, 201, 141, 0.55)"
                     strokeWidth="0.85"
                     strokeLinecap="round"
                   />
@@ -607,15 +532,16 @@ export function CinematicLoader({
                 <g ref={rightWingRef} style={{ transformOrigin: '226px 206px' }}>
                   <path
                     d="M226 205 C254 184 288 152 336 128 C320 148 304 164 284 174 C308 168 330 158 352 148 C332 172 308 188 280 196 C306 195 328 190 348 182 C324 204 294 216 258 218 C280 222 300 222 318 218 C294 234 264 238 232 228 Z"
-                    fill="url(#awakening-wing-right)"
+                    fill="#D95C18"
                     fillOpacity="0.88"
-                    stroke="rgba(228, 204, 150, 0.45)"
+                    stroke="#E8C98D"
+                    strokeOpacity="0.55"
                     strokeWidth="0.7"
                   />
                   <path
                     d="M236 208 C264 190 294 168 328 146 M242 214 C272 202 302 190 336 178 M246 221 C272 219 296 214 320 206"
                     fill="none"
-                    stroke="rgba(228, 204, 150, 0.55)"
+                    stroke="rgba(232, 201, 141, 0.55)"
                     strokeWidth="0.85"
                     strokeLinecap="round"
                   />
@@ -623,30 +549,31 @@ export function CinematicLoader({
 
                 <path
                   d="M220 154 C213 166 209 182 210 198 C206 212 209 229 216 244 C205 268 195 292 184 316 C198 302 208 286 216 266 C216 290 215 316 220 342 C225 316 224 290 224 266 C232 286 242 302 256 316 C245 292 235 268 224 244 C231 229 234 212 230 198 C231 182 227 166 220 154 Z"
-                  fill="url(#awakening-phoenix-body)"
+                  fill="#F07822"
                   fillOpacity="0.92"
-                  stroke="rgba(228, 204, 150, 0.45)"
+                  stroke="#E8C98D"
+                  strokeOpacity="0.55"
                   strokeWidth="0.7"
                 />
 
-                <g ref={crownGlowRef} filter="url(#awakening-soft-glow)">
+                <g ref={crownGlowRef}>
                   <path
                     d="M220 112 C215 127 215 142 220 157 C225 142 225 127 220 112 Z"
-                    fill="#E9E1CC"
+                    fill="#FFF0D6"
                   />
                   <path
                     d="M206 124 C205 138 209 149 216 159 C212 147 211 135 206 124 Z"
-                    fill="#D3BA7A"
+                    fill="#E8C98D"
                   />
                   <path
                     d="M234 124 C235 138 231 149 224 159 C228 147 229 135 234 124 Z"
-                    fill="#D3BA7A"
+                    fill="#E8C98D"
                   />
                 </g>
 
-                <g ref={eyesGlowRef} filter="url(#awakening-eye-flare)" style={{ opacity: 0 }}>
-                  <ellipse cx="215.2" cy="166.5" rx="2.1" ry="1.2" transform="rotate(18 215.2 166.5)" fill="#E9E1CC" />
-                  <ellipse cx="224.8" cy="166.5" rx="2.1" ry="1.2" transform="rotate(-18 224.8 166.5)" fill="#E9E1CC" />
+                <g ref={eyesGlowRef} style={{ opacity: 0 }}>
+                  <ellipse cx="215.2" cy="166.5" rx="2.1" ry="1.2" transform="rotate(18 215.2 166.5)" fill="#FFF0D6" />
+                  <ellipse cx="224.8" cy="166.5" rx="2.1" ry="1.2" transform="rotate(-18 224.8 166.5)" fill="#FFF0D6" />
                 </g>
               </g>
             </svg>
@@ -679,10 +606,8 @@ export function CinematicLoader({
               <div key={item.label} className="flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className={`h-1.5 w-1.5 rotate-45 transition-all duration-300 ${
-                    item.done
-                      ? 'bg-[#FFC15A] shadow-[0_0_8px_rgba(242,163,58,0.85)]'
-                      : 'bg-[#A98743]/30'
+                  className={`h-1.5 w-1.5 rotate-45 transition-colors duration-300 ${
+                    item.done ? 'bg-[#E8C98D]' : 'bg-[#A98743]/30'
                   }`}
                 />
                 <span
@@ -697,18 +622,14 @@ export function CinematicLoader({
           </div>
         )}
 
-        {/* Molten Gold Hairline Progress Bar */}
+        {/* Solid Champagne Gold Progress Hairline */}
         <div
           aria-hidden="true"
-          className="mt-3.5 h-[2px] w-48 sm:w-64 overflow-hidden rounded-full bg-[#15100C] ring-1 ring-[#A98743]/20"
+          className="mt-3.5 h-[2px] w-48 sm:w-64 overflow-hidden bg-[#15100C]"
         >
           <div
-            className="h-full rounded-full transition-[width] duration-150 ease-out"
-            style={{
-              width: `${displayPct}%`,
-              background: 'linear-gradient(90deg, #A94312 0%, #F07822 45%, #FFC15A 82%, #FFF0D6 100%)',
-              boxShadow: '0 0 10px rgba(242, 163, 58, 0.55)',
-            }}
+            className="h-full bg-[#E8C98D] transition-[width] duration-150 ease-out"
+            style={{ width: `${displayPct}%` }}
           />
         </div>
 

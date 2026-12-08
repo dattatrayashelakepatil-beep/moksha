@@ -44,17 +44,17 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
         {/* Upper sky canvas for Mobile & Tablet */}
         <div className="h-[14svh] sm:h-[30svh] min-[1100px]:hidden shrink-0" />
 
-        {/* Editorial Festival Display Block — Cormorant Garamond + Manrope UI + IBM Plex Mono */}
+        {/* Editorial Festival Display Block — Cinzel + Manrope UI + IBM Plex Mono */}
         <div className="min-[1100px]:col-span-7 flex flex-col items-center text-center min-[1100px]:items-end min-[1100px]:text-right pb-3 min-[1100px]:pb-0">
-          <p className="type-meta text-[#D8C5A5] mb-5 hero-stagger">
-            NIT Agartala · <span className="text-[#E8C98D]">2026</span>
+          <p className="type-meta text-[#D8C5A5] mb-4 hero-stagger">
+            NIT Agartala · <span className="text-[#E8C98D]">{festival.dates.yearTarget}</span>
           </p>
 
           <h1 className="type-hero text-[#FFF0D6] whitespace-nowrap hero-stagger">
-            MOKSHA <span className="font-editorial-italic text-gold">{festival.edition.roman}</span>
+            MOKSHA <span className="text-gold">{festival.edition.roman}</span>
           </h1>
 
-          <p className="mt-5 sm:mt-6 type-subheading text-[#FFF0D6]/92 max-w-[34ch] text-balance hero-stagger font-normal">
+          <p className="mt-4 sm:mt-5 type-subheading text-[#FFF0D6]/90 max-w-[34ch] text-balance hero-stagger font-normal">
             A decade of culture.
           </p>
 

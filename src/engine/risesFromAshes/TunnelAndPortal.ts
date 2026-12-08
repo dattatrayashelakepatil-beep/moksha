@@ -70,40 +70,43 @@ export class TunnelAndPortal {
 
         void main() {
           float ang = vUv.y * 6.2831853;
-          float speedBoost = 3.2 + uProgress * 9.0;
+          float secondHalf = smoothstep(0.45, 0.96, uProgress);
+          float speedBoost = 2.8 + uProgress * 8.5;
 
-          // Dense packed light-streak grid (acts like a solid tunnel of rushing lights, zero static wall)
-          float sA = pow(0.5 + 0.5 * sin(ang * 140.0 + sin(vUv.x * 18.0) * 0.25), 2.2) *
-                     smoothstep(0.18, 0.92, fract(vUv.x * 7.0 - uTime * speedBoost * 0.72 + hash11(floor(vUv.y * 140.0))));
-          float sB = pow(0.5 + 0.5 * sin(ang * 260.0 + 1.7), 2.8) *
-                     smoothstep(0.28, 0.96, fract(vUv.x * 12.0 - uTime * speedBoost * 1.25 + hash11(floor(vUv.y * 260.0))));
-          float sC = pow(0.5 + 0.5 * sin(ang * 380.0 + 3.1), 3.4) *
-                     smoothstep(0.42, 0.98, fract(vUv.x * 18.0 - uTime * speedBoost * 1.85 + hash11(floor(vUv.y * 380.0))));
+          // Dense packed light-streak grid (crisp high-contrast fire warp, zero static wall)
+          float sA = pow(0.5 + 0.5 * sin(ang * 140.0 + sin(vUv.x * 18.0) * 0.25), 2.4) *
+                     smoothstep(0.22, 0.94, fract(vUv.x * 7.0 - uTime * speedBoost * 0.72 + hash11(floor(vUv.y * 140.0))));
+          float sB = pow(0.5 + 0.5 * sin(ang * 260.0 + 1.7), 3.0) *
+                     smoothstep(0.32, 0.97, fract(vUv.x * 12.0 - uTime * speedBoost * 1.25 + hash11(floor(vUv.y * 260.0))));
+          float sC = pow(0.5 + 0.5 * sin(ang * 380.0 + 3.1), 3.6) *
+                     smoothstep(0.46, 0.98, fract(vUv.x * 18.0 - uTime * speedBoost * 1.85 + hash11(floor(vUv.y * 380.0))));
 
-          // Continuous moving light-wash base (keeps path boundary solid & readable while still flowing dynamically)
+          // Restrained atmospheric wash on entry -> brightens eventually only in the second half (t > 0.45)
           float plasmaFlow = 0.55 + 0.45 * sin(vUv.x * 26.0 - uTime * speedBoost * 1.1 + sin(ang * 6.0) * 0.6);
-          float baseVeil = (0.24 + 0.22 * plasmaFlow) * (0.2 + uUnlocked * 0.8 + uProgress * 0.5);
+          float baseVeil = (0.025 + 0.032 * plasmaFlow) * (0.28 + secondHalf * 0.95) * (0.15 + uUnlocked * 0.85);
 
           vec3 colCrimson   = vec3(0.478, 0.059, 0.059); // #7a0f0f
           vec3 colOrange    = vec3(1.000, 0.353, 0.039); // #ff5a0a
           vec3 colGold      = vec3(1.000, 0.714, 0.153); // #ffb627
           vec3 colWhiteGold = vec3(1.000, 0.953, 0.816); // #fff3d0
 
-          float streakEnergy = (sA * 0.75 + sB * 1.05 + sC * 1.25) * (0.28 + uUnlocked * 0.72 + uProgress * 0.75);
+          float streakGain = mix(0.16, 0.54, secondHalf) * (0.18 + uUnlocked * 0.82);
+          float streakEnergy = (sA * 0.65 + sB * 0.95 + sC * 1.15) * streakGain;
           float totalLight = baseVeil + streakEnergy;
 
-          // Fire palette cooling from bright white-gold destination outward toward crimson entry
+          // Fire palette cooling from bright golden destination outward toward crimson entry
           float cool = clamp(1.0 - vUv.x, 0.0, 1.0);
           vec3 col = mix(colWhiteGold, colGold, smoothstep(0.0, 0.34, cool));
           col = mix(col, colOrange, smoothstep(0.24, 0.68, cool));
           col = mix(col, colCrimson, smoothstep(0.60, 1.0, cool));
 
           float endFade = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.93, vUv.x);
-          float farBeacon = pow(smoothstep(0.50, 1.0, vUv.x), 2.2) * uUnlocked;
+          // Destination beacon stays soft during first half and swells smoothly after halfway
+          float farBeacon = pow(smoothstep(0.64, 1.0, vUv.x), 3.0) * secondHalf * uUnlocked * 0.42;
           vec3 finalCol = col * totalLight * endFade;
-          finalCol += mix(colGold, colWhiteGold, farBeacon) * farBeacon * (0.45 + uProgress * 0.65) * endFade;
+          finalCol += mix(colGold, colWhiteGold, farBeacon) * farBeacon * (0.25 + secondHalf * 0.75) * endFade;
 
-          float alpha = clamp((totalLight * 0.78 + farBeacon * 0.45) * endFade, 0.0, 0.96);
+          float alpha = clamp((totalLight * 0.48 + farBeacon * 0.36) * endFade, 0.0, 0.72);
           if (alpha < 0.005) discard;
           gl_FragColor = vec4(finalCol, alpha);
         }
@@ -576,8 +579,8 @@ export class TunnelAndPortal {
           vec3 midGold = vec3(1.0, 0.714, 0.153);        // #ffb627
           vec3 outerOrange = vec3(1.0, 0.353, 0.039);    // #ff5a0a
           vec3 col = mix(outerOrange, midGold, clamp(softOuter + rays * 0.2, 0.0, 1.0));
-          col = mix(col, innerWhiteGold, clamp(core * 1.15, 0.0, 1.0));
-          float alpha = clamp((core * 0.92 + softOuter * 0.42 + rays * softOuter * 0.18) * uIntensity, 0.0, 1.0);
+          col = mix(col, innerWhiteGold, clamp(core * 0.85, 0.0, 1.0));
+          float alpha = clamp((core * 0.56 + softOuter * 0.24 + rays * softOuter * 0.12) * uIntensity, 0.0, 0.94);
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -650,17 +653,20 @@ export class TunnelAndPortal {
 
     this.beaconMesh.visible = this.unlockAnim > 0.02
     this.beaconMat.uniforms.uTime.value = time
-    this.beaconMat.uniforms.uIntensity.value = this.unlockAnim * (1 - tunnelProgress * 0.8)
+    this.beaconMat.uniforms.uIntensity.value = this.unlockAnim * 0.34 * (1 - tunnelProgress * 0.9)
 
-    this.entranceLight.intensity = this.unlockAnim * 4.2 * (1 - tunnelProgress * 0.6)
+    this.entranceLight.intensity = this.unlockAnim * 1.55 * (1 - tunnelProgress * 0.85)
 
     this.streamMat.uniforms.uTime.value = time
     this.streamMat.uniforms.uUnlocked.value = this.unlockAnim
 
+    // Portal exit aperture starts soft/warm on entry and brightens gradually after passing halfway (t > 0.42)
+    const lateRamp = Math.max(0, (tunnelProgress - 0.40) / 0.60)
+    const easedLate = lateRamp * lateRamp * (3 - 2 * lateRamp)
     this.portalMesh.visible = this.unlockAnim > 0.04
     this.portalMat.uniforms.uTime.value = time
-    this.portalMat.uniforms.uIntensity.value = this.unlockAnim * (0.65 + tunnelProgress * 0.55)
-    this.portalLight.intensity = this.unlockAnim * (2.5 + tunnelProgress * 8.5)
+    this.portalMat.uniforms.uIntensity.value = this.unlockAnim * (0.20 + easedLate * 0.82)
+    this.portalLight.intensity = this.unlockAnim * (0.75 + easedLate * 4.8)
   }
 
   public dispose(): void {

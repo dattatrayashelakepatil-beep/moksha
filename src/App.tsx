@@ -104,6 +104,7 @@ export function App() {
   const [ashesIntroActive, setAshesIntroActive] = useState<boolean>(() =>
     checkRisesFromAshesEligibility()
   )
+  const [portalRevealPhase, setPortalRevealPhase] = useState<'idle' | 'peak' | 'fading'>('idle')
   const [ashesCapable] = useState<boolean>(() => isRisesFromAshesCapable())
   const [touchIntroDevice] = useState<boolean>(() => isTouchPrimaryDevice())
   const [engineLoadState, setEngineLoadState] = useState<EngineLoadState>({
@@ -581,7 +582,19 @@ export function App() {
     }
   }, [])
 
-  const handleAshesIntroComplete = useCallback(() => {
+  const handleAshesIntroComplete = useCallback((fromPortal = false) => {
+    if (fromPortal) {
+      // Hold full golden portal veil while swapping behind it to Hero Cosmic Sky + Phoenix, then dissolve smoothly
+      setPortalRevealPhase('peak')
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          setPortalRevealPhase('fading')
+        })
+      })
+      window.setTimeout(() => {
+        setPortalRevealPhase('idle')
+      }, 1150)
+    }
     engineRef.current?.stopRisesFromAshesIntro()
     setAshesIntroActive(false)
     document.body.style.overflow = ''
@@ -650,6 +663,19 @@ export function App() {
           engineRef={engineRef}
           active={ashesIntroActive}
           onComplete={handleAshesIntroComplete}
+        />
+      )}
+
+      {/* Persistent Portal Exit Veil dissolving directly into Hero Cosmic Sky & Phoenix */}
+      {portalRevealPhase !== 'idle' && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-[70] pointer-events-none transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{
+            opacity: portalRevealPhase === 'peak' ? 1 : 0,
+            background:
+              'radial-gradient(circle at 50% 45%, rgba(255, 240, 214, 0.98) 0%, rgba(232, 201, 141, 0.96) 40%, rgba(169, 67, 18, 0.94) 76%, rgba(8, 6, 4, 0.98) 100%)',
+          }}
         />
       )}
 

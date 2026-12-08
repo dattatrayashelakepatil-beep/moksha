@@ -46,8 +46,8 @@
 
     /* Golden Ratio (1.618) 3-Family Festival Typography Tokens
        10px -> 16px -> 26px -> 42px -> 68px -> 110px */
-    --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-    --font-editorial: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-editorial: 'Cinzel', Georgia, 'Times New Roman', serif;
     --font-sans: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     --text-meta: clamp(0.65rem, 0.62rem + 0.08vw, 0.72rem);
@@ -67,7 +67,7 @@
     --section-py: clamp(5.25rem, 9.5vw, 9.25rem);
     --container-px: clamp(1.25rem, 4vw, 3.5rem);
     --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
-    --shadow-royal-type: 0 2px 18px rgba(8, 6, 4, 0.72);
+    --shadow-royal-type: none;
   }
 
   html {
@@ -97,7 +97,7 @@
 
 /* ============================================================
    3-FAMILY INTERNATIONAL FESTIVAL TYPOGRAPHY SYSTEM
-   - Display / Headings / Performer Names: Cormorant Garamond (500, 600, 500i)
+   - Display / Headings / Performer Names: Cinzel (400, 500, 600)
    - Functional UI / Navigation / Body: Manrope (400, 500, 600)
    - Dates / Stage Codes / Metadata: IBM Plex Mono (400, 500)
    ============================================================ */
@@ -110,8 +110,8 @@
 }
 
 .font-editorial-italic {
-  font-family: var(--font-editorial);
-  font-style: italic;
+  font-family: var(--font-display);
+  font-style: normal;
   font-weight: 500;
   font-feature-settings: "liga" 1, "kern" 1;
 }
@@ -134,8 +134,7 @@
   font-size: var(--text-hero);
   font-weight: 500;
   line-height: 0.96;
-  letter-spacing: -0.015em;
-  text-shadow: 0 2px 14px rgba(8, 6, 4, 0.52);
+  letter-spacing: 0.015em;
 }
 
 .type-major {
@@ -184,7 +183,7 @@
   font-size: var(--text-meta);
   font-weight: 500;
   line-height: 1.45;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -277,26 +276,18 @@
 /* Restrained Antique Gold horizontal hairline dividers */
 .hairline-subtle {
   height: 1px;
-  background-color: rgba(169, 135, 67, 0.22);
+  background-color: rgba(169, 135, 67, 0.18);
 }
 
 .hairline-gold {
   height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(169, 135, 67, 0.42) 18%,
-    rgba(211, 186, 122, 0.68) 50%,
-    rgba(169, 135, 67, 0.42) 82%,
-    transparent 100%
-  );
+  background-color: rgba(169, 135, 67, 0.34);
 }
 
 /* ============================================================
-   TACTILE 3D KEYCAP BUTTON SYSTEM (MOKSHA PALETTE)
-   Solid face, 5px darker bottom edge, soft small shadow, zero glow/gloss/gradients.
-   6px corner radius, >=48px tap targets, touch-action: manipulation.
-   80ms press / 150ms release, hover-only lift on pointer devices.
+   TACTILE ARCHITECTURAL BUTTON SYSTEM (MOKSHA PALETTE)
+   Solid face, subtle 2px tactile depth edge, soft small shadow, zero glow/gloss/gradients.
+   4px corner radius, >=48px tap targets, touch-action: manipulation.
    ============================================================ */
 
 @layer components {
@@ -312,7 +303,7 @@
   min-height: 48px;
   max-width: 100%;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -323,10 +314,10 @@
   font-weight: 600;
   line-height: 1.1;
   box-shadow:
-    0 5px 0 #9e7c3e,
-    0 7px 12px rgba(0, 0, 0, 0.34);
+    0 2px 0 #8a6c35,
+    0 4px 10px rgba(0, 0, 0, 0.28);
   transform: translate3d(0, 0, 0);
-  transition-property: transform, box-shadow;
+  transition-property: transform, box-shadow, background-color;
   transition-duration: 150ms;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -343,10 +334,11 @@
   .btn-primary-gold:hover:not(:disabled):not([aria-busy='true']),
   .btn-primary-orange:hover:not(:disabled):not([aria-busy='true']),
   .cosmic-pill:hover:not(:disabled):not([aria-busy='true']) {
-    transform: translate3d(0, -2px, 0);
+    background-color: #eed4a0;
+    transform: translate3d(0, -1px, 0);
     box-shadow:
-      0 7px 0 #9e7c3e,
-      0 10px 16px rgba(0, 0, 0, 0.38);
+      0 3px 0 #8a6c35,
+      0 6px 12px rgba(0, 0, 0, 0.34);
   }
 }
 
@@ -354,11 +346,11 @@
 .btn-primary-gold:active:not(:disabled):not([aria-busy='true']),
 .btn-primary-orange:active:not(:disabled):not([aria-busy='true']),
 .cosmic-pill:active:not(:disabled):not([aria-busy='true']) {
-  transform: translate3d(0, 4px, 0);
+  transform: translate3d(0, 2px, 0);
   transition-duration: 80ms;
   box-shadow:
-    0 1px 0 #9e7c3e,
-    0 2px 4px rgba(0, 0, 0, 0.28);
+    0 0 0 #8a6c35,
+    0 1px 3px rgba(0, 0, 0, 0.24);
 }
 
 .moksha-btn-primary:focus-visible,
@@ -377,7 +369,7 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* Secondary & Utility Tactile 3D Button: Solid dark charcoal face + 5px obsidian edge */
+/* Secondary & Utility Tactile Button: Solid Dark Charcoal face + subtle 2px obsidian edge */
 .moksha-btn-secondary,
 .btn-secondary-editorial,
 .btn-ivory-secondary,
@@ -390,22 +382,22 @@
   gap: 0.5rem;
   min-height: 48px;
   max-width: 100%;
-  border: 0;
-  border-radius: 6px;
+  border: 1px solid rgba(255, 240, 214, 0.1);
+  border-radius: 4px;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  background-color: #211a14;
+  background-color: #15100c;
   color: #fff0d6;
   font-family: var(--font-sans);
   font-weight: 500;
   line-height: 1.1;
   box-shadow:
-    0 5px 0 #0d0907,
-    0 7px 12px rgba(0, 0, 0, 0.42);
+    0 2px 0 #080604,
+    0 4px 8px rgba(0, 0, 0, 0.32);
   transform: translate3d(0, 0, 0);
-  transition-property: transform, box-shadow;
+  transition-property: transform, box-shadow, background-color, border-color;
   transition-duration: 150ms;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -416,10 +408,12 @@
   .btn-ivory-secondary:hover:not(:disabled):not([aria-busy='true']),
   .moksha-btn-icon:hover:not(:disabled):not([aria-busy='true']),
   .moksha-control-shell:hover:not(:disabled):not([aria-busy='true']) {
-    transform: translate3d(0, -2px, 0);
+    background-color: #1f1711;
+    border-color: rgba(232, 201, 141, 0.24);
+    transform: translate3d(0, -1px, 0);
     box-shadow:
-      0 7px 0 #0d0907,
-      0 10px 16px rgba(0, 0, 0, 0.48);
+      0 3px 0 #080604,
+      0 6px 12px rgba(0, 0, 0, 0.36);
   }
 }
 
@@ -428,11 +422,11 @@
 .btn-ivory-secondary:active:not(:disabled):not([aria-busy='true']),
 .moksha-btn-icon:active:not(:disabled):not([aria-busy='true']),
 .moksha-control-shell:active:not(:disabled):not([aria-busy='true']) {
-  transform: translate3d(0, 4px, 0);
+  transform: translate3d(0, 2px, 0);
   transition-duration: 80ms;
   box-shadow:
-    0 1px 0 #0d0907,
-    0 2px 4px rgba(0, 0, 0, 0.3);
+    0 0 0 #080604,
+    0 1px 3px rgba(0, 0, 0, 0.24);
 }
 
 .moksha-btn-secondary.is-active,
@@ -522,24 +516,18 @@
 
 .legacy-print-plate {
   position: relative;
-  background: linear-gradient(180deg, #1a1410 0%, #110d0a 56%, #0c0907 100%);
+  background-color: #15100c;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 214, 0.1),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.72),
-    0 22px 48px rgba(0, 0, 0, 0.74),
-    0 6px 18px rgba(0, 0, 0, 0.52);
-  transition:
-    box-shadow 0.52s var(--ease-editorial),
-    background 0.52s var(--ease-editorial);
+    inset 0 1px 0 rgba(255, 240, 214, 0.08),
+    0 16px 36px rgba(0, 0, 0, 0.56);
+  transition: background-color 220ms var(--ease-editorial);
 }
 
 .legacy-print-plate.is-featured {
-  background: linear-gradient(180deg, #201812 0%, #15100c 52%, #0e0a08 100%);
+  background-color: #18120e;
   box-shadow:
-    inset 0 1px 0 rgba(232, 201, 141, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.78),
-    0 30px 72px rgba(0, 0, 0, 0.86),
-    0 10px 26px rgba(0, 0, 0, 0.64);
+    inset 0 1px 0 rgba(232, 201, 141, 0.14),
+    0 20px 44px rgba(0, 0, 0, 0.68);
 }
 
 .legacy-print-mat {

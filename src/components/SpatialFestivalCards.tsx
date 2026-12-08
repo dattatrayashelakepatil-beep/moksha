@@ -214,11 +214,11 @@ function paintSuspendedInteriorInscription(
   ctx.fillStyle = coreGrad
   ctx.fillRect(0, 0, w, h)
 
-  // Calibrate Cormorant Garamond font size to fit cleanly inside the central crystal volume
+  // Calibrate Cinzel font size to fit cleanly inside the central crystal volume
   const maxTextWidth = w * 0.68
-  const baseFontPx = artistName.length > 14 ? Math.round(w * 0.095) : Math.round(w * 0.112)
-  const fontPx = Math.max(18, Math.min(26, baseFontPx))
-  ctx.font = `600 ${fontPx}px "Cormorant Garamond", Georgia, serif`
+  const baseFontPx = artistName.length > 14 ? Math.round(w * 0.088) : Math.round(w * 0.102)
+  const fontPx = Math.max(16, Math.min(24, baseFontPx))
+  ctx.font = `600 ${fontPx}px "Cinzel", Georgia, serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
@@ -245,46 +245,27 @@ function paintSuspendedInteriorInscription(
   ctx.lineTo(cx + ruleHalfW, bottomRuleY)
   ctx.stroke()
 
-  // Render Artist Name lines suspended inside the crystal volume
+  // Render Artist Name lines suspended inside the crystal volume in solid champagne-gold Cinzel
   for (let i = 0; i < lines.length; i++) {
     const ly = blockStartY + (i + 0.5) * lineHeight
 
-    // 1. Deep obsidian readability halo + controlled warm amber emissive aura
     ctx.save()
-    ctx.font = `600 ${fontPx}px "Cormorant Garamond", Georgia, serif`
-    ctx.shadowColor = 'rgba(8, 6, 4, 0.94)'
-    ctx.shadowBlur = 10
-    ctx.fillStyle = 'rgba(217, 92, 24, 0.55)'
-    ctx.fillText(lines[i], cx, ly + 0.5)
-    ctx.restore()
-
-    // 2. Controlled warm amber inner glow
-    ctx.save()
-    ctx.font = `600 ${fontPx}px "Cormorant Garamond", Georgia, serif`
-    ctx.shadowColor = 'rgba(242, 163, 58, 0.65)'
-    ctx.shadowBlur = 12
-    const goldGrad = ctx.createLinearGradient(0, ly - fontPx * 0.55, 0, ly + fontPx * 0.55)
-    goldGrad.addColorStop(0, '#FFF0D6') // Subtle warm-white top highlight
-    goldGrad.addColorStop(0.38, '#E8C98D') // Primary Champagne Gold
-    goldGrad.addColorStop(1, '#F2A33A') // Warm Amber lower refraction
-    ctx.fillStyle = goldGrad
+    ctx.font = `600 ${fontPx}px "Cinzel", Georgia, serif`
+    ctx.shadowColor = 'rgba(8, 6, 4, 0.84)'
+    ctx.shadowBlur = 5
+    ctx.fillStyle = '#E8C98D'
     ctx.fillText(lines[i], cx, ly)
     ctx.restore()
   }
 
-  // Render Performance Date (DAY 01 / DAY 02 / DAY 03) directly underneath in restrained IBM Plex Mono
+  // Render Performance Date (DAY 01 / DAY 02 / DAY 03) directly underneath in solid IBM Plex Mono
   const dayFontPx = Math.max(10, Math.min(12, Math.round(fontPx * 0.48)))
   const dayY = blockStartY + totalTitleH + 13
   ctx.save()
   ctx.font = `500 ${dayFontPx}px "IBM Plex Mono", ui-monospace, monospace`
-  ctx.shadowColor = 'rgba(8, 6, 4, 0.95)'
-  ctx.shadowBlur = 8
-  const dayGrad = ctx.createLinearGradient(0, dayY - dayFontPx * 0.5, 0, dayY + dayFontPx * 0.5)
-  dayGrad.addColorStop(0, '#FFF0D6')
-  dayGrad.addColorStop(0.55, '#E8C98D')
-  dayGrad.addColorStop(1, '#D8C5A5')
-  ctx.fillStyle = dayGrad
-  // Add subtle letter spacing for royal editorial balance
+  ctx.shadowColor = 'rgba(8, 6, 4, 0.85)'
+  ctx.shadowBlur = 4
+  ctx.fillStyle = '#D8C5A5'
   const spacedDay = scheduleDay.trim().split('').join('\u200A')
   ctx.fillText(spacedDay, cx, dayY)
   ctx.restore()

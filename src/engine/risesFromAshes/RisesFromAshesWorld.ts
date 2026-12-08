@@ -121,7 +121,6 @@ export class RisesFromAshesWorld {
   private readonly autopilotStartVel = new THREE.Vector3()
   private tunnelProgress = 0
   private portalProgress = 0
-  private websiteRevealTimer = 0
   private portalLightVeil = 0
   private introCompletedNotified = false
 
@@ -1008,8 +1007,8 @@ export class RisesFromAshesWorld {
       wingBeatRate = 0.85
       fireIntensity = 1.35
       cameraFov = lerp(64, 72, pp)
-      // Gradual warm light fill AFTER the Phoenix crosses the portal plane (no hard strobe!)
-      this.portalLightVeil = smoothstep(0.62, 0.99, this.portalProgress)
+      // Gradual warm light fill during the final dive into the portal; peak veil triggers seamless Hero reveal
+      this.portalLightVeil = smoothstep(0.48, 0.96, this.portalProgress)
 
       this.desiredCamPos.set(
         exitSample.point.x,
@@ -1024,18 +1023,8 @@ export class RisesFromAshesWorld {
       this.fogColor.copy(this.fogPortal)
 
       if (this.portalProgress >= 1) {
-        this.state = 'WEBSITE_REVEAL'
-        this.websiteRevealTimer = 0
-      }
-    } else if (this.state === 'WEBSITE_REVEAL') {
-      this.websiteRevealTimer += dt
-      this.portalLightVeil = 1 - smoothstep(0, 0.78, this.websiteRevealTimer)
-      useWingSpreadClip = true
-      fireIntensity = 1.1
-
-      if (this.websiteRevealTimer >= 0.78) {
         this.state = 'INTRO_COMPLETE'
-        this.portalLightVeil = 0
+        this.portalLightVeil = 1
         if (!this.introCompletedNotified) {
           this.introCompletedNotified = true
           this.emitSnapshot(true)

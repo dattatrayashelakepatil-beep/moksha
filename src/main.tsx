@@ -2,10 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 // Lightweight locally-hosted Latin WOFF2 3-family festival typography system
-// Display / Editorial Serif: Cormorant Garamond · Functional UI: Manrope · Dates & Metadata: IBM Plex Mono
-import '@fontsource/cormorant-garamond/latin-500.css'
-import '@fontsource/cormorant-garamond/latin-500-italic.css'
-import '@fontsource/cormorant-garamond/latin-600.css'
+// Display / Major Headings: Cinzel · Functional UI: Manrope · Dates & Metadata: IBM Plex Mono
+import '@fontsource/cinzel/latin-400.css'
+import '@fontsource/cinzel/latin-500.css'
+import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/manrope/latin-400.css'
 import '@fontsource/manrope/latin-500.css'
 import '@fontsource/manrope/latin-600.css'

@@ -34,11 +34,7 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
       {/* Lower Obsidian readability scrim while preserving unobstructed upper sky for the reborn Phoenix */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%]"
-        style={{
-          background:
-            'linear-gradient(to top, rgba(8, 6, 4, 0.97) 0%, rgba(8, 6, 4, 0.65) 58%, transparent 100%)',
-        }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] bg-[#080604]/86"
       />
 
       {/* Dedicated upper sky window so the reborn soaring Phoenix crowns the invitation */}

@@ -1,7 +1,7 @@
 /**
  * MOKSHA X — Golden Ratio (1.618) 3-Family Festival Typography Scale
  *
- * - Display / Headings / Performer Names: Cormorant Garamond
+ * - Display / Headings / Performer Names: Cinzel
  * - Body / Navigation / Functional UI: Manrope
  * - Dates / Stage Codes / Metadata: IBM Plex Mono
  */
@@ -16,7 +16,7 @@ export const TYPOGRAPHY_COLORS = {
 
 export interface TypeScaleLevel {
   id: 'meta' | 'body' | 'secondaryHeading' | 'sectionHeading' | 'majorHeading' | 'heroDisplay'
-  fontFamily: 'Cormorant Garamond' | 'Manrope' | 'IBM Plex Mono'
+  fontFamily: 'Cinzel' | 'Manrope' | 'IBM Plex Mono'
   desktopPx: number
   mobilePx: number
   clampCss: string
@@ -42,7 +42,7 @@ export const GOLDEN_TYPE_SCALE: readonly TypeScaleLevel[] = [
   },
   {
     id: 'secondaryHeading',
-    fontFamily: 'Cormorant Garamond',
+    fontFamily: 'Cinzel',
     desktopPx: 26,
     mobilePx: 20,
     clampCss: 'clamp(1.25rem, 1.08rem + 0.65vw, 1.625rem)',
@@ -50,7 +50,7 @@ export const GOLDEN_TYPE_SCALE: readonly TypeScaleLevel[] = [
   },
   {
     id: 'sectionHeading',
-    fontFamily: 'Cormorant Garamond',
+    fontFamily: 'Cinzel',
     desktopPx: 42,
     mobilePx: 28,
     clampCss: 'clamp(1.75rem, 1.38rem + 1.55vw, 2.625rem)',
@@ -58,7 +58,7 @@ export const GOLDEN_TYPE_SCALE: readonly TypeScaleLevel[] = [
   },
   {
     id: 'majorHeading',
-    fontFamily: 'Cormorant Garamond',
+    fontFamily: 'Cinzel',
     desktopPx: 68,
     mobilePx: 38,
     clampCss: 'clamp(2.375rem, 1.55rem + 3.0vw, 4.25rem)',
@@ -66,7 +66,7 @@ export const GOLDEN_TYPE_SCALE: readonly TypeScaleLevel[] = [
   },
   {
     id: 'heroDisplay',
-    fontFamily: 'Cormorant Garamond',
+    fontFamily: 'Cinzel',
     desktopPx: 110,
     mobilePx: 46,
     clampCss: 'clamp(2.875rem, 1.45rem + 5.6vw, 6.875rem)',

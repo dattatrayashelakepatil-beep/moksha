@@ -268,7 +268,7 @@ function bakeVolcanicAshSurface(
   ctx.stroke()
 
   ctx.fillStyle = 'rgba(232, 201, 141, 0.34)'
-  ctx.font = '500 20px "Cormorant Garamond", Georgia, serif'
+  ctx.font = '500 20px "Cinzel", Georgia, serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(roman, width * 0.5, height * 0.5 - 2)

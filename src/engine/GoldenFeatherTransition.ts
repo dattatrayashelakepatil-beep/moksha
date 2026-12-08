@@ -316,6 +316,66 @@ export function computeFeatherToPhoenixTimeline(
 }
 
 /**
+ * Deterministic reverse transformation timeline for Hero exit -> Decade section:
+ * "Phoenix disintegrates step-by-step -> glowing ember vortex -> Golden Feather."
+ *
+ * Stage 1 (0.00 - 0.56): Wingtips, tail, torso & crest disintegrate step-by-step into swirling embers (`uDissolveMode = 0.0`).
+ * Stage 2 (0.08 - 0.72): Embers flow along curved vortex streams directly onto the Golden Feather geometry (`1.0 -> 0.0`).
+ * Stage 3 (0.32 - 0.72): Feather crystallizes from the ember stream (central rachis first, then golden barbs outward).
+ * Stage 4 (0.72 - 1.00): Converted Golden Feather glides smoothly onward before dispersing into The Decade.
+ */
+export function computePhoenixToFeatherTimeline(
+  rawProgress: number
+): FeatherToPhoenixTimelineSample {
+  const u = clamp01(rawProgress)
+
+  // Stage 1: Step-by-step burn disintegration (wingtips/tail -> body -> crest)
+  const phoenixMeshDissolve = smoothstep(0.05, 0.56, u)
+
+  // Stage 2: Ember particle stream flows from Phoenix (1.0) -> Golden Feather (0.0)
+  const particleFlowProgress = 1.0 - smoothstep(0.10, 0.74, u)
+  const particleVisibility =
+    smoothstep(0.04, 0.14, u) * (1.0 - smoothstep(0.76, 0.96, u))
+  // Keep surface embers alive once detached so they visibly convert into the Feather
+  const particleHandoff = 1.0 - smoothstep(0.05, 0.24, u)
+
+  // Stage 3: Feather crystallizes from ember vortex (central shaft first, barbs follow)
+  const featherTrajectoryProgress = THREE.MathUtils.lerp(
+    0.16,
+    0.92,
+    smoothstep(0.32, 0.98, u)
+  )
+  const rachisDissolveProgress = 1.0 - smoothstep(0.34, 0.54, u)
+  const barbDetachProgress = 1.0 - smoothstep(0.42, 0.70, u)
+  const featherDisintegration = 1.0 - smoothstep(0.34, 0.70, u)
+
+  const enterFeatherAlpha = smoothstep(0.32, 0.42, u)
+  const exitFeatherAlpha = 1.0 - smoothstep(0.88, 0.995, u)
+  const featherMeshOpacity = clamp01(enterFeatherAlpha * exitFeatherAlpha)
+  const featherActive = u > 0.31 && featherMeshOpacity > 0.004
+
+  const lightCatchIntensity =
+    0.52 + 0.48 * Math.sin(smoothstep(0.34, 0.92, u) * Math.PI)
+  const goldenRimLight = Math.sin(smoothstep(0.05, 0.74, u) * Math.PI)
+
+  return {
+    progress: u,
+    featherActive,
+    featherTrajectoryProgress,
+    featherDisintegration,
+    barbDetachProgress,
+    rachisDissolveProgress,
+    featherMeshOpacity,
+    lightCatchIntensity,
+    particleFlowProgress,
+    particleVisibility,
+    particleHandoff,
+    phoenixMeshDissolve,
+    goldenRimLight,
+  }
+}
+
+/**
  * Builds the detailed procedural 3D Phoenix Feather geometry:
  * 1. Curved central rachis (shaft) tapering from calamus base (s=0) to fine tip (s=1).
  * 2. Hundreds of individual asymmetric left & right feather barbs (vane) with natural

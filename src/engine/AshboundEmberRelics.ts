@@ -23,33 +23,12 @@ export interface CrystalRevealStroke {
   cleared?: boolean
 }
 
-// ============================================================================
-// DELICATE ROTATING OUTER GEODESIC WIREFRAME CAGE
-// ============================================================================
-
-function extractUniqueVerticesGeometry(geo: THREE.BufferGeometry): THREE.BufferGeometry {
-  const pos = geo.attributes.position
-  const unique: number[] = []
-  const seen = new Set<string>()
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    const y = pos.getY(i)
-    const z = pos.getZ(i)
-    const key = `${Math.round(x * 100)},${Math.round(y * 100)},${Math.round(z * 100)}`
-    if (!seen.has(key)) {
-      seen.add(key)
-      unique.push(x, y, z)
-    }
-  }
-  const ptsGeo = new THREE.BufferGeometry()
-  ptsGeo.setAttribute('position', new THREE.Float32BufferAttribute(unique, 3))
-  return ptsGeo
-}
-
 interface SharedCrystalPart {
   geometry: THREE.BufferGeometry
   localMatrix: THREE.Matrix4
   baseMap: THREE.Texture | null
+  normalMap: THREE.Texture | null
+  roughnessMap: THREE.Texture | null
   baseColor: THREE.Color
   partIndex: number
 }
@@ -126,23 +105,6 @@ export class AshboundEmberRelics {
     this.isSoftwareGl = isSoftwareGl
     this.group.name = 'MokshaAuthoritativeCrystalGLBRelics'
 
-    // Shared circular sprite texture for warm champagne-gold geodesic cage vertices
-    const dotCanvas = document.createElement('canvas')
-    dotCanvas.width = 32
-    dotCanvas.height = 32
-    const dctx = dotCanvas.getContext('2d')
-    if (dctx) {
-      const g = dctx.createRadialGradient(16, 16, 0, 16, 16, 15)
-      g.addColorStop(0, 'rgba(255, 240, 214, 1)')
-      g.addColorStop(0.45, 'rgba(255, 193, 90, 0.78)')
-      g.addColorStop(1, 'rgba(242, 163, 58, 0)')
-      dctx.fillStyle = g
-      dctx.fillRect(0, 0, 32, 32)
-    }
-    const dotTex = new THREE.CanvasTexture(dotCanvas)
-    dotTex.colorSpace = THREE.SRGBColorSpace
-    this.disposables.push(dotTex)
-
     // Shared radial amber core glow texture (placed inside the 3D crystal volume)
     const coreCanvas = document.createElement('canvas')
     coreCanvas.width = 128
@@ -162,7 +124,7 @@ export class AshboundEmberRelics {
     coreTex.colorSpace = THREE.SRGBColorSpace
     this.disposables.push(coreTex)
 
-    // Pre-create the 6 floating spatial anchor groups + rotating antique-gold geodesic cages
+    // Pre-create the 6 floating spatial anchor groups (natural mineral clusters without artificial outer wireframe cages)
     const emissivePalette = [
       new THREE.Color('#D95C18'),
       new THREE.Color('#F07822'),
@@ -231,43 +193,12 @@ export class AshboundEmberRelics {
         uTunnelLight: { value: 0.45 },
       }
 
-      // Delicate rotating outer antique-gold geodesic wireframe cage proportioned to crystal height
+      // Keep empty cageGroup unpopulated (artificial outer neon/wireframe cages removed per art direction)
       const cageGroup = new THREE.Group()
-      const cageRadius = v.worldHeight * 0.52 * v.cageRadiusMultiplier
-      const icoGeo = new THREE.IcosahedronGeometry(cageRadius, 1)
-      icoGeo.scale(0.96, v.cageStretchY * 0.96, 0.96)
-      const cageWireGeo = new THREE.WireframeGeometry(icoGeo)
-      const cageDotGeo = extractUniqueVerticesGeometry(icoGeo)
-      icoGeo.dispose()
-
-      const cageLineMat = new THREE.LineBasicMaterial({
-        color: new THREE.Color(idx % 2 === 0 ? '#E8C98D' : '#A98743'),
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      })
-      const cageLines = new THREE.LineSegments(cageWireGeo, cageLineMat)
-      cageLines.renderOrder = 6
-      cageGroup.add(cageLines)
-
-      const cageDotMat = new THREE.PointsMaterial({
-        map: dotTex,
-        color: new THREE.Color('#FFF0D6'),
-        size: 0.088,
-        sizeAttenuation: true,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
-      const cageDots = new THREE.Points(cageDotGeo, cageDotMat)
-      cageDots.renderOrder = 7
-      cageGroup.add(cageDots)
-
-      root.add(cageGroup)
+      const cageLineMat = new THREE.LineBasicMaterial({ visible: false })
+      const cageDotMat = new THREE.PointsMaterial({ visible: false })
       this.group.add(root)
-
-      this.disposables.push(cageWireGeo, cageLineMat, cageDotGeo, cageDotMat)
+      this.disposables.push(cageLineMat, cageDotMat)
 
       this.nodes.push({
         id: card.id,
@@ -511,8 +442,10 @@ export class AshboundEmberRelics {
         this.sharedGeometries.push(geo)
 
         const rawMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
-        const basicMat = rawMat as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | undefined
-        const map = basicMat?.map ?? null
+        const stdMat = rawMat as THREE.MeshStandardMaterial | undefined
+        const map = stdMat?.map ?? null
+        const normalMap = stdMat?.normalMap ?? null
+        const roughnessMap = stdMat?.roughnessMap ?? null
         if (map && !seenTextures.has(map)) {
           map.colorSpace = THREE.SRGBColorSpace
           map.anisotropy = this.qualityTier === 'performance' ? 2 : 4
@@ -520,13 +453,23 @@ export class AshboundEmberRelics {
           seenTextures.add(map)
           this.sharedTextures.push(map)
         }
+        if (normalMap && !seenTextures.has(normalMap)) {
+          seenTextures.add(normalMap)
+          this.sharedTextures.push(normalMap)
+        }
+        if (roughnessMap && !seenTextures.has(roughnessMap)) {
+          seenTextures.add(roughnessMap)
+          this.sharedTextures.push(roughnessMap)
+        }
 
         const localMatrix = new THREE.Matrix4().multiplyMatrices(normMatrix, mesh.matrixWorld)
         parts.push({
           geometry: geo,
           localMatrix,
           baseMap: map,
-          baseColor: basicMat?.color ? basicMat.color.clone() : new THREE.Color('#ffffff'),
+          normalMap,
+          roughnessMap,
+          baseColor: stdMat?.color ? stdMat.color.clone() : new THREE.Color('#ffffff'),
           partIndex: partIndex++,
         })
 
@@ -552,29 +495,33 @@ export class AshboundEmberRelics {
         node.instanceHolder = instanceHolder
 
         for (const part of parts) {
-          // Smoky amber glass PBR surface with deep burnt-orange undertones & champagne-gold reflections
-          const warmAlbedos = ['#F0C27B', '#E8B268', '#DF9E52']
+          // Natural smoky amber quartz PBR surface with refined mineral inclusions & champagne-gold reflections
+          const warmAlbedos = ['#E8B268', '#D99345', '#C87E34']
+          const isInnerCore = part.partIndex > 0
           const pbrMat = new THREE.MeshPhysicalMaterial({
             map: part.baseMap,
-            bumpMap: part.baseMap,
-            bumpScale: 0.018,
+            normalMap: part.normalMap,
+            normalScale: new THREE.Vector2(isInnerCore ? 0.25 : 0.38, isInnerCore ? 0.25 : 0.38),
+            roughnessMap: part.roughnessMap,
+            bumpMap: part.normalMap ? null : part.baseMap,
+            bumpScale: 0.012,
             color: new THREE.Color(warmAlbedos[part.partIndex % warmAlbedos.length]),
-            roughness: this.isSoftwareGl ? 0.24 : 0.16,
-            metalness: 0.18,
-            clearcoat: 0.92,
-            clearcoatRoughness: 0.12,
+            roughness: this.isSoftwareGl ? 0.20 : isInnerCore ? 0.18 : 0.11,
+            metalness: isInnerCore ? 0.14 : 0.06,
+            clearcoat: isInnerCore ? 0.45 : 1.0,
+            clearcoatRoughness: 0.07,
             reflectivity: 0.96,
-            ior: 1.62,
-            specularIntensity: 1.15,
+            ior: 1.56,
+            specularIntensity: 1.08,
             specularColor: new THREE.Color('#E8C98D'),
-            envMapIntensity: this.isSoftwareGl ? 1.65 : 1.58,
+            envMapIntensity: this.isSoftwareGl ? 1.45 : 1.38,
             emissive: node.emissiveTint.clone(),
             emissiveMap: part.baseMap,
-            emissiveIntensity: 0.28,
+            emissiveIntensity: isInnerCore ? 0.22 : 0.14,
             transparent: true,
-            opacity: 0.96,
-            depthWrite: true,
-            side: THREE.FrontSide,
+            opacity: isInnerCore ? 0.46 : 0.92,
+            depthWrite: !isInnerCore,
+            side: isInnerCore ? THREE.DoubleSide : THREE.FrontSide,
           })
 
           this.attachSmokyAmberRevealShader(pbrMat, node.shaderUniforms, part.localMatrix)

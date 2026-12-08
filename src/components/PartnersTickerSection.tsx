@@ -55,14 +55,7 @@ export function PartnersTickerSection({ festival }: PartnersTickerSectionProps) 
       </div>
 
       {/* Rotating Partner Names Ribbon */}
-      <div
-        className="relative py-2 ticker-wrapper overflow-hidden"
-        style={{
-          maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)',
-          WebkitMaskImage:
-            'linear-gradient(to right, transparent, black 8%, black 92%, transparent)',
-        }}
-      >
+      <div className="relative py-2 ticker-wrapper overflow-hidden border-y border-[#A98743]/20">
         <div
           className="ticker-track-left"
           style={{ '--ticker-duration': '52s' } as React.CSSProperties}
@@ -85,7 +78,7 @@ export function PartnersTickerSection({ festival }: PartnersTickerSectionProps) 
           className="w-full sm:w-auto whitespace-nowrap"
         >
           <span>Partnership Enquiries</span>
-          <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" />
+          <ArrowUpRight className="w-4 h-4 text-[#E8C98D]" />
         </MokshaLinkButton>
       </div>
     </section>

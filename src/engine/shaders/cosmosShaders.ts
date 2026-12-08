@@ -57,8 +57,8 @@ function createDefaultTrailArray(isVel: boolean): THREE.Vector4[] {
  * stretching, and gradual disturbance expansion/decay — NEVER concentric water ripples.
  *
  * Palette calibrated strictly to MOKSHA X:
- *   Obsidian (#070912), Midnight Indigo (#10142A), Deep Violet (#39245D), Cosmic Blue (#344B82),
- *   Deep Burgundy (#421421), Crimson (#A62935), Ember Orange (#FF6029), Molten Gold (#FFB84A).
+ *   Deep Obsidian (#080604), Dark Charcoal (#15100C), Burnt Orange (#A94312),
+ *   Phoenix Orange (#D95C18), Amber (#F2A33A), Champagne Gold (#E8C98D).
  */
 export function createCosmicSkyMaterial(
   lowPower = false,

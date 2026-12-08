@@ -21,7 +21,7 @@ const DESKTOP_QUICK_LINKS: { id: SceneId; label: string }[] = [
 ]
 
 const ROLLING_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
-const ROLLING_TRANSITION = `transform 0.75s ${ROLLING_EASE}, opacity 0.75s ${ROLLING_EASE}, filter 0.75s ${ROLLING_EASE}`
+const ROLLING_TRANSITION = `transform 0.65s ${ROLLING_EASE}, opacity 0.65s ${ROLLING_EASE}`
 
 export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
   const [step, setStep] = useState<{ active: number; exiting: number | null }>({
@@ -34,10 +34,10 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
     if (paused) return undefined
     const timer = window.setInterval(() => {
       setStep((prev) => ({
-        active: (prev.active + 1) % 3,
+        active: (prev.active + 1) % 2,
         exiting: prev.active,
       }))
-    }, 3200)
+    }, 3600)
     return () => window.clearInterval(timer)
   }, [paused])
 
@@ -48,7 +48,6 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
       return {
         transform: 'translateY(0%)',
         opacity: 1,
-        filter: 'blur(0px)',
         transition: ROLLING_TRANSITION,
       }
     }
@@ -56,14 +55,12 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
       return {
         transform: 'translateY(-100%)',
         opacity: 0,
-        filter: 'blur(4px)',
         transition: ROLLING_TRANSITION,
       }
     }
     return {
       transform: 'translateY(100%)',
       opacity: 0,
-      filter: 'blur(4px)',
       transition: 'none',
     }
   }
@@ -74,67 +71,40 @@ export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
       onMouseLeave={() => setPaused(false)}
       data-rolling-logo="true"
       data-active-index={step.active}
-      className="relative inline-flex items-center h-10 md:h-12 min-w-[112px] sm:min-w-[180px] overflow-hidden text-[#e6cc93] select-none"
+      className="relative inline-flex items-center h-10 md:h-12 min-w-[116px] sm:min-w-[172px] overflow-hidden text-[#E8C98D] select-none"
     >
-      {/* Screen-reader accessible label */}
       <span className="sr-only">MOKSHA {roman}</span>
 
-      {/* State 1: Regal Editorial Serif (Cormorant Garamond + italicized roman X) */}
+      {/* State 0: Cinzel Serif */}
       <span
         aria-hidden="true"
         data-logo-state="0"
         style={{
           ...getLayerStyle(0),
-          fontFamily: "var(--font-display)",
+          fontFamily: 'var(--font-display)',
         }}
-        className="absolute inset-0 flex items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[0.08em] text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
+        className="absolute inset-0 flex items-center gap-1.5 text-lg sm:text-xl font-semibold tracking-[0.08em] text-[#E8C98D] whitespace-nowrap leading-none"
       >
         <span>MOKSHA</span>
-        <span
-          style={{ fontFamily: "var(--font-display)" }}
-          className="italic text-[1.12em] font-semibold tracking-normal text-[#e6cc93] leading-none"
-        >
-          {roman}
-        </span>
+        <span className="text-[#FFF0D6] leading-none">{roman}</span>
       </span>
 
-      {/* State 2: Modern Devanagari-Inspired Display (Yatra One + shirorekha top bar + stylized X) */}
+      {/* State 1: Devanagari Script paired cleanly with Cinzel Roman numeral */}
       <span
         aria-hidden="true"
         data-logo-state="1"
         style={getLayerStyle(1)}
-        className="absolute inset-0 flex items-center gap-2 text-lg sm:text-xl text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
+        className="absolute inset-0 flex items-center gap-2 text-lg sm:text-xl text-[#E8C98D] whitespace-nowrap leading-none"
       >
         <span
-          style={{ fontFamily: "'Yatra One', system-ui, sans-serif" }}
-          className="border-t border-[#e6cc93]/80 pt-0.5 tracking-[0.06em] uppercase text-[#e6cc93] leading-none"
-        >
-          MOKSHA
-        </span>
-        <span
-          style={{ fontFamily: "var(--font-display)" }}
-          className="italic text-[1.12em] tracking-normal text-[#e6cc93] leading-none"
-        >
-          {roman}
-        </span>
-      </span>
-
-      {/* State 3: Modern Minimalist Hindi Devanagari */}
-      <span
-        aria-hidden="true"
-        data-logo-state="2"
-        style={getLayerStyle(2)}
-        className="absolute inset-0 flex items-center gap-2.5 text-lg sm:text-xl text-[#e6cc93] whitespace-nowrap leading-none will-change-[transform,opacity,filter]"
-      >
-        <span
-          style={{ fontFamily: "var(--font-display)" }}
-          className="font-normal tracking-[0.04em] text-[1.08em] text-[#e6cc93] leading-none"
+          style={{ fontFamily: 'var(--font-sans)' }}
+          className="font-medium tracking-[0.02em] text-[#E8C98D] leading-none"
         >
           मोक्ष
         </span>
         <span
-          style={{ fontFamily: "var(--font-display)" }}
-          className="italic text-[1.15em] font-medium tracking-normal text-[#e6cc93] leading-none"
+          style={{ fontFamily: 'var(--font-display)' }}
+          className="font-semibold text-[#FFF0D6] leading-none"
         >
           {roman}
         </span>
@@ -184,10 +154,10 @@ export function Navbar({ festival, activeScene, onNavigate, onMenuOpenChange }: 
   return (
     <>
       <header
-        className={`fixed inset-x-0 top-0 z-40 safe-top transition-all duration-300 ${
+        className={`fixed inset-x-0 top-0 z-40 safe-top transition-colors duration-300 ${
           scrolled
             ? 'bg-[#080604] border-b border-[#FFF0D6]/[0.08] py-2.5 sm:py-3'
-            : 'bg-gradient-to-b from-[#080604]/90 via-[#080604]/44 to-transparent py-3.5 sm:py-5'
+            : 'bg-[#080604]/55 py-3.5 sm:py-5'
         }`}
       >
         <div className="container-editorial px-3.5 sm:px-8 lg:px-14 flex items-center justify-between gap-2 sm:gap-8">
