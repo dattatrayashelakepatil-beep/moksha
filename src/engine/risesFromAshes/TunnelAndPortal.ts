@@ -401,10 +401,12 @@ export class TunnelAndPortal {
           if (r < uDissolve * 1.05) discard;
           float rim = smoothstep(0.84, 0.99, r);
           float openEdge = smoothstep(0.12, 0.0, abs(r - uDissolve * 1.05)) * step(0.02, uDissolve);
-          float alpha = (0.86 + rim * 0.12) * (1.0 - uDissolve * 0.75);
-          vec3 darkSeal = vec3(0.055, 0.044, 0.038);
-          vec3 amberEdge = vec3(0.95, 0.65, 0.24);
-          vec3 col = mix(darkSeal, amberEdge, clamp(rim * 0.3 + openEdge * 0.95, 0.0, 1.0));
+          float radialVein = 0.5 + 0.5 * sin(atan(p.y, p.x) * 6.0 + r * 8.0 - uTime * 0.45);
+          float alpha = (0.94 + rim * 0.04) * (1.0 - uDissolve * 0.78);
+          vec3 darkSeal = vec3(0.004, 0.0025, 0.0018);
+          vec3 amberEdge = vec3(0.88, 0.42, 0.08);
+          float edgeGlow = rim * (0.08 + radialVein * 0.06 + uDissolve * 0.35) + openEdge * 0.95;
+          vec3 col = mix(darkSeal, amberEdge, clamp(edgeGlow, 0.0, 1.0));
           gl_FragColor = vec4(col, max(0.0, alpha));
         }
       `,

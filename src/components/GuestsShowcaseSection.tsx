@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import {
   buildLegacyArchiveEntries,
@@ -11,7 +11,6 @@ import { MokshaButton } from './ui/MokshaButton'
 
 interface GuestsShowcaseSectionProps {
   onModalOpenChange?: (open: boolean) => void
-  onScrollToY?: (targetY: number) => void
 }
 
 interface ArchivalPlateMediaProps {
@@ -64,6 +63,7 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
 
   const [selectedId, setSelectedId] = useState<string>(DEFAULT_FEATURED_GUEST_ID)
   const [monographOpen, setMonographOpen] = useState(false)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
 
   const activeIndex = useMemo(
     () => resolveSelectedIndex(authenticEntries, selectedId),
@@ -86,6 +86,27 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
       selectEntryByIndex(nextIndex)
     },
     [activeIndex, authenticEntries.length, selectEntryByIndex]
+  )
+
+  const handleTouchStart = useCallback((e: TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0]
+    if (!touch) return
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }, [])
+
+  const handleTouchEnd = useCallback(
+    (e: TouchEvent<HTMLDivElement>) => {
+      const start = touchStartRef.current
+      touchStartRef.current = null
+      const touch = e.changedTouches[0]
+      if (!start || !touch) return
+      const dx = touch.clientX - start.x
+      const dy = touch.clientY - start.y
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        handleStep(dx < 0 ? 1 : -1)
+      }
+    },
+    [handleStep]
   )
 
   useEffect(() => {
@@ -119,13 +140,34 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
       id="guests"
       data-scene="guests"
       aria-labelledby="legacy-archive-heading"
-      className="relative overflow-x-clip bg-[#080604] py-20 sm:py-24 lg:py-32 scroll-mt-20"
+      className="relative overflow-x-clip py-24 sm:py-28 lg:py-36 scroll-mt-20"
+      style={{
+        background:
+          'linear-gradient(to bottom, transparent 0%, rgba(8, 6, 4, 0.94) 10%, rgba(8, 6, 4, 0.96) 90%, transparent 100%)',
+      }}
     >
       <div className="relative z-10 container-editorial xl:pr-14 px-5 sm:px-8 lg:px-14">
         {/* Curated Visual Exhibition Composition — Large Archival Portrait + Editorial Selection */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+        <div
+          className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start"
+          onKeyDown={(e) => {
+            if (monographOpen) return
+            if (e.key === 'ArrowRight') {
+              e.preventDefault()
+              handleStep(1)
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault()
+              handleStep(-1)
+            }
+          }}
+        >
           {/* Left: Selected Featured Archival Portrait Plate */}
-          <div className="lg:col-span-5" data-reveal="up">
+          <div
+            className="lg:col-span-5"
+            data-reveal="up"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <button
               type="button"
               onClick={() => setMonographOpen(true)}
@@ -134,9 +176,12 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
             >
               <div className="legacy-print-plate is-featured p-3 sm:p-4 rounded-[4px]">
                 <ArchivalPlateMedia entry={activeEntry} featured />
-                <div className="mt-3.5 px-1">
+                <div className="mt-3.5 px-1 flex items-baseline justify-between gap-3">
                   <span className="font-display text-lg font-medium text-[#FFF0D6]">
                     {activeEntry.profile.name}
+                  </span>
+                  <span className="type-meta text-[#E8C98D] shrink-0">
+                    {activeEntry.yearDisplay}
                   </span>
                 </div>
               </div>
@@ -156,13 +201,29 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
                 </h2>
               </div>
 
-              {/* Selected Guest Name Only */}
-              <div className="pt-6 border-t border-[#A98743]/24 space-y-5">
-                <h3 className="font-display text-3xl sm:text-4xl font-medium text-[#FFF0D6] leading-[1.1]">
-                  {activeEntry.profile.name}
-                </h3>
+              {/* Selected Guest Dossier (verified archive fields only) */}
+              <div className="pt-6 border-t border-[#A98743]/24 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 type-meta">
+                  <span className="text-[#E8C98D]">
+                    {activeEntry.editionTitle} · {activeEntry.yearDisplay}
+                  </span>
+                  <span className="text-[#D8C5A5]/75">{activeEntry.statusLabel}</span>
+                </div>
 
-                <div className="pt-1 flex flex-wrap items-center gap-3">
+                <div>
+                  <h3 className="font-display text-3xl sm:text-4xl font-medium text-[#FFF0D6] leading-[1.1]">
+                    {activeEntry.profile.name}
+                  </h3>
+                  <p className="mt-1.5 type-meta text-[#D8C5A5]">
+                    {activeEntry.categoryLabel} · {activeEntry.profile.eventAssociation}
+                  </p>
+                </div>
+
+                <p className="type-body text-[#D8C5A5]/90 max-w-[46ch]">
+                  {activeEntry.profile.description}
+                </p>
+
+                <div className="pt-2 flex flex-wrap items-center gap-3">
                   <MokshaButton
                     variant="secondary"
                     size="sm"
@@ -188,16 +249,19 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
                   >
                     Inspect Portrait
                   </MokshaButton>
+                  <span className="type-meta text-[#D8C5A5]/65 ml-auto tabular-nums">
+                    {activeIndex + 1} / {authenticEntries.length}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Staggered Authentic Portrait Contact Sheet (No Decorative Numbers, No Placeholders) */}
             <div className="pt-6 border-t border-[#A98743]/18">
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4 items-end">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-3.5 items-start">
                 {authenticEntries.map((entry, idx) => {
                   const isSelected = entry.profile.id === activeEntry.profile.id
-                  const staggerOffset = idx % 2 === 1 ? 'sm:translate-y-2' : ''
+                  const staggerOffset = idx % 2 === 1 ? 'md:translate-y-2' : ''
                   return (
                     <button
                       key={entry.profile.id}
@@ -227,7 +291,7 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
                         />
                       </div>
                       <p
-                        className={`mt-1.5 truncate font-body text-[11px] transition-colors ${
+                        className={`mt-1.5 font-body text-[11px] leading-snug transition-colors ${
                           isSelected ? 'text-[#E8C98D] font-medium' : 'text-[#D8C5A5]/75'
                         }`}
                       >
@@ -277,13 +341,26 @@ export function GuestsShowcaseSection({ onModalOpenChange }: GuestsShowcaseSecti
               </div>
 
               <div className="md:col-span-7 flex flex-col justify-between gap-8">
-                <div>
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-3 type-meta">
+                    <span className="text-[#E8C98D]">
+                      {activeEntry.editionTitle} · {activeEntry.yearDisplay}
+                    </span>
+                    <span aria-hidden="true" className="text-[#A98743]/50">·</span>
+                    <span className="text-[#D8C5A5]">{activeEntry.statusLabel}</span>
+                  </div>
                   <h3
                     id="monograph-title"
                     className="font-display text-3xl sm:text-4xl font-medium text-[#FFF0D6] leading-[1.08]"
                   >
                     {activeEntry.profile.name}
                   </h3>
+                  <p className="type-meta text-[#D8C5A5]">
+                    {activeEntry.categoryLabel} · {activeEntry.profile.eventAssociation}
+                  </p>
+                  <p className="type-body text-[#D8C5A5]/90 pt-1">
+                    {activeEntry.profile.description}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#FFF0D6]/[0.08] pt-5">

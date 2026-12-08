@@ -299,27 +299,28 @@ export function App() {
     [syncScrollLock]
   )
 
-  // Hero entrance choreography (respects prefers-reduced-motion)
+  // Hero entrance choreography (runs when website Hero becomes visible; respects prefers-reduced-motion)
   useEffect(() => {
+    if (ashesIntroActive || !combinedLoadState.ready) return undefined
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReducedMotion) return
+    if (prefersReducedMotion) return undefined
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.hero-stagger',
-        { y: 18, opacity: 0 },
+        { y: 16, opacity: 0 },
         {
           y: 0,
           opacity: 1,
-          duration: 0.95,
-          stagger: 0.09,
+          duration: 0.78,
+          stagger: 0.08,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
         }
       )
     })
     return () => ctx.revert()
-  }, [])
+  }, [ashesIntroActive, combinedLoadState.ready])
 
   // Ensure #hero sits cleanly at top when intro is bypassed or completed
   useEffect(() => {
@@ -397,11 +398,11 @@ export function App() {
         })
       })
 
-      // 4. Scroll-Driven Edition (I -> X) & Calendar Odometer (imperative DOM update)
+      // 4. Scroll-Driven Edition (I -> X) & Calendar Odometer (settles cleanly before center viewport)
       ScrollTrigger.create({
         trigger: '#odometer-trigger',
-        start: 'top 86%',
-        end: 'bottom 32%',
+        start: 'top 90%',
+        end: 'top 44%',
         scrub: true,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
@@ -582,16 +583,6 @@ export function App() {
     }
   }, [])
 
-  const scrollToY = useCallback((targetY: number) => {
-    markProgrammaticScroll(1050)
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (lenisRef.current && !prefersReducedMotion) {
-      lenisRef.current.scrollTo(targetY, { duration: 0.78 })
-    } else {
-      window.scrollTo({ top: targetY, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
-    }
-  }, [])
-
   const handleAshesIntroComplete = useCallback((fromPortal = false) => {
     if (fromPortal) {
       // Hold full golden portal veil while swapping behind it to Hero Cosmic Sky + Phoenix, then dissolve smoothly
@@ -765,7 +756,7 @@ export function App() {
 
         <SectionDivider subtle />
 
-        <GuestsShowcaseSection onModalOpenChange={handleModalChange} onScrollToY={scrollToY} />
+        <GuestsShowcaseSection onModalOpenChange={handleModalChange} />
 
         <SectionDivider subtle />
 

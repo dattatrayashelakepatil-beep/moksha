@@ -68,7 +68,7 @@ export const UniverseManifestoSection = forwardRef<
       data-scene="universe"
       className="relative section-shell"
     >
-      <div className="container-editorial space-y-24 sm:space-y-32">
+      <div className="container-editorial xl:pr-14 space-y-24 sm:space-y-32">
         {/* Scroll-Driven Edition I -> X & Festival Calendar Odometer */}
         <div id="odometer-trigger" data-reveal="up">
           <EditionDateOdometer

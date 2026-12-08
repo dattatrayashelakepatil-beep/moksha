@@ -117,7 +117,7 @@ const RIBBON_FRAGMENT = /* glsl */ `
     col = mix(col, brightEmber, smoothstep(0.52, 0.84, temp));
     col = mix(col, warmIvoryCore, smoothstep(0.86, 0.99, temp) * (1.0 - along * 0.78));
 
-    float alpha = clamp(core * vIntensity * 0.33, 0.0, 0.36);
+    float alpha = clamp(core * vIntensity * 0.25, 0.0, 0.28);
     gl_FragColor = vec4(col, alpha);
   }
 `
@@ -908,10 +908,15 @@ export class PhoenixFireEffects {
       (isGlide ? 1.45 : 1.15) * scale +
       this.smoothWingEnergy * 0.72 * scale +
       thrustFactor * 0.65 * scale
-    const followRate = 1.0 - Math.exp(-dt * (20.0 + thrustFactor * 6.0 + speedRatio * 5.0))
+    const followRate = 1.0 - Math.exp(-dt * (26.0 + thrustFactor * 6.0 + speedRatio * 5.0))
     const fvx = flightVel ? THREE.MathUtils.clamp(flightVel.x, -8.5, 8.5) : 0
     const fvy = flightVel ? THREE.MathUtils.clamp(flightVel.y, -8.5, 8.5) : 0
     const fvz = flightVel ? THREE.MathUtils.clamp(flightVel.z, -10.0, 10.0) : 0
+    // Prevent steep pitched poses in Hero/Rebirth from pulling flame ribbons straight down like vertical wires;
+    // fire curls backward along the wake and lifts gently with thermal buoyancy.
+    const aftX = -this.tmpForward.x
+    const aftY = Math.max(-0.14, -this.tmpForward.y * 0.45)
+    const aftZ = -Math.abs(this.tmpForward.z) * 0.65 - 0.35
 
     for (let r = 0; r < maxRibbons; r++) {
       const baseV = r * RIBBON_SEGMENTS * 2
@@ -957,12 +962,13 @@ export class PhoenixFireEffects {
           cur.lerp(prev, followRate)
           const tFrac = s / (RIBBON_SEGMENTS - 1)
           const wakeMul = (0.14 + tFrac * 0.24) * (0.35 + speedRatio * 0.55)
-          const swirlX = Math.sin(elapsed * 5.2 - s * 0.56 + stream.seed * 18.0) * 0.22 * tFrac * scale
+          const swirlX = Math.sin(elapsed * 5.6 - s * 0.56 + stream.seed * 18.0) * 0.28 * tFrac * scale
           const swirlY =
-            (0.28 + Math.cos(elapsed * 4.4 - s * 0.48 + stream.seed * 11.0) * 0.16) * tFrac * scale
-          cur.x += (-this.tmpForward.x * trailAdvect * (1.0 - speedRatio * 0.45) - fvx * wakeMul + swirlX) * dt
-          cur.y += (-this.tmpForward.y * trailAdvect * (1.0 - speedRatio * 0.45) - fvy * wakeMul + swirlY) * dt
-          cur.z += (-this.tmpForward.z * trailAdvect * (1.0 - speedRatio * 0.45) - fvz * wakeMul) * dt
+            (0.42 + Math.cos(elapsed * 4.6 - s * 0.48 + stream.seed * 11.0) * 0.18) * tFrac * scale
+          const swirlZ = Math.cos(elapsed * 4.2 - s * 0.52 + stream.seed * 14.0) * 0.2 * tFrac * scale
+          cur.x += (aftX * trailAdvect * (1.0 - speedRatio * 0.45) - fvx * wakeMul + swirlX) * dt
+          cur.y += (aftY * trailAdvect * (1.0 - speedRatio * 0.45) - fvy * wakeMul + swirlY) * dt
+          cur.z += (aftZ * trailAdvect * (1.0 - speedRatio * 0.45) - fvz * wakeMul + swirlZ) * dt
         }
       }
 

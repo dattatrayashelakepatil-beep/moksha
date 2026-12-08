@@ -164,12 +164,12 @@ export function computeProjectionInvariantCameraFrame(
  */
 export const CANONICAL_COMPOSITIONS: Record<SceneId, SceneComposition> = {
   hero: {
-    // Centered in the upper-middle sky gracefully above the main MOKSHA X heading
-    phoenixPos: [0.0, 0.62, -0.15],
-    phoenixRot: [-0.08, 0.38, -0.08],
-    phoenixScale: 0.9,
-    cameraPos: [0.0, 0.12, 6.55],
-    cameraLookAt: [0.0, 0.12, 0.0],
+    // Centered in the upper sky gracefully below navbar and above MOKSHA X heading
+    phoenixPos: [0.0, 0.75, -0.15],
+    phoenixRot: [-0.08, 0.34, -0.06],
+    phoenixScale: 0.88,
+    cameraPos: [0.0, 0.08, 6.65],
+    cameraLookAt: [0.0, 0.08, 0.0],
     cameraFov: 42,
     wingBeatAmp: 0.68,
     wingBeatSpeed: 2.1,

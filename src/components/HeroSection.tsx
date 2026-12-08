@@ -14,39 +14,26 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
     <section
       id="hero"
       data-scene="hero"
-      className="relative min-h-[100svh] flex flex-col justify-between pt-20 sm:pt-24 pb-[max(5.5rem,env(safe-area-inset-bottom))] sm:pb-10 px-5 sm:px-8 lg:px-14"
+      className="relative min-h-[100svh] flex flex-col justify-between pt-20 sm:pt-24 pb-[max(4.5rem,env(safe-area-inset-bottom))] sm:pb-7 px-5 sm:px-8 lg:px-14"
     >
-      {/* Subtle Deep Obsidian bottom legibility gradient on mobile/tablet */}
+      {/* Smooth Deep Obsidian bottom legibility gradient across all viewports */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] min-[1100px]:hidden"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%]"
         style={{
           background:
-            'linear-gradient(to top, rgba(8, 6, 4, 0.96) 0%, rgba(8, 6, 4, 0.74) 56%, transparent 100%)',
+            'linear-gradient(to top, rgba(8, 6, 4, 0.94) 0%, rgba(8, 6, 4, 0.68) 54%, transparent 100%)',
         }}
       />
 
-      {/* Restrained right-side Deep Obsidian legibility veil on desktop so typography stays crisp beside the soaring Phoenix */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none hidden min-[1100px]:block absolute inset-y-0 right-0 w-[52%]"
-        style={{
-          background:
-            'linear-gradient(to left, rgba(8, 6, 4, 0.86) 0%, rgba(8, 6, 4, 0.48) 62%, transparent 100%)',
-        }}
-      />
-
-      {/* Main Responsive Stage Composition — synchronized with 3D Phoenix framing */}
-      <div className="container-editorial flex-1 flex flex-col justify-end min-[1100px]:grid min-[1100px]:grid-cols-12 min-[1100px]:items-center gap-6 relative z-10 xl:pr-16">
-        {/* Left desktop sky canvas reserved exclusively for the 3D Phoenix */}
-        <div className="hidden min-[1100px]:block min-[1100px]:col-span-5 min-h-[440px]" />
-
-        {/* Upper sky canvas for Mobile & Tablet */}
-        <div className="h-[14svh] sm:h-[30svh] min-[1100px]:hidden shrink-0" />
+      {/* Main Responsive Stage Composition — synchronized with upper-sky 3D Phoenix framing */}
+      <div className="container-editorial flex-1 flex flex-col justify-end items-center gap-4 relative z-10 pb-2 sm:pb-4">
+        {/* Dedicated upper sky canvas kept completely open for the soaring 3D Phoenix */}
+        <div className="h-[34svh] sm:h-[40svh] lg:h-[44svh] shrink-0" aria-hidden="true" />
 
         {/* Editorial Festival Display Block — Cinzel + Manrope UI + IBM Plex Mono */}
-        <div className="min-[1100px]:col-span-7 flex flex-col items-center text-center min-[1100px]:items-end min-[1100px]:text-right pb-3 min-[1100px]:pb-0">
-          <p className="type-meta text-[#D8C5A5] mb-4 hero-stagger">
+        <div className="flex flex-col items-center text-center">
+          <p className="type-meta text-[#D8C5A5] mb-3 sm:mb-4 hero-stagger">
             NIT Agartala · <span className="text-[#E8C98D]">{festival.dates.yearTarget}</span>
           </p>
 
@@ -54,12 +41,12 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
             MOKSHA <span className="text-gold">{festival.edition.roman}</span>
           </h1>
 
-          <p className="mt-4 sm:mt-5 type-subheading text-[#FFF0D6]/90 max-w-[34ch] text-balance hero-stagger font-normal">
+          <p className="mt-3 sm:mt-4 type-subheading text-[#FFF0D6]/90 max-w-[34ch] text-balance hero-stagger font-normal">
             A decade of culture.
           </p>
 
           {/* Primary Action + Secondary Link */}
-          <div className="mt-9 sm:mt-11 w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center min-[1100px]:justify-end gap-4 sm:gap-7 hero-stagger">
+          <div className="mt-7 sm:mt-9 w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-6 hero-stagger">
             <MokshaButton
               variant="primary"
               size="lg"
@@ -90,7 +77,7 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
       </div>
 
       {/* Quiet Editorial Bottom Rail */}
-      <div className="mt-4 min-[1100px]:mt-10 container-editorial flex items-center justify-center sm:justify-between gap-4 type-meta text-[#D8C5A5]/80 relative z-10 pt-3 sm:pr-32 xl:pr-16">
+      <div className="mt-3 sm:mt-6 container-editorial flex items-center justify-center gap-4 type-meta text-[#D8C5A5]/80 relative z-10 pt-2">
         <span className="whitespace-nowrap truncate">
           Gymkhana · BCC · NIT Agartala
         </span>

@@ -32,32 +32,39 @@ export const PhoenixRebirthSection = forwardRef<PhoenixRebirthHandle, PhoenixReb
       <section
         id="rebirth"
         data-scene="rebirth"
-        className="relative min-h-[122svh] sm:min-h-[138svh] lg:min-h-[155svh] flex flex-col justify-between py-16 sm:py-20 px-5 sm:px-8 lg:px-14"
+        className="relative min-h-[135svh] sm:min-h-[148svh] lg:min-h-[164svh] flex flex-col justify-between py-16 sm:py-20 px-5 sm:px-8 lg:px-14"
       >
-        {/* Top-pinned minimalist cinema title card — leaves center 72%+ open for the soaring 3D Phoenix */}
-        <div className="sticky top-20 sm:top-24 z-10 max-w-3xl mx-auto w-full text-center pointer-events-none">
-          <p className="type-meta text-[#E8C98D] mb-3">
+        {/* Top-pinned minimalist cinema title card — leaves center sky open for the soaring 3D Phoenix */}
+        <div className="sticky top-20 sm:top-24 z-10 max-w-3xl mx-auto w-full text-center pointer-events-none px-4 py-2">
+          <p
+            className="type-meta text-[#E8C98D] mb-2.5"
+            style={{ textShadow: '0 2px 12px rgba(8, 6, 4, 0.96)' }}
+          >
             Rebirth
           </p>
 
           <h2
             ref={headingRef}
             className="type-major text-[#FFF0D6] text-balance"
-            style={{ opacity: 0.4 }}
+            style={{
+              opacity: 0.4,
+              textShadow: '0 2px 24px rgba(8, 6, 4, 0.96), 0 0 12px rgba(8, 6, 4, 0.88)',
+            }}
           >
             The Phoenix <span className="text-gold">returns.</span>
           </h2>
 
           <p
             ref={stageRef}
-            className="mt-3 type-meta text-[#D8C5A5]"
+            className="mt-3 type-meta text-[#E8C98D]"
+            style={{ textShadow: '0 2px 14px rgba(8, 6, 4, 0.98)' }}
           >
             Embers Gather
           </p>
         </div>
 
-        {/* Interactive GPU Particle Assembly Replay */}
-        <div className="relative z-10 max-w-xl mx-auto text-center pb-6">
+        {/* Interactive GPU Particle Assembly Replay — anchored cleanly below the soaring Phoenix */}
+        <div className="relative z-10 max-w-xl mx-auto text-center pt-16 pb-4">
           {onReplayAssembly && (
             <MokshaButton
               variant="secondary"

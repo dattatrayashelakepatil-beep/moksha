@@ -756,25 +756,27 @@ export function RisesFromAshesIntro({
       {/* Tunnel Flight & Autopilot Progress Hairline */}
       {isTunnelPhase && !snapshot.paused && (
         <div
-          className="fixed inset-x-0 flex flex-col items-center px-6"
+          className="fixed inset-x-0 flex flex-col items-center px-6 pointer-events-none"
           style={{
             bottom: isTouchMode
               ? 'max(28px, calc(env(safe-area-inset-bottom) + 20px))'
               : '3.5rem',
           }}
         >
-          <p className="text-[11px] uppercase tracking-[0.32em] text-[#f2b35e]/90 mb-2">
-            {snapshot.state === 'PORTAL_TRANSITION'
-              ? 'CROSSING THE THRESHOLD'
-              : snapshot.autopilotActive
-                ? 'GUIDED BY THE FLAME'
-                : 'THE GOLDEN PASSAGE'}
-          </p>
-          <div className="w-44 sm:w-52 h-[2px] bg-[#e6cc93]/20 overflow-hidden">
-            <div
-              className="h-full bg-[#ffd382] transition-[width] duration-100"
-              style={{ width: `${Math.round(snapshot.tunnelProgress * 100)}%` }}
-            />
+          <div className="rounded-[4px] border border-[#A98743]/35 bg-[#080604]/82 px-5 py-2.5 flex flex-col items-center">
+            <p className="text-[11px] uppercase tracking-[0.32em] text-[#f2b35e] mb-2">
+              {snapshot.state === 'PORTAL_TRANSITION'
+                ? 'CROSSING THE THRESHOLD'
+                : snapshot.autopilotActive
+                  ? 'GUIDED BY THE FLAME'
+                  : 'THE GOLDEN PASSAGE'}
+            </p>
+            <div className="w-44 sm:w-52 h-[2px] bg-[#e6cc93]/20 overflow-hidden">
+              <div
+                className="h-full bg-[#ffd382] transition-[width] duration-100"
+                style={{ width: `${Math.round(snapshot.tunnelProgress * 100)}%` }}
+              />
+            </div>
           </div>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import { CULTURAL_ARENAS } from '../config/festivalData'
 import { soundEngine } from '../engine/SoundEngine'
 import { MokshaButton } from './ui/MokshaButton'
@@ -83,7 +83,9 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
                 <article
                   key={arena.id}
                   className={`border-b border-[#A98743]/22 transition-colors duration-150 ${
-                    isActive ? 'bg-[#15100C]/85' : 'hover:bg-[#15100C]/45'
+                    isActive
+                      ? 'bg-[#15100C]/85 border-l-2 border-l-[#E8C98D]'
+                      : 'hover:bg-[#15100C]/45 border-l-2 border-l-transparent'
                   }`}
                 >
                   <button
@@ -102,8 +104,14 @@ export function CulturalArenasSection({ onRegisterClick }: CulturalArenasSection
                       >
                         {arena.title}
                       </h3>
-                      <span className="type-meta text-[#D8C5A5]/80 shrink-0">
-                        {arena.tag}
+                      <span className="inline-flex items-center gap-2 type-meta text-[#D8C5A5]/80 shrink-0">
+                        <span>{arena.tag}</span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`w-4 h-4 text-[#E8C98D] transition-transform duration-200 lg:hidden ${
+                            isActive ? 'rotate-180' : ''
+                          }`}
+                        />
                       </span>
                     </div>
 

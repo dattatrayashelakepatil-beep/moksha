@@ -31,10 +31,14 @@ export function ExcitedCtaSection({ festival, onModalOpenChange }: ExcitedCtaSec
       data-scene="excited"
       className="relative min-h-[100svh] flex flex-col justify-end pt-20 pb-16 sm:pb-24 lg:pb-28 px-5 sm:px-8 lg:px-14"
     >
-      {/* Lower Obsidian readability scrim while preserving unobstructed upper sky for the reborn Phoenix */}
+      {/* Smooth Obsidian readability scrim preserving unobstructed upper sky for the reborn Phoenix */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] bg-[#080604]/86"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[68%]"
+        style={{
+          background:
+            'linear-gradient(to top, #080604 0%, rgba(8, 6, 4, 0.92) 50%, rgba(8, 6, 4, 0.52) 78%, transparent 100%)',
+        }}
       />
 
       {/* Dedicated upper sky window so the reborn soaring Phoenix crowns the invitation */}

@@ -278,7 +278,6 @@ export class PhoenixEngine {
   private ashesIntroElapsed = 0
   private ashesSlowFpsStreak = 0
   private ashesContextLostExit: (() => void) | null = null
-  private ashesPerformanceFallback: (() => void) | null = null
   private phoenixAssetLoaded = false
   private openworldRuinsReady = false
   private openworldCrystalsReady = false
@@ -353,7 +352,7 @@ export class PhoenixEngine {
   private rafId = 0
   private timerId = 0
   private resizeObserver: ResizeObserver | null = null
-  private clock = new THREE.Clock()
+  private lastFrameTimeMs = performance.now()
   private elapsedTime = 0
   private frameCounter = 0
   private fpsWindowStart = performance.now()
@@ -1388,7 +1387,6 @@ export class PhoenixEngine {
       this.ashesWorld = null
     }
     this.ashesContextLostExit = callbacks.onPortalComplete ?? null
-    this.ashesPerformanceFallback = callbacks.onPerformanceFallback ?? null
     this.ashesMobileQuality = Boolean(
       callbacks.isMobileQuality ?? (this.isMobile || this.isTouchDevice)
     )
@@ -1524,7 +1522,6 @@ export class PhoenixEngine {
     this.ashesIntroElapsed = 0
     this.ashesSlowFpsStreak = 0
     this.ashesContextLostExit = null
-    this.ashesPerformanceFallback = null
     if (this.ashesWorld) {
       this.scene.remove(this.ashesWorld.root)
       this.ashesWorld.dispose()
@@ -2139,10 +2136,17 @@ export class PhoenixEngine {
     this.isPaused = true
   }
 
+  private consumeFrameDelta(): number {
+    const now = performance.now()
+    const dt = Math.max(0, (now - this.lastFrameTimeMs) / 1000)
+    this.lastFrameTimeMs = now
+    return dt
+  }
+
   public resume(): void {
     if (!this.isPaused) return
     this.isPaused = false
-    this.clock.getDelta()
+    this.lastFrameTimeMs = performance.now()
     this.perfMonitor.resetClock()
   }
 
@@ -2210,7 +2214,7 @@ export class PhoenixEngine {
       if (this.isDisposed) return
 
       if (!this.isPaused) {
-        const dt = Math.min(this.clock.getDelta(), 0.05)
+        const dt = Math.min(this.consumeFrameDelta(), 0.05)
         this.elapsedTime += dt
         const t = this.elapsedTime
 
@@ -2385,7 +2389,8 @@ export class PhoenixEngine {
             this.fpsWindowStart = now
             this.adaptQualityForFps(this.fpsEstimate)
 
-            // Guard against genuinely too-slow real hardware (<20 fps sustained after warmup)
+            // Gracefully step down rendering load if real hardware sustains <20 fps after warmup
+            // instead of aborting the user's 3D intro unexpectedly.
             if (
               !this.isSoftwareGl &&
               !document.hidden &&
@@ -2394,16 +2399,15 @@ export class PhoenixEngine {
               this.fpsEstimate < 20
             ) {
               this.ashesSlowFpsStreak++
-              if (this.ashesSlowFpsStreak >= 4) {
-                const fallbackCb = this.ashesPerformanceFallback
-                this.stopRisesFromAshesIntro()
-                fallbackCb?.()
-                if (this.isSoftwareGl) {
-                  this.afterDraw(tick)
-                } else {
-                  this.rafId = requestAnimationFrame(tick)
+              if (this.ashesSlowFpsStreak >= 3) {
+                this.ashesSlowFpsStreak = 0
+                this.bloomActive = false
+                if (this.qualityTier !== 'performance') {
+                  this.applyQualityTier('performance', true)
                 }
-                return
+                if (this.renderer && this.renderer.getPixelRatio() > 1) {
+                  this.renderer.setPixelRatio(1)
+                }
               }
             } else {
               this.ashesSlowFpsStreak = 0

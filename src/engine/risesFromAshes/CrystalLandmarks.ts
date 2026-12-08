@@ -26,10 +26,10 @@ interface CrystalLandmarkInstance {
 }
 
 // Pre-allocated zero-GC scratch colors & vectors
-const _colAmberBase = new THREE.Color('#8f4c16')
-const _colAmberLit = new THREE.Color('#c98332')
-const _colEmissiveBase = new THREE.Color('#4a1e06')
-const _colEmissiveLit = new THREE.Color('#b87822')
+const _colAmberBase = new THREE.Color('#c47126')
+const _colAmberLit = new THREE.Color('#e69c3c')
+const _colEmissiveBase = new THREE.Color('#5a2206')
+const _colEmissiveLit = new THREE.Color('#d98726')
 const _tmpWorldPos = new THREE.Vector3()
 const _tmpCamPos = new THREE.Vector3()
 
@@ -809,11 +809,11 @@ export class CrystalLandmarks {
       inst.innerTextPivot.lookAt(_tmpCamPos)
 
       // Smooth smoky amber glass clearing & subtle champagne-gold edge reflection on discovery
-      inst.crystalMaterial.opacity = 0.56 - dAnim * 0.30
-      inst.crystalMaterial.emissiveIntensity = 0.16 + inst.nearbyBlend * 0.18 + dAnim * 0.22
-      inst.crystalMaterial.color.copy(_colAmberBase).lerp(_colAmberLit, dAnim)
-      inst.crystalMaterial.emissive.copy(_colEmissiveBase).lerp(_colEmissiveLit, dAnim)
-      inst.fresnelMaterial.uniforms.uIntensity.value = 0.16 + inst.nearbyBlend * 0.14 + dAnim * 0.20
+      inst.crystalMaterial.opacity = 0.54 - dAnim * 0.30
+      inst.crystalMaterial.emissiveIntensity = 0.22 + inst.nearbyBlend * 0.34 + dAnim * 0.28
+      inst.crystalMaterial.color.copy(_colAmberBase).lerp(_colAmberLit, Math.min(1, dAnim + inst.nearbyBlend * 0.38))
+      inst.crystalMaterial.emissive.copy(_colEmissiveBase).lerp(_colEmissiveLit, Math.min(1, dAnim + inst.nearbyBlend * 0.38))
+      inst.fresnelMaterial.uniforms.uIntensity.value = 0.22 + inst.nearbyBlend * 0.28 + dAnim * 0.22
 
       // Inner ash core converges into letters -> Name fades in first -> Theme fades in last
       inst.coreAshMat.uniforms.uTime.value = time

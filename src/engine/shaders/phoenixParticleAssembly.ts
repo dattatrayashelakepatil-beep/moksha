@@ -331,7 +331,7 @@ export class PhoenixParticleAssembly {
           // Mode-specific arrival presence
           float featherDetachGate = smoothstep(0.0, 0.08, tFeatherRaw);
           float scatterPresence = mix(0.84, 0.96, smoothstep(0.0, 0.22, uProgress));
-          float rubblePresence = mix(0.52, 0.98, smoothstep(0.0, 0.28, uProgress) * 0.6 + vAshIgnition * 0.4);
+          float rubblePresence = mix(0.36, 0.96, smoothstep(0.0, 0.28, uProgress) * 0.55 + vAshIgnition * 0.45);
           float modePresence = mix(mix(scatterPresence, featherDetachGate * 0.96, isFeatherMode), rubblePresence, isRubbleMode);
 
           float settleDamp = mix(0.88, 0.34, vSettle);
@@ -380,8 +380,8 @@ export class PhoenixParticleAssembly {
           vec3 standardCol = mix(flightCol, vTargetColor * 1.10, vSettle * 0.82);
           standardCol = mix(standardCol, warmWhiteHot, clamp(core * 0.30 * (1.0 - vSettle * 0.58) + vLockFlash * 0.24, 0.0, 1.0));
 
-          // Mode 2 (Rises From The Ashes): gradual grey ash -> glowing orange ember -> Phoenix's own materials
-          vec3 greyAsh = vec3(0.44, 0.41, 0.39);
+          // Mode 2 (Rises From The Ashes): smoldering warm obsidian ash -> glowing orange ember -> Phoenix's own materials
+          vec3 greyAsh = vec3(0.30, 0.21, 0.15);
           vec3 ashGlow = mix(greyAsh, phoenixOrange * 1.08, smoothstep(0.05, 0.50, vAshIgnition));
           ashGlow = mix(ashGlow, moltenAmber, smoothstep(0.44, 0.86, vAshIgnition) * (0.48 + 0.52 * vHeat));
           vec3 rubbleCol = mix(ashGlow, vTargetColor * 1.12, vSettle * 0.86);

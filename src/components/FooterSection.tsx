@@ -13,7 +13,7 @@ export function FooterSection({ festival, onNavigate }: FooterSectionProps) {
     <footer
       id="footer"
       data-scene="footer"
-      className="relative pt-16 sm:pt-20 pb-16 sm:pb-12 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] safe-bottom"
+      className="relative pt-16 sm:pt-20 pb-16 sm:pb-12 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] border-t border-[#A98743]/18 safe-bottom"
     >
       <div className="container-editorial">
         {/* Top Wordmark + Return-to-Top Control */}
