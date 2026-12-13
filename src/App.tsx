@@ -14,15 +14,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import { Navbar } from './components/Navbar'
 import { RisesFromAshesIntro } from './components/RisesFromAshesIntro'
+import { CinematicPhoenixIntro } from './components/CinematicPhoenixIntro'
+import { RevealGuestsSection } from './components/RevealGuestsSection'
 import {
-  checkRisesFromAshesEligibility,
   isRisesFromAshesCapable,
   isTouchPrimaryDevice,
 } from './engine/risesFromAshes/checkEligibility'
-import {
-  ASHES_CHECKPOINT_STORAGE_KEY,
-  ASHES_SESSION_STORAGE_KEY,
-} from './engine/risesFromAshes/risesFromAshesLogic'
 import { HeroSection } from './components/HeroSection'
 import {
   UniverseManifestoSection,
@@ -41,11 +38,11 @@ import { RegistrationModal } from './components/RegistrationModal'
 import { ScheduleSection } from './components/ScheduleSection'
 import { LegacyTimelineSection } from './components/LegacyTimelineSection'
 import { MyPlanDrawer } from './components/MyPlanDrawer'
+import { MokshaGuide } from './components/MokshaGuide'
 import { useMyPlan } from './config/myPlan'
 import { AudioControl } from './components/AudioControl'
 import { CinematicLoader } from './components/CinematicLoader'
 import { SectionDivider } from './components/ui/SectionPrimitives'
-import { MokshaButton } from './components/ui/MokshaButton'
 import { soundEngine } from './engine/SoundEngine'
 import { DEFAULT_PHOENIX_CONFIG, loadPhoenixAssetConfig } from './config/phoenixConfig'
 import {
@@ -121,9 +118,10 @@ export function App() {
   })
   const [simulatedLoadState, setSimulatedLoadState] = useState<EngineLoadState | null>(null)
   const [loaderDismissed, setLoaderDismissed] = useState(() => autostartMode)
-  const [ashesIntroActive, setAshesIntroActive] = useState<boolean>(() =>
-    checkRisesFromAshesEligibility()
-  )
+  // The open world is no longer the mandatory opening: it is the optional
+  // "REVEAL THE GUESTS" side quest, so it stays unmounted until the visitor asks for it.
+  const [ashesIntroActive, setAshesIntroActive] = useState(false)
+  const [introZoneActive, setIntroZoneActive] = useState(false)
   const [portalRevealPhase, setPortalRevealPhase] = useState<'idle' | 'peak' | 'fading'>('idle')
   const [ashesCapable] = useState<boolean>(() => isRisesFromAshesCapable())
   const [touchIntroDevice] = useState<boolean>(() => isTouchPrimaryDevice())
@@ -140,11 +138,13 @@ export function App() {
   const navChromeRef = useRef<HTMLDivElement | null>(null)
   const manifestoRef = useRef<UniverseManifestoHandle | null>(null)
   const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
-  const [overlayOpen, setOverlayOpen] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
-  const [relaunchHidden, setRelaunchHidden] = useState(false)
   const overlayStateRef = useRef({ nav: false, modal: false })
+  const questReturnScrollRef = useRef(0)
+  const questActiveRef = useRef(false)
+  const questHistoryPushedRef = useRef(false)
+  const introZoneRef = useRef(false)
   const myPlan = useMyPlan()
 
   // Non-blocking runtime config hydration + real typography readiness tracking
@@ -303,7 +303,6 @@ export function App() {
   const syncScrollLock = useCallback((source: 'nav' | 'modal', open: boolean) => {
     overlayStateRef.current[source] = open
     const locked = overlayStateRef.current.nav || overlayStateRef.current.modal
-    setOverlayOpen(locked)
     if (locked) {
       lenisRef.current?.stop()
       document.body.style.overflow = 'hidden'
@@ -332,34 +331,9 @@ export function App() {
     setRegisterOpen(false)
   }, [])
 
-  // Keep the floating flight relaunch discoverable outside content-dense chapters
-  // (guest archive, chairman letter, closing invitation) so it never covers them.
+  // Track quest activity for the history/popstate bridge without re-binding listeners.
   useEffect(() => {
-    if (ashesIntroActive || typeof IntersectionObserver === 'undefined') {
-      setRelaunchHidden(false)
-      return undefined
-    }
-
-    const targets = ['arenas', 'schedule', 'legacy', 'visit', 'excited']
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => Boolean(el))
-
-    if (targets.length === 0) return undefined
-
-    const visible = new Set<Element>()
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) visible.add(entry.target)
-          else visible.delete(entry.target)
-        })
-        setRelaunchHidden(visible.size > 0)
-      },
-      { rootMargin: '-30% 0px -30% 0px', threshold: 0 }
-    )
-
-    targets.forEach((el) => observer.observe(el))
-    return () => observer.disconnect()
+    questActiveRef.current = ashesIntroActive
   }, [ashesIntroActive])
 
   // Hero entrance choreography (runs when website Hero becomes visible; respects prefers-reduced-motion)
@@ -637,6 +611,22 @@ export function App() {
     return () => window.cancelAnimationFrame(id)
   }, [fontsReady])
 
+  // The engine can finish loading after the intro has already measured its scroll
+  // position. Re-apply the live intro progress so the visitor always lands in the void.
+  useEffect(() => {
+    if (!engineLoadState.ready) return undefined
+    const id = window.requestAnimationFrame(() => {
+      const introTrigger = ScrollTrigger.getById('phoenix-cinematic-intro')
+      if (!introTrigger) return
+      const progress = introTrigger.progress
+      engineRef.current?.setScrollState({
+        introProgress: progress,
+        inIntroZone: progress < 0.995,
+      })
+    })
+    return () => window.cancelAnimationFrame(id)
+  }, [engineLoadState.ready, reloadNonce])
+
   const scrollToSection = useCallback((id: string) => {
     const el = document.getElementById(id)
     if (!el) return
@@ -644,7 +634,6 @@ export function App() {
     // before calling Lenis.scrollTo, otherwise Lenis ignores scrollTo while stopped.
     overlayStateRef.current.nav = false
     overlayStateRef.current.modal = false
-    setOverlayOpen(false)
     document.body.style.overflow = ''
     lenisRef.current?.start()
 
@@ -660,7 +649,69 @@ export function App() {
     }
   }, [])
 
-  const handleAshesIntroComplete = useCallback((fromPortal = false) => {
+  const handleIntroProgress = useCallback((progress: number, inZone: boolean) => {
+    engineRef.current?.setScrollState({ introProgress: progress, inIntroZone: inZone })
+  }, [])
+
+  // Hide the navigation while the pinned opening owns the viewport, then restore it the
+  // moment the hero reaches the top. Derived from scroll geometry, so a fast jump or a
+  // ScrollTrigger refresh can never leave the chrome stuck in the wrong state.
+  useEffect(() => {
+    if (ashesIntroActive) return undefined
+    const sync = () => {
+      const hero = document.getElementById('hero')
+      const intro = document.getElementById('phoenix-intro')
+      if (!hero || !intro) {
+        if (introZoneRef.current) {
+          introZoneRef.current = false
+          setIntroZoneActive(false)
+        }
+        return
+      }
+      const hide = window.scrollY < hero.offsetTop - 8
+      if (introZoneRef.current !== hide) {
+        introZoneRef.current = hide
+        setIntroZoneActive(hide)
+      }
+    }
+    sync()
+    const timer = window.setTimeout(sync, 900)
+    window.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+    }
+  }, [ashesIntroActive, reloadNonce, fontsReady])
+
+  const handleSkipIntro = useCallback(() => {
+    markProgrammaticScroll(1500)
+    soundEngine.playUiCue('chapter')
+    const hero = document.getElementById('hero')
+    if (!hero) return
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(hero, { duration: 1.05, force: true })
+    } else {
+      hero.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [])
+
+  const handleQuestEnter = useCallback(() => {
+    if (questActiveRef.current) return
+    questActiveRef.current = true
+    questReturnScrollRef.current = window.scrollY || window.pageYOffset || 0
+    lenisRef.current?.stop()
+    document.body.style.overflow = 'hidden'
+    setAshesIntroActive(true)
+
+    if (typeof window !== 'undefined') {
+      window.history.pushState({ mokshaQuest: true }, '')
+      questHistoryPushedRef.current = true
+    }
+  }, [])
+
+  const handleQuestExit = useCallback((fromPortal = false) => {
     if (fromPortal) {
       // Hold full golden portal veil while swapping behind it to Hero Cosmic Sky + Phoenix, then dissolve smoothly
       setPortalRevealPhase('peak')
@@ -673,34 +724,49 @@ export function App() {
         setPortalRevealPhase('idle')
       }, 1150)
     }
+
     engineRef.current?.stopRisesFromAshesIntro()
+    questActiveRef.current = false
     setAshesIntroActive(false)
     document.body.style.overflow = ''
-    window.scrollTo({ top: 0, behavior: 'auto' })
-    lenisRef.current?.start()
-    if (navChromeRef.current) {
-      navChromeRef.current.style.opacity = '1'
-      navChromeRef.current.style.pointerEvents = 'auto'
-    }
+
+    const returnY = questReturnScrollRef.current
+    // The world mounts as a full-screen overlay and the homepage is hidden while it is
+    // open, so the document is short at this instant. Wait for the layout to be restored
+    // (two frames) before restoring the scroll position, otherwise the browser clamps the
+    // jump to the current document height and the visitor lands at the top of the page.
     window.requestAnimationFrame(() => {
-      ScrollTrigger.sort()
-      ScrollTrigger.refresh()
-      lenisRef.current?.resize()
+      window.requestAnimationFrame(() => {
+        ScrollTrigger.sort()
+        ScrollTrigger.refresh()
+        lenisRef.current?.resize()
+        lenisRef.current?.start()
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(returnY, { immediate: true, force: true })
+        } else {
+          window.scrollTo(0, returnY)
+        }
+      })
     })
+
+    // Leaving through the in-game return should also drop the history entry we pushed,
+    // so the browser back button never re-opens a finished quest.
+    if (questHistoryPushedRef.current) {
+      questHistoryPushedRef.current = false
+      window.history.back()
+    }
   }, [])
 
-  const handleReplayAshesIntro = useCallback(() => {
-    try {
-      window.sessionStorage.removeItem(ASHES_SESSION_STORAGE_KEY)
-      window.sessionStorage.removeItem(ASHES_CHECKPOINT_STORAGE_KEY)
-    } catch {
-      // Ignore storage errors
+  // Browser back inside the side quest returns to the homepage instead of leaving the site.
+  useEffect(() => {
+    const onPopState = () => {
+      if (!questActiveRef.current) return
+      questHistoryPushedRef.current = false
+      handleQuestExit(false)
     }
-    window.scrollTo({ top: 0, behavior: 'auto' })
-    lenisRef.current?.stop()
-    document.body.style.overflow = 'hidden'
-    setAshesIntroActive(true)
-  }, [])
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [handleQuestExit])
 
   return (
     <div className="relative min-h-[100svh] bg-[#080604] text-[#FFF0D6]">
@@ -737,12 +803,12 @@ export function App() {
         </Suspense>
       </StageErrorBoundary>
 
-      {/* RISES FROM THE ASHES — Interactive 3D Open-World Prelude (Desktop-only, seamless portal handoff) */}
+      {/* REVEAL THE GUESTS — Optional 3D side quest (the open world stays unmounted until entered) */}
       {ashesIntroActive && (
         <RisesFromAshesIntro
           engineRef={engineRef}
           active={ashesIntroActive}
-          onComplete={handleAshesIntroComplete}
+          onComplete={handleQuestExit}
         />
       )}
 
@@ -761,7 +827,12 @@ export function App() {
 
       {/* Fixed Global Sticky Navigation (mounted strictly when website is active so only one Sound control exists) */}
       {!ashesIntroActive && (
-        <div ref={navChromeRef} className="transition-opacity duration-300">
+        <div
+          ref={navChromeRef}
+          className={`transition-opacity duration-500 ${
+            introZoneActive ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+        >
           <Navbar
             festival={festival}
             activeSection={activeSection}
@@ -774,27 +845,10 @@ export function App() {
         </div>
       )}
 
-      {/* Single Sound Control for Desktop 3D Intro only (Website uses Navbar Sound control; touch intro uses Pause menu) */}
+      {/* Single Sound Control for the 3D side quest (Website uses Navbar Sound control) */}
       {ashesIntroActive && !touchIntroDevice && <AudioControl />}
 
-      {/* Discreet Relaunch Trigger for the interactive Rises From The Ashes 3D flight */}
-      {!ashesIntroActive && ashesCapable && !overlayOpen && (
-        <MokshaButton
-          variant="secondary"
-          size="sm"
-          data-testid="relaunch-ashes-flight"
-          onClick={handleReplayAshesIntro}
-          tabIndex={relaunchHidden ? -1 : undefined}
-          aria-hidden={relaunchHidden || undefined}
-          className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:left-auto sm:right-[max(1rem,env(safe-area-inset-right))] sm:translate-x-0 z-30 text-[11px] uppercase tracking-[0.14em] transition-opacity duration-300 ${
-            relaunchHidden ? 'pointer-events-none opacity-0 invisible' : 'opacity-100 visible'
-          }`}
-        >
-          Fly Phoenix
-        </MokshaButton>
-      )}
-
-      {/* Complete Functional Festival Website (strictly concealed while 3D intro is active to prevent text bleed) */}
+      {/* Complete Functional Festival Website (concealed while the side quest runs) */}
       <main
         id="main-content"
         aria-hidden={ashesIntroActive}
@@ -804,6 +858,14 @@ export function App() {
             : 'relative z-10 opacity-100 visible transition-opacity duration-500'
         }
       >
+
+        {/* BIRTH OF THE PHOENIX — scroll-driven creation sequence that hands off into the hero */}
+        <CinematicPhoenixIntro
+          brandRoman={festival.edition.roman}
+          tagline={festival.edition.tagline}
+          onProgress={handleIntroProgress}
+          onSkip={handleSkipIntro}
+        />
 
         <HeroSection
           festival={festival}
@@ -822,6 +884,13 @@ export function App() {
         />
 
         <UniverseManifestoSection ref={manifestoRef} festival={festival} />
+
+        {/* REVEAL THE GUESTS — the optional side quest entry, secondary to the Phoenix */}
+        <RevealGuestsSection
+          questAvailable={ashesCapable}
+          onEnter={handleQuestEnter}
+          onOpenArchive={() => scrollToSection('legacy')}
+        />
 
         {/* Golden Feather Bridge 1: About / Decade Section -> Major Festival Discovery (Arenas) */}
         <div
@@ -890,6 +959,8 @@ export function App() {
         onNavigate={scrollToSection}
         onOpenChange={handleModalChange}
       />
+
+      <MokshaGuide suppressed={introZoneActive || ashesIntroActive} />
     </div>
   )
 }

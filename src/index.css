@@ -805,6 +805,98 @@
   animation-play-state: paused;
 }
 
+@keyframes moksha-sigil-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes moksha-sigil-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes moksha-sigil-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes moksha-guide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes moksha-guide-sigil-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes moksha-guide-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.moksha-sigil-spin {
+  animation: moksha-sigil-spin 68s linear infinite;
+}
+
+.moksha-sigil-spin-reverse {
+  animation: moksha-sigil-spin-reverse 44s linear infinite;
+}
+
+.moksha-sigil-breathe {
+  animation: moksha-sigil-breathe 6.4s ease-in-out infinite;
+  animation-delay: var(--sigil-delay, 0s);
+}
+
+.moksha-guide-panel {
+  animation: moksha-guide-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 100% 100%;
+}
+
+.moksha-guide-launcher-ring {
+  animation: moksha-guide-sigil-spin 26s linear infinite;
+}
+
+.moksha-guide-typing span {
+  display: inline-block;
+  animation: moksha-guide-typing 1.2s ease-in-out infinite;
+}
+
+.moksha-guide-typing span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.moksha-guide-typing span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ticker-track-left,
   .ticker-track-right,
@@ -815,7 +907,12 @@
   .awakening-ring-slow,
   .awakening-ring-counter,
   .moksha-ember-anim,
-  .moksha-ash-anim {
+  .moksha-ash-anim,
+  .moksha-sigil-spin,
+  .moksha-sigil-spin-reverse,
+  .moksha-sigil-breathe,
+  .moksha-guide-launcher-ring,
+  .moksha-guide-typing span {
     animation: none;
   }
 

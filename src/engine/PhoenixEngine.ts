@@ -2911,12 +2911,15 @@ export class PhoenixEngine {
           } else if (this.inIntroZone && this.introProgress < 0.995) {
             const p = this.introProgress
             featherMode = 0.0
-            assemblyProgress = 0.04 + THREE.MathUtils.smoothstep(p, 0.0, 0.42) * 0.96
-            assemblyHandoff = THREE.MathUtils.smoothstep(p, 0.34, 0.54)
-            assemblyVisibility = 1.0 - THREE.MathUtils.smoothstep(p, 0.48, 0.58)
+            // Slow, deliberate awakening: the field stays suspended in the void through
+            // the first third of the scroll, then converges into the silhouette.
+            const formT = THREE.MathUtils.smoothstep(p, 0.05, 0.46)
+            assemblyProgress = 0.04 + Math.pow(formT, 1.35) * 0.96
+            assemblyHandoff = THREE.MathUtils.smoothstep(p, 0.4, 0.58)
+            assemblyVisibility = 1.0 - THREE.MathUtils.smoothstep(p, 0.52, 0.62)
             dissolveMode = 1.0
 
-            const emergeDissolve = 1.0 - THREE.MathUtils.smoothstep(p, 0.28, 0.46)
+            const emergeDissolve = 1.0 - THREE.MathUtils.smoothstep(p, 0.4, 0.56)
             const portalCrossFade =
               THREE.MathUtils.smoothstep(p, 0.825, 0.885) *
               (1.0 - THREE.MathUtils.smoothstep(p, 0.89, 0.945))
@@ -2930,11 +2933,13 @@ export class PhoenixEngine {
 
             entryEnergy =
               THREE.MathUtils.smoothstep(p, 0.72, 0.86) *
-              (1.0 - THREE.MathUtils.smoothstep(p, 0.89, 0.96))
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.89, 0.96)) *
+              0.62
             portalPhase = THREE.MathUtils.clamp((p - 0.7) / 0.29, 0, 1)
             portalIntensity =
               THREE.MathUtils.smoothstep(p, 0.71, 0.855) *
-              (1.0 - THREE.MathUtils.smoothstep(p, 0.885, 0.99))
+              (1.0 - THREE.MathUtils.smoothstep(p, 0.885, 0.99)) *
+              0.58
           } else if (activeMorphTimeline) {
             // Mode 1: Both Hero Phoenix -> Golden Feather disintegration AND #rebirth Feather -> Phoenix assembly
             featherMode = 1.0

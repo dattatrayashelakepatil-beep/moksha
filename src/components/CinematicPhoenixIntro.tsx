@@ -16,6 +16,8 @@ gsap.registerPlugin(ScrollTrigger)
 interface CinematicPhoenixIntroProps {
   onProgress: (progress: number, inZone: boolean) => void
   onSkip: () => void
+  brandRoman?: string
+  tagline?: string
 }
 
 function clamp01(v: number): number {
@@ -39,7 +41,12 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * - Smooth bidirectional forward/reverse scrubbing with zero React re-renders during scroll
  * - Automatic bypass when `prefers-reduced-motion: reduce` is active
  */
-export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIntroProps) {
+export function CinematicPhoenixIntro({
+  onProgress,
+  onSkip,
+  brandRoman = 'X',
+  tagline = 'A Decade of Culture',
+}: CinematicPhoenixIntroProps) {
   const [reducedMotion, setReducedMotion] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -47,6 +54,7 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
   )
 
   const sectionRef = useRef<HTMLElement | null>(null)
+  const brandRef = useRef<HTMLDivElement | null>(null)
   const cueRef = useRef<HTMLDivElement | null>(null)
   const stage2Ref = useRef<HTMLDivElement | null>(null)
   const stage3Ref = useRef<HTMLDivElement | null>(null)
@@ -77,6 +85,14 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
     if (!sectionEl) return undefined
 
     const applyVisualCues = (p: number) => {
+      // Stage 1 (0.00): the opening wordmark is the only thing on screen, then it
+      // dissolves into the particle field so the Phoenix owns the frame.
+      if (brandRef.current) {
+        const brandOpacity = 1.0 - smoothstep(0.035, 0.145, p)
+        brandRef.current.style.opacity = brandOpacity.toFixed(3)
+        brandRef.current.style.transform = `translate3d(0, ${(-smoothstep(0.035, 0.145, p) * 26).toFixed(1)}px, 0)`
+      }
+
       // Label 1 (0.00): "SCROLL TO ENTER / THE REBIRTH BEGINS" fades out cleanly into assembly
       if (cueRef.current) {
         const cueOpacity = 1.0 - smoothstep(0.05, 0.16, p)
@@ -183,6 +199,11 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
           applyVisualCues(p)
           onProgressRef.current(p, self.isActive || p < 0.995)
         },
+        onRefresh: (self) => {
+          const p = clamp01(self.progress)
+          applyVisualCues(p)
+          onProgressRef.current(p, self.isActive || p < 0.995)
+        },
       })
 
       // Sync initial state cleanly after ScrollTrigger calculates pin spacer geometry
@@ -226,11 +247,29 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
       aria-label="MOKSHA X Cinematic Phoenix Introduction"
       className="relative h-[100svh] w-full overflow-hidden select-none pointer-events-none"
     >
-      {/* Subtle top-left wordmark during deep cosmic entry (transitions naturally into Navbar on reveal) */}
-      <div className="absolute top-5 left-5 sm:top-7 sm:left-10 z-20 flex items-center">
-        <span className="font-display text-lg sm:text-xl font-medium tracking-[0.12em] text-[#FFF0D6] whitespace-nowrap">
-          MOKSHA <span className="text-gold">X</span>
-        </span>
+      {/* Stage 1 — The Void. Editorial branding is the only structure in the frame,
+          then it dissolves so the particles can carry the composition. */}
+      <div
+        ref={brandRef}
+        className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center will-change-transform"
+      >
+        <h1
+          className="type-hero text-[#FFF0D6] whitespace-nowrap"
+          style={{
+            textShadow: '0 6px 44px rgba(8, 6, 4, 0.92), 0 0 26px rgba(232, 201, 141, 0.14)',
+          }}
+        >
+          MOKSHA <span className="text-gold">{brandRoman}</span>
+        </h1>
+
+        <p className="mt-3 sm:mt-4 font-body text-[10px] sm:text-xs uppercase tracking-[0.34em] text-[#D8C5A5]/90">
+          {tagline}
+        </p>
+
+        <span
+          aria-hidden="true"
+          className="mt-6 block h-px w-16 bg-gradient-to-r from-transparent via-[#B68D45] to-transparent"
+        />
       </div>
 
       {/* Visible, accessible Skip Intro button */}
@@ -242,7 +281,7 @@ export function CinematicPhoenixIntro({ onProgress, onSkip }: CinematicPhoenixIn
           soundEngine.playUiCue('chapter')
           onSkip()
         }}
-        className="moksha-btn-secondary pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-30 h-8 px-3.5 text-[11px] tracking-[0.06em] whitespace-nowrap shrink-0 will-change-transform"
+        className="moksha-btn-secondary pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-[60] h-8 px-3.5 text-[11px] tracking-[0.06em] whitespace-nowrap shrink-0 will-change-transform"
         aria-label="Skip cinematic introduction and enter MOKSHA X"
       >
         <span>Skip Intro</span>
