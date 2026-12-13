@@ -272,9 +272,10 @@ export function LegacyTimelineSection() {
 
       const st = triggerRef.current
 
-      if (st && st.isActive) {
-        // Travel the pinned stage to the matching scroll position so the page
-        // and the rail never disagree about which edition is active.
+      if (st) {
+        // Travel the pinned stage to the matching scroll position so the rail
+        // and the page never disagree about which edition is active. Also
+        // covers a click made just before or after the pin has passed.
         const target = st.start + (st.end - st.start) * (next / LAST_INDEX)
         scrollToY(target)
         return
@@ -408,7 +409,7 @@ export function LegacyTimelineSection() {
             key={active.roman}
             className="legacy-edition-in grid grid-cols-1 gap-8 border-t border-white/[0.09] pt-7 lg:grid-cols-12 lg:gap-14 lg:pt-8"
           >
-            <div className="flex flex-col justify-center lg:col-span-7">
+            <div className="flex flex-col justify-center lg:col-span-6">
               <p className="type-meta text-[#E6A93C]">
                 Edition {active.roman} · {active.year}
               </p>
@@ -425,18 +426,18 @@ export function LegacyTimelineSection() {
               </p>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-6">
               <figure className="relative overflow-hidden bg-[#0E0B08]">
                 {active.photoUrl ? (
                   <img
                     src={active.photoUrl}
                     alt={`${active.title} — ${active.featuredArtist ?? 'archive'}`}
                     loading="lazy"
-                    className="aspect-[4/3] w-full object-cover lg:aspect-auto lg:h-[clamp(190px,28vh,320px)]"
+                    className="legacy-guest-frame w-full object-cover"
                     style={{ objectPosition: active.focalPoint ?? '50% 22%' }}
                   />
                 ) : (
-                  <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 text-center lg:aspect-auto lg:h-[clamp(190px,28vh,320px)]">
+                  <div className="legacy-guest-frame flex w-full flex-col items-center justify-center gap-3 text-center">
                     <span className="font-display text-6xl leading-none text-[#E6A93C]/25">
                       {active.roman}
                     </span>

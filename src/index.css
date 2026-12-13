@@ -905,6 +905,19 @@
   animation: legacy-edition-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* The guest portrait card: full-bleed on small screens, and as tall as the
+   pinned stage can spare on desktop so it never pushes the spotlight out. */
+.legacy-guest-frame {
+  aspect-ratio: 4 / 3;
+}
+
+@media (min-width: 1024px) {
+  .legacy-guest-frame {
+    aspect-ratio: auto;
+    height: clamp(190px, min(40vh, calc(100svh - 500px)), 420px);
+  }
+}
+
 /* While the archive is pinned, editions clipped by the rail edges soften out
    instead of being cut mid-letter. Each side fades only while there is
    content beyond it, so the first and last edition never look clipped. */
