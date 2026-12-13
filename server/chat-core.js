@@ -223,18 +223,37 @@ async function retrieveContext(ai, supabase, query) {
   }
 }
 
-export async function handleChat(payload = {}) {
-  const message = normalizeMessage(payload.message)
+/**
+ * The single source of truth for chat payload validation.
+ *
+ * Both public entry points call this through the request guard before the
+ * daily AI budget is reserved, so a malformed request cannot cost anything.
+ */
+export function validateChatPayload(payload) {
+  const body = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}
+  const message = normalizeMessage(body.message)
 
   if (!message) {
-    return { status: 400, body: { error: 'Please enter a message.' } }
+    return { error: 'Please enter a message.' }
   }
-  if (!Array.isArray(payload.history) && payload.history !== undefined) {
-    return { status: 400, body: { error: 'Invalid conversation history.' } }
+  if (!Array.isArray(body.history) && body.history !== undefined) {
+    return { error: 'Invalid conversation history.' }
   }
-  if (typeof payload.message === 'string' && payload.message.length > MAX_MESSAGE_LENGTH) {
-    return { status: 400, body: { error: 'Message is too long.' } }
+  if (typeof body.message === 'string' && body.message.length > MAX_MESSAGE_LENGTH) {
+    return { error: 'Message is too long.' }
   }
+
+  return { ok: true, message }
+}
+
+export async function handleChat(payload = {}) {
+  const validation = validateChatPayload(payload)
+
+  if (validation.error) {
+    return { status: 400, body: { error: validation.error } }
+  }
+
+  const message = validation.message
 
   if (isDeclineMessage(message)) {
     return { status: 200, body: { reply: 'Understood.' } }

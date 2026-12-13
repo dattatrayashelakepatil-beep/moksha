@@ -1,38 +1,15 @@
 /**
  * Vercel serverless entry point for MOKSHA GUIDE.
  *
- * The browser calls the same origin (`/api/chat`), so there is no CORS hop and
- * no separate host to keep alive. Local development uses `npm run chat`
- * instead (see server/index.js) with a Vite proxy.
+ * Every request passes the shared guard before the model is touched:
+ * method, origin, content type, body size, shared rate limit, payload
+ * validation, then the daily AI budget. See server/security/chat-guard.js.
  */
+
 import { FALLBACK_ERROR, handleChat } from '../server/chat-core.js'
+import { createChatGuard, respond } from '../server/security/chat-guard.js'
 
 const FUNCTION_TIMEOUT_MS = 45_000
-const RATE_WINDOW_MS = 15 * 60 * 1000
-const RATE_LIMIT = 60
-
-// Best effort only: serverless instances do not share memory. The real guard is
-// the rate limit on the Express server plus the per-instance cap below.
-const hits = new Map()
-
-function isRateLimited(ip) {
-  const now = Date.now()
-
-  if (hits.size > 5000) {
-    for (const [key, value] of hits) {
-      if (now - value.start > RATE_WINDOW_MS) hits.delete(key)
-    }
-  }
-
-  const entry = hits.get(ip)
-  if (!entry || now - entry.start > RATE_WINDOW_MS) {
-    hits.set(ip, { start: now, count: 1 })
-    return false
-  }
-
-  entry.count += 1
-  return entry.count > RATE_LIMIT
-}
 
 function withTimeout(promise, ms) {
   let timer
@@ -42,37 +19,74 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store')
+function readPayload(guard, req) {
+  const body = req.body
 
-  if (req.method === 'OPTIONS') {
-    res.status(204).end()
-    return
+  // Vercel parses application/json for us; a string arrives when parsing failed.
+  if (body && typeof body === 'object' && !Buffer.isBuffer(body)) {
+    const size = guard.checkBodySize(Buffer.byteLength(JSON.stringify(body), 'utf8'))
+    if (!size.ok) return size
+    return { ok: true, payload: body }
   }
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST')
-    res.status(405).json({ error: 'Method not allowed.' })
-    return
+  const text = Buffer.isBuffer(body) ? body.toString('utf8') : body
+  if (typeof text !== 'string' || !text.length) {
+    return { ok: false, response: { status: 400, body: { error: 'Invalid request body.' } } }
   }
+  return guard.parseBody(text)
+}
 
-  const forwarded = req.headers['x-forwarded-for']
-  const ip =
-    (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
-    req.socket?.remoteAddress ||
-    'unknown'
+function setCorsHeaders(guard, req, res, preflight = false) {
+  const origin = req.headers.origin
+  if (!origin || !guard.isOriginAllowed({ origin, requestHost: req.headers.host })) return false
 
-  if (isRateLimited(ip)) {
-    res.status(429).json({ error: 'Too many requests. Please try again later.' })
-    return
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Vary', 'Origin')
+  if (preflight) {
+    res.setHeader('Access-Control-Allow-Methods', 'POST')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    res.setHeader('Access-Control-Max-Age', '600')
   }
+  return true
+}
 
-  try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body
-    const result = await withTimeout(handleChat(body ?? {}), FUNCTION_TIMEOUT_MS)
-    res.status(result.status).json(result.body)
-  } catch (error) {
-    console.error('MOKSHA GUIDE function error:', error?.message)
-    res.status(500).json({ error: FALLBACK_ERROR })
+export function createChatHandler(guard = createChatGuard()) {
+  return async function handler(req, res) {
+    res.setHeader('Cache-Control', 'no-store')
+
+    try {
+      const checked = await guard.inspect({
+        method: req.method,
+        headers: req.headers,
+        socketAddress: req.socket?.remoteAddress,
+        isVercel: true,
+      })
+
+      if (!checked.ok) return respond(res, checked.response)
+      if (checked.preflight) {
+        if (!setCorsHeaders(guard, req, res, true)) {
+          return respond(res, {
+            status: 403,
+            body: { error: 'This request did not come from the MOKSHA X website.' },
+          })
+        }
+        return respond(res, { status: 204 })
+      }
+      setCorsHeaders(guard, req, res)
+
+      const parsed = readPayload(guard, req)
+      if (!parsed.ok) return respond(res, parsed.response)
+
+      const authorized = await guard.authorizePayload(parsed.payload)
+      if (!authorized.ok) return respond(res, authorized.response)
+
+      const result = await withTimeout(handleChat(parsed.payload), FUNCTION_TIMEOUT_MS)
+      return respond(res, { status: result.status, body: result.body })
+    } catch (error) {
+      console.error('MOKSHA GUIDE function error:', error?.message)
+      return respond(res, { status: 500, body: { error: FALLBACK_ERROR } })
+    }
   }
 }
+
+export default createChatHandler()
