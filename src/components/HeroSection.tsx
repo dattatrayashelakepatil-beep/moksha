@@ -10,10 +10,6 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroSectionProps) {
-  const dateSummary = festival.dates.isConfirmed
-    ? `${festival.dates.dayDisplay} ${festival.dates.monthDisplay} ${festival.dates.yearTarget}`
-    : `${festival.dates.yearTarget} · Dates TBA`
-
   return (
     <section
       id="hero"
@@ -46,10 +42,6 @@ export function HeroSection({ festival, onExploreClick, onRegisterClick }: HeroS
 
           <p className="mt-2.5 sm:mt-3 font-body text-xs sm:text-sm uppercase tracking-[0.24em] text-[#FFF0D6]/85 hero-stagger">
             {festival.edition.tagline}
-          </p>
-
-          <p className="mt-3 font-body text-xs sm:text-sm text-[#D8C5A5] tracking-[0.04em] hero-stagger">
-            NIT Agartala&apos;s cultural festival · {dateSummary}
           </p>
 
           {/* Two Clear Actions: GET PASSES & EXPLORE ARENAS */}

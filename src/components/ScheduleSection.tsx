@@ -66,11 +66,12 @@ export function ScheduleSection({
           <h2 className="type-section text-[#FFF0D6]">
             Festival <span className="text-gold">Schedule</span>
           </h2>
-          <p className="type-meta text-[#E6A93C]">
-            {festival.dates.isConfirmed
-              ? `${festival.dates.dayDisplay} ${festival.dates.monthDisplay} ${festival.dates.yearTarget}`
-              : 'Dates & Timings TBA'}
-          </p>
+          {festival.dates.isConfirmed && (
+            <p className="type-meta text-[#E6A93C]">
+              {festival.dates.dayDisplay} {festival.dates.monthDisplay}{' '}
+              {festival.dates.yearTarget}
+            </p>
+          )}
         </div>
 
         {/* Functional Controls: Day Filter, Arena Filter, Search & My Schedule Toggle */}
@@ -99,10 +100,10 @@ export function ScheduleSection({
                   <button
                     type="button"
                     onClick={() => setSelectedDay('all')}
-                    className={`min-h-[44px] px-3.5 rounded-md type-meta transition-colors cursor-pointer border ${
+                    className={`min-h-[44px] px-3.5 rounded-[4px] type-meta transition-colors cursor-pointer border border-transparent ${
                       selectedDay === 'all'
-                        ? 'bg-[#E85D1A]/20 border-[#E85D1A] text-[#FFF0D6]'
-                        : 'border-white/[0.09] text-[#D8C5A5] hover:text-[#FFF0D6]'
+                        ? 'bg-[#A98743]/18 text-[#FFF0D6]'
+                        : 'text-[#D8C5A5] hover:bg-white/[0.04] hover:text-[#FFF0D6]'
                     }`}
                   >
                     All Days
@@ -112,10 +113,10 @@ export function ScheduleSection({
                       key={day}
                       type="button"
                       onClick={() => setSelectedDay(day)}
-                      className={`min-h-[44px] px-3.5 rounded-md type-meta transition-colors cursor-pointer border ${
+                      className={`min-h-[44px] px-3.5 rounded-[4px] type-meta transition-colors cursor-pointer border border-transparent ${
                         selectedDay === day
-                          ? 'bg-[#E85D1A]/20 border-[#E85D1A] text-[#FFF0D6]'
-                          : 'border-white/[0.09] text-[#D8C5A5] hover:text-[#FFF0D6]'
+                          ? 'bg-[#A98743]/18 text-[#FFF0D6]'
+                          : 'text-[#D8C5A5] hover:bg-white/[0.04] hover:text-[#FFF0D6]'
                       }`}
                     >
                       {day}
@@ -128,10 +129,10 @@ export function ScheduleSection({
                 type="button"
                 aria-pressed={savedOnly}
                 onClick={() => setSavedOnly((v) => !v)}
-                className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md type-meta transition-colors cursor-pointer border ${
+                className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[4px] type-meta transition-colors cursor-pointer border border-transparent ${
                   savedOnly
-                    ? 'bg-[#E6A93C]/20 border-[#E6A93C] text-[#FFF0D6]'
-                    : 'border-white/[0.09] text-[#D8C5A5] hover:text-[#FFF0D6]'
+                    ? 'bg-[#A98743]/16 text-[#FFF0D6]'
+                    : 'text-[#D8C5A5] hover:bg-white/[0.04] hover:text-[#FFF0D6]'
                 }`}
               >
                 <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
@@ -145,10 +146,10 @@ export function ScheduleSection({
             <button
               type="button"
               onClick={() => setSelectedArena('all')}
-              className={`min-h-[40px] px-3.5 rounded-md font-body text-xs transition-colors cursor-pointer border ${
+              className={`min-h-[40px] px-3.5 rounded-[4px] font-body text-xs transition-colors cursor-pointer border border-transparent ${
                 selectedArena === 'all'
-                  ? 'border-[#E6A93C] text-[#E6A93C] bg-[#E6A93C]/10'
-                  : 'border-white/[0.09] text-[#D8C5A5]/80 hover:text-[#FFF0D6]'
+                  ? 'bg-[#A98743]/12 text-[#FFF0D6]'
+                  : 'text-[#D8C5A5]/80 hover:bg-white/[0.04] hover:text-[#FFF0D6]'
               }`}
             >
               All Arenas
@@ -158,10 +159,10 @@ export function ScheduleSection({
                 key={arena.id}
                 type="button"
                 onClick={() => setSelectedArena(arena.id)}
-                className={`min-h-[40px] px-3.5 rounded-md font-body text-xs transition-colors cursor-pointer border ${
+                className={`min-h-[40px] px-3.5 rounded-[4px] font-body text-xs transition-colors cursor-pointer border border-transparent ${
                   selectedArena === arena.id
-                    ? 'border-[#E6A93C] text-[#E6A93C] bg-[#E6A93C]/10'
-                    : 'border-white/[0.09] text-[#D8C5A5]/80 hover:text-[#FFF0D6]'
+                    ? 'bg-[#A98743]/12 text-[#FFF0D6]'
+                    : 'text-[#D8C5A5]/80 hover:bg-white/[0.04] hover:text-[#FFF0D6]'
                 }`}
               >
                 {arena.title}
@@ -209,10 +210,10 @@ export function ScheduleSection({
                     }
                     aria-pressed={saved}
                     aria-label={saved ? `Remove ${ev.title} from My Plan` : `Save ${ev.title} to My Plan`}
-                    className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md type-meta transition-colors cursor-pointer border shrink-0 ${
+                    className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[4px] type-meta transition-colors cursor-pointer border border-transparent shrink-0 ${
                       saved
-                        ? 'border-[#E6A93C] text-[#E6A93C] bg-[#E6A93C]/10'
-                        : 'border-white/[0.09] text-[#D8C5A5] hover:text-[#FFF0D6]'
+                        ? 'text-[#E6A93C] bg-[#A98743]/12'
+                        : 'text-[#D8C5A5] hover:bg-white/[0.04] hover:text-[#FFF0D6]'
                     }`}
                   >
                     <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-[#E6A93C]' : ''}`} aria-hidden="true" />

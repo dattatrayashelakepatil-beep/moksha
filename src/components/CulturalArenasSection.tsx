@@ -40,11 +40,10 @@ export function CulturalArenasSection({
           <h2 className="type-section text-[#FFF0D6] text-balance">
             Six <span className="text-gold">Arenas</span>
           </h2>
-          <p className="type-meta text-[#D8C5A5]/80">Select any arena for details</p>
         </div>
 
         {/* Uniform two-column editorial directory: every arena follows the same
-            rhythm of number, title, summary, then actions on the baseline. */}
+            rhythm of number, title, then actions on the baseline. */}
         <div className="grid grid-cols-1 md:grid-cols-2">
           {CULTURAL_ARENAS.map((arena, idx) => {
             const roman = ROMAN_NUMERALS[idx] ?? arena.index
@@ -106,10 +105,6 @@ export function CulturalArenasSection({
                     {arena.title}
                   </button>
                 </h3>
-
-                <p className="mt-3 max-w-[36ch] font-body text-sm leading-relaxed text-[#D8C5A5]/85 sm:text-[15px]">
-                  {arena.summary}
-                </p>
 
                 <div className="mt-8 flex items-end justify-between gap-4 pt-5 md:mt-auto">
                   <span className="type-meta text-[#D8C5A5]/45">{arena.tag}</span>

@@ -914,7 +914,7 @@
 @media (min-width: 1024px) {
   .legacy-guest-frame {
     aspect-ratio: auto;
-    height: clamp(190px, min(40vh, calc(100svh - 500px)), 420px);
+    height: clamp(260px, calc(100svh - 410px), 540px);
   }
 }
 

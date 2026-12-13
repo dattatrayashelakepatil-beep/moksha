@@ -93,7 +93,7 @@ export function CinematicPhoenixIntro({
         brandRef.current.style.transform = `translate3d(0, ${(-smoothstep(0.035, 0.145, p) * 26).toFixed(1)}px, 0)`
       }
 
-      // Label 1 (0.00): "SCROLL TO ENTER / THE REBIRTH BEGINS" fades out cleanly into assembly
+      // Label 1 (0.00): "SCROLL TO ENTER" fades out cleanly into assembly
       if (cueRef.current) {
         const cueOpacity = 1.0 - smoothstep(0.05, 0.16, p)
         const cueY = -smoothstep(0.05, 0.16, p) * 18
@@ -288,16 +288,13 @@ export function CinematicPhoenixIntro({
         <FastForward className="w-3.5 h-3.5 text-[#FFC15A] shrink-0" />
       </button>
 
-      {/* Stage 1 — Initial Cosmic Cue ("SCROLL TO ENTER" / "THE REBIRTH BEGINS") */}
+      {/* Stage 1 — Initial Cosmic Cue ("SCROLL TO ENTER") */}
       <div
         ref={cueRef}
         className="absolute inset-x-0 bottom-10 sm:bottom-14 z-20 flex flex-col items-center text-center px-6 will-change-transform"
       >
         <p className="font-display text-lg sm:text-xl font-semibold tracking-[0.22em] uppercase text-[#E4CC96]">
           SCROLL TO ENTER
-        </p>
-        <p className="mt-2 type-meta text-[#B68D45]">
-          THE REBIRTH BEGINS
         </p>
         <div className="mt-5 flex flex-col items-center gap-2" aria-hidden="true">
           <span className="block w-px h-9 bg-gradient-to-b from-[#B68D45] to-transparent" />

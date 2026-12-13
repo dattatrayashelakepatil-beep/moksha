@@ -52,13 +52,7 @@ export function RevealGuestsSection({
       </svg>
 
       <div className="container-editorial relative z-10">
-        <p className="flex items-center justify-center gap-3 type-meta text-[#B68D45]/90">
-          <span aria-hidden="true" className="h-px w-7 bg-[#A98743]/40" />
-          Side Quest
-          <span aria-hidden="true" className="h-px w-7 bg-[#A98743]/40" />
-        </p>
-
-        <h2 id="reveal-guests-title" className="mt-8 w-full">
+        <h2 id="reveal-guests-title" className="w-full">
           <button
             type="button"
             onClick={handleClick}

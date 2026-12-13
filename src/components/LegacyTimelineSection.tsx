@@ -119,7 +119,6 @@ export function LegacyTimelineSection() {
   const stageRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
-  const fillRef = useRef<HTMLDivElement>(null)
   const nodeRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const activeIndexRef = useRef(0)
@@ -149,9 +148,6 @@ export function LegacyTimelineSection() {
     const applyProgress = (progress: number) => {
       const p = clamp01(progress)
       track.style.transform = `translate3d(${(-p * travelRef.current).toFixed(2)}px, 0, 0)`
-      if (fillRef.current) {
-        fillRef.current.style.transform = `scaleX(${p.toFixed(4)})`
-      }
       // Soften only the edges that actually hide something.
       viewport.classList.toggle('is-fade-l', p > 0.004)
       viewport.classList.toggle('is-fade-r', p < 0.996)
@@ -162,7 +158,6 @@ export function LegacyTimelineSection() {
       track.style.transform = ''
       travelRef.current = 0
       viewport.classList.remove('is-fade-l', 'is-fade-r')
-      if (fillRef.current) fillRef.current.style.transform = 'scaleX(1)'
     }
 
     const mm = gsap.matchMedia()
@@ -314,7 +309,7 @@ export function LegacyTimelineSection() {
     >
       <div
         ref={stageRef}
-        className="relative flex flex-col justify-center gap-8 px-[var(--container-px)] pb-16 pt-20 lg:min-h-[100svh] lg:gap-9 lg:pb-12 lg:pt-24"
+        className="relative flex flex-col justify-center gap-8 px-[var(--container-px)] pb-16 pt-20 lg:min-h-[100svh] lg:gap-6 lg:pb-8 lg:pt-20"
       >
         <div className="container-editorial w-full">
           <div className="flex flex-col gap-4 border-b border-white/[0.09] pb-7 sm:flex-row sm:items-end sm:justify-between">
@@ -326,79 +321,58 @@ export function LegacyTimelineSection() {
             </p>
           </div>
 
-          <div className="mt-6 flex items-end justify-between gap-4">
-            <p className="type-meta text-[#D8C5A5]/55">
-              Decade archive
-              <span className="hidden lg:inline"> · scroll to travel</span>
-            </p>
-            <p className="type-meta text-[#E8C98D]">
-              {active.roman}
-              <span className="text-[#D8C5A5]/35"> / X</span>
-            </p>
-          </div>
-
-          <div className="relative mt-3">
-            <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-white/[0.09]" />
+          <div
+            ref={viewportRef}
+            className="legacy-rail-fade mt-6 max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto lg:overflow-hidden [scrollbar-width:none]"
+          >
             <div
-              ref={fillRef}
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px origin-left bg-[#E6A93C]"
-              style={{ transform: 'scaleX(0)' }}
-            />
-
-            <div
-              ref={viewportRef}
-              className="legacy-rail-fade max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto lg:overflow-hidden [scrollbar-width:none]"
+              ref={trackRef}
+              role="group"
+              aria-label="Legacy editions I to X"
+              onKeyDown={onRailKeyDown}
+              className="relative flex w-max gap-8 py-5 lg:gap-10 lg:py-5"
             >
-              <div
-                ref={trackRef}
-                role="group"
-                aria-label="Legacy editions I to X"
-                onKeyDown={onRailKeyDown}
-                className="relative flex w-max gap-8 py-5 lg:gap-10 lg:py-6"
-              >
-                {DECADE_EDITIONS.map((edition, index) => {
-                  const isActive = index === activeIndex
+              {DECADE_EDITIONS.map((edition, index) => {
+                const isActive = index === activeIndex
 
-                  return (
-                    <button
-                      key={edition.roman}
-                      ref={(el) => {
-                        nodeRefs.current[index] = el
-                      }}
-                      type="button"
-                      onClick={() => selectEdition(index)}
-                      aria-current={isActive ? 'step' : undefined}
-                      aria-controls="legacy-spotlight"
-                      aria-label={`Edition ${edition.roman}, ${edition.year}${
-                        isActive ? ', selected' : ''
+                return (
+                  <button
+                    key={edition.roman}
+                    ref={(el) => {
+                      nodeRefs.current[index] = el
+                    }}
+                    type="button"
+                    onClick={() => selectEdition(index)}
+                    aria-current={isActive ? 'step' : undefined}
+                    aria-controls="legacy-spotlight"
+                    aria-label={`Edition ${edition.roman}, ${edition.year}${
+                      isActive ? ', selected' : ''
+                    }`}
+                    className={`group relative flex w-[clamp(8.25rem,13.5vw,12.5rem)] shrink-0 snap-center flex-col items-start pt-4 text-left transition-colors duration-300 ${
+                      isActive
+                        ? 'text-[#FFF0D6]'
+                        : 'text-[#D8C5A5]/45 hover:text-[#D8C5A5]/85'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 -top-px h-3 w-px transition-colors duration-300 ${
+                        isActive ? 'bg-[#E6A93C]' : 'bg-white/15'
                       }`}
-                      className={`group relative flex w-[clamp(8.25rem,13.5vw,12.5rem)] shrink-0 snap-center flex-col items-start pt-4 text-left transition-colors duration-300 ${
-                        isActive
-                          ? 'text-[#FFF0D6]'
-                          : 'text-[#D8C5A5]/45 hover:text-[#D8C5A5]/85'
+                    />
+                    <span className="font-display text-[clamp(2rem,3.4vw,3.1rem)] font-medium leading-none">
+                      {edition.roman}
+                    </span>
+                    <span
+                      className={`mt-3 type-meta transition-colors duration-300 ${
+                        isActive ? 'text-[#E6A93C]' : 'text-current'
                       }`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`absolute left-0 -top-px h-3 w-px transition-colors duration-300 ${
-                          isActive ? 'bg-[#E6A93C]' : 'bg-white/15'
-                        }`}
-                      />
-                      <span className="font-display text-[clamp(2rem,3.4vw,3.1rem)] font-medium leading-none">
-                        {edition.roman}
-                      </span>
-                      <span
-                        className={`mt-3 type-meta transition-colors duration-300 ${
-                          isActive ? 'text-[#E6A93C]' : 'text-current'
-                        }`}
-                      >
-                        {edition.year}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                      {edition.year}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -407,9 +381,9 @@ export function LegacyTimelineSection() {
         <div id="legacy-spotlight" className="container-editorial w-full">
           <div
             key={active.roman}
-            className="legacy-edition-in grid grid-cols-1 gap-8 border-t border-white/[0.09] pt-7 lg:grid-cols-12 lg:gap-14 lg:pt-8"
+            className="legacy-edition-in grid grid-cols-1 gap-8 border-t border-white/[0.09] pt-7 lg:grid-cols-12 lg:gap-10 lg:pt-6"
           >
-            <div className="flex flex-col justify-center lg:col-span-6">
+            <div className="flex flex-col justify-center lg:col-span-5">
               <p className="type-meta text-[#E6A93C]">
                 Edition {active.roman} · {active.year}
               </p>
@@ -426,7 +400,7 @@ export function LegacyTimelineSection() {
               </p>
             </div>
 
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-7">
               <figure className="relative overflow-hidden bg-[#0E0B08]">
                 {active.photoUrl ? (
                   <img

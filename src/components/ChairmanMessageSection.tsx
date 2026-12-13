@@ -78,7 +78,7 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
                 </p>
               </div>
 
-              <div role="tablist" aria-label="Plan your visit sections" className="flex flex-wrap gap-2">
+              <div role="tablist" aria-label="Plan your visit sections" className="flex w-full flex-wrap gap-2 sm:w-auto">
                 {(
                   [
                     { id: 'getting-here', label: 'Getting Here' },
@@ -94,10 +94,10 @@ export function ChairmanMessageSection({ festival }: ChairmanMessageSectionProps
                       role="tab"
                       aria-selected={selected}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`min-h-[44px] px-4 rounded-md type-meta transition-colors cursor-pointer border ${
+                      className={`min-h-[44px] flex-1 basis-[6.5rem] px-3 rounded-[4px] type-meta transition-colors cursor-pointer border border-transparent sm:flex-none sm:basis-auto sm:px-4 ${
                         selected
-                          ? 'bg-[#E85D1A]/18 border-[#E85D1A] text-[#FFF0D6]'
-                          : 'border-white/[0.09] text-[#D8C5A5] hover:text-[#FFF0D6]'
+                          ? 'bg-[#A98743]/16 text-[#FFF0D6]'
+                          : 'text-[#D8C5A5] hover:bg-white/[0.04] hover:text-[#FFF0D6]'
                       }`}
                     >
                       {tab.label}
