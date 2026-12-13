@@ -46,7 +46,7 @@ const DECADE_EDITIONS: LegacyEditionNode[] = [
     milestone: 'Featured in NIT Agartala cultural archives.',
     featuredArtist: 'Vishal Dadlani · Sona Mohapatra',
     photoUrl: '/assets/guests/vishal-dadlani.jpg',
-    focalPoint: '50% 20%',
+    focalPoint: '50% 0%',
   },
   {
     roman: 'V',
@@ -56,7 +56,7 @@ const DECADE_EDITIONS: LegacyEditionNode[] = [
     milestone: 'Keynote & spoken-word cultural archive.',
     featuredArtist: 'Chetan Bhagat · Dr. Kumar Vishwas',
     photoUrl: '/assets/guests/chetan-bhagat.jpg',
-    focalPoint: '58% 16%',
+    focalPoint: '55% 0%',
   },
   {
     roman: 'VI',
@@ -66,7 +66,7 @@ const DECADE_EDITIONS: LegacyEditionNode[] = [
     milestone: 'Pro-Nite Concert & Acoustic Headline Set.',
     featuredArtist: "Nikhil D'Souza",
     photoUrl: '/assets/guests/nikhil-dsouza.jpg',
-    focalPoint: '50% 24%',
+    focalPoint: '50% 2%',
   },
   {
     roman: 'VII',
