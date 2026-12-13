@@ -58,6 +58,7 @@ import {
   markProgrammaticScroll,
   resolveScrollDeviceTier,
 } from './config/scrollCalibration'
+import { setLenis } from './utils/smoothScroll'
 
 gsap.registerPlugin(ScrollTrigger)
 ScrollTrigger.config({ ignoreMobileResize: true })
@@ -384,6 +385,7 @@ export function App() {
       touchMultiplier: 1.0,
     })
     lenisRef.current = lenis
+    setLenis(lenis)
 
     lenis.on('scroll', ScrollTrigger.update)
 
@@ -596,6 +598,7 @@ export function App() {
       gsap.ticker.remove(rafTick)
       lenis.destroy()
       lenisRef.current = null
+      setLenis(null)
       document.body.style.overflow = ''
     }
   }, [])

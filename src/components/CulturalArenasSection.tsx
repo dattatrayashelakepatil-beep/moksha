@@ -35,7 +35,7 @@ export function CulturalArenasSection({
       data-scene="arenas"
       className="relative section-shell scroll-mt-20"
     >
-      <div className="container-editorial space-y-12">
+      <div className="container-editorial">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.09]">
           <h2 className="type-section text-[#FFF0D6] text-balance">
             Six <span className="text-gold">Arenas</span>
@@ -43,85 +43,90 @@ export function CulturalArenasSection({
           <p className="type-meta text-[#D8C5A5]/80">Select any arena for details</p>
         </div>
 
-        {/* Alternating Asymmetric Editorial Arena Presentations (No Rounded Card Grid) */}
-        <div className="divide-y divide-white/[0.09] border-b border-white/[0.09]">
+        {/* Uniform two-column editorial directory: every arena follows the same
+            rhythm of number, title, summary, then actions on the baseline. */}
+        <div className="grid grid-cols-1 md:grid-cols-2">
           {CULTURAL_ARENAS.map((arena, idx) => {
             const roman = ROMAN_NUMERALS[idx] ?? arena.index
-            const isEven = idx % 2 === 1
             const saved = isSaved(`arena-${arena.id}`)
 
             return (
               <article
                 key={arena.id}
-                className="py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center"
+                className={`group relative flex flex-col border-b border-white/[0.09] py-8 transition-colors duration-500 hover:bg-[#A98743]/[0.03] sm:py-10 md:py-11 md:odd:border-r md:odd:border-white/[0.09] lg:py-12 ${
+                  idx % 2 === 0 ? 'md:pr-9 lg:pr-12' : 'md:pl-9 lg:pl-12'
+                }`}
               >
-                {/* Alternating Index + Title */}
-                <div
-                  className={`lg:col-span-6 flex items-baseline gap-5 sm:gap-7 ${
-                    isEven ? 'lg:order-2 lg:pl-8' : ''
-                  }`}
-                >
-                  <span className="font-display text-2xl sm:text-3xl text-[#E6A93C] w-10 shrink-0">
-                    {roman}
-                  </span>
-                  <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setDrawerArena(arena)}
-                      className="text-left group cursor-pointer"
-                    >
-                      <h3 className="font-display text-2xl sm:text-3xl font-medium text-[#FFF0D6] group-hover:text-[#E8C98D] transition-colors">
-                        {arena.title}
-                      </h3>
-                    </button>
-                    <p className="mt-1.5 type-meta text-[#D8C5A5]/75">{arena.tag}</p>
-                  </div>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-px origin-left scale-x-0 bg-[#E6A93C]/70 transition-transform duration-500 group-hover:scale-x-100 group-focus-within:scale-x-100"
+                />
+
+                <div className="flex items-center justify-between gap-4">
+                  <span className="type-meta text-[#E6A93C]">{roman}</span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onTogglePlan({
+                        id: `arena-${arena.id}`,
+                        kind: 'arena',
+                        title: arena.title,
+                        subtitle: arena.tag,
+                        venue: arena.venue,
+                        sectionId: 'arenas',
+                      })
+                    }
+                    aria-pressed={saved}
+                    aria-label={
+                      saved
+                        ? `Remove ${arena.title} from My Plan`
+                        : `Save ${arena.title} to My Plan`
+                    }
+                    className={`-mr-2 inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8C98D]/60 ${
+                      saved
+                        ? 'text-[#E6A93C]'
+                        : 'text-[#D8C5A5]/45 hover:bg-[#A98743]/10 hover:text-[#FFF0D6]'
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${saved ? 'fill-[#E6A93C]' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
                 </div>
 
-                {/* Alternating Summary + Minimal Controls */}
-                <div
-                  className={`lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    isEven ? 'lg:order-1' : ''
-                  }`}
-                >
-                  <p className="font-body text-sm sm:text-base text-[#D8C5A5] max-w-[40ch]">
-                    {arena.summary}
-                  </p>
+                <h3 className="mt-6 font-display text-[1.6rem] font-medium leading-tight text-[#FFF0D6] sm:text-[1.85rem] md:mt-7 md:min-h-[2.5em] md:text-[1.5rem] lg:min-h-0 lg:text-[1.85rem]">
+                  <button
+                    type="button"
+                    onClick={() => setDrawerArena(arena)}
+                    aria-haspopup="dialog"
+                    className="text-left transition-colors duration-300 hover:text-[#E8C98D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8C98D]/60"
+                  >
+                    {arena.title}
+                  </button>
+                </h3>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onTogglePlan({
-                          id: `arena-${arena.id}`,
-                          kind: 'arena',
-                          title: arena.title,
-                          subtitle: arena.tag,
-                          venue: arena.venue,
-                          sectionId: 'arenas',
-                        })
-                      }
-                      aria-pressed={saved}
-                      aria-label={saved ? `Remove ${arena.title} from My Plan` : `Save ${arena.title} to My Plan`}
-                      className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md border transition-colors cursor-pointer ${
-                        saved
-                          ? 'border-[#E6A93C] text-[#E6A93C] bg-[#E6A93C]/10'
-                          : 'border-white/[0.09] text-[#D8C5A5] hover:text-[#FFF0D6]'
-                      }`}
-                    >
-                      <Bookmark className={`w-4 h-4 ${saved ? 'fill-[#E6A93C]' : ''}`} aria-hidden="true" />
-                    </button>
+                <p className="mt-3 max-w-[36ch] font-body text-sm leading-relaxed text-[#D8C5A5]/85 sm:text-[15px]">
+                  {arena.summary}
+                </p>
 
-                    <button
-                      type="button"
-                      onClick={() => setDrawerArena(arena)}
-                      aria-label={`Inspect ${arena.title} details`}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-md border border-white/[0.09] type-meta text-[#FFF0D6] hover:border-[#E6A93C] hover:text-[#E8C98D] transition-colors cursor-pointer"
-                    >
-                      <span>Details</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
+                <div className="mt-8 flex items-end justify-between gap-4 pt-5 md:mt-auto">
+                  <span className="type-meta text-[#D8C5A5]/45">{arena.tag}</span>
+
+                  <button
+                    type="button"
+                    onClick={() => setDrawerArena(arena)}
+                    aria-haspopup="dialog"
+                    aria-label={`Explore ${arena.title}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 type-meta text-[#E8C98D] transition-colors hover:text-[#FFF0D6] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8C98D]/60"
+                  >
+                    <span>Explore</span>
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
+                  </button>
                 </div>
               </article>
             )
