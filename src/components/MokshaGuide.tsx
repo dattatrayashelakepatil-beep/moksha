@@ -7,9 +7,20 @@ type ChatMessage = {
   text: string
 }
 
-const CHAT_API_URL =
-  (import.meta.env.VITE_CHAT_API_URL as string | undefined) ??
-  `${window.location.protocol}//${window.location.hostname}:4000`
+// Same origin by default: production serves /api/chat from the Vercel function
+// and local development proxies /api to the Express server (`npm run chat`).
+// VITE_CHAT_API_URL is only needed when the backend lives on another host.
+const CHAT_API_URL = (
+  (import.meta.env.VITE_CHAT_API_URL as string | undefined) ?? ''
+)
+  .trim()
+  .replace(/\/+$/, '')
+
+const REQUEST_TIMEOUT_MS = 25_000
+const TIMEOUT_MESSAGE =
+  'That took longer than expected. Please try again in a moment.'
+const CONNECTION_MESSAGE =
+  'I am having trouble connecting right now. Please try again shortly.'
 
 const SUGGESTIONS = [
   'What is MOKSHA X?',
@@ -70,6 +81,13 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
     setMessages((prev) => [...prev, { role: 'user', text: userMessage }])
     setLoading(true)
 
+    // Without a hard deadline a stalled backend leaves the typing dots forever.
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS
+    )
+
     try {
       const response = await fetch(`${CHAT_API_URL}/api/chat`, {
         method: 'POST',
@@ -80,15 +98,25 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
           message: userMessage,
           history,
         }),
+        signal: controller.signal,
       })
 
-      const data = await response.json()
+      const data = (await response.json().catch(() => null)) as {
+        reply?: string
+        error?: string
+      } | null
 
       if (!response.ok) {
-        throw new Error(data.error || 'Something went wrong.')
+        throw new Error(data?.error || 'Something went wrong.')
       }
 
-      setMessages((prev) => [...prev, { role: 'assistant', text: data.reply }])
+      const reply = data?.reply
+
+      if (typeof reply !== 'string' || !reply.trim()) {
+        throw new Error('The guide returned an empty reply.')
+      }
+
+      setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
     } catch (error) {
       console.error('Chat error:', error)
 
@@ -96,10 +124,11 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
         ...prev,
         {
           role: 'assistant',
-          text: 'I am having trouble connecting right now. Please try again shortly.',
+          text: controller.signal.aborted ? TIMEOUT_MESSAGE : CONNECTION_MESSAGE,
         },
       ])
     } finally {
+      window.clearTimeout(timeoutId)
       setLoading(false)
     }
   }, [loading])
@@ -190,6 +219,9 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
           <div
             ref={listRef}
             data-lenis-prevent
+            role="log"
+            aria-live="polite"
+            aria-label="Conversation with MOKSHA GUIDE"
             className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-4 py-4"
           >
             {messages.length === 0 && (

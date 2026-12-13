@@ -9,6 +9,14 @@ export default defineConfig({
     port: 3000,
     allowedHosts: true,
     hmr: false,
+    // The guide always calls /api/chat (same origin). Locally that request is
+    // forwarded to the Express backend started by `npm run chat`.
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:4000',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     target: 'es2020',
