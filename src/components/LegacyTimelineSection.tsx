@@ -12,8 +12,6 @@ interface LegacyEditionNode {
   year: string
   milestone: string
   featuredArtist?: string
-  photoUrl?: string
-  focalPoint?: string
 }
 
 const DECADE_EDITIONS: LegacyEditionNode[] = [
@@ -45,8 +43,6 @@ const DECADE_EDITIONS: LegacyEditionNode[] = [
     year: 'Pre-2015',
     milestone: 'Featured in NIT Agartala cultural archives.',
     featuredArtist: 'Vishal Dadlani · Sona Mohapatra',
-    photoUrl: '/assets/guests/vishal-dadlani.jpg',
-    focalPoint: '50% 0%',
   },
   {
     roman: 'V',
@@ -55,8 +51,6 @@ const DECADE_EDITIONS: LegacyEditionNode[] = [
     year: 'Pre-2015',
     milestone: 'Keynote & spoken-word cultural archive.',
     featuredArtist: 'Chetan Bhagat · Dr. Kumar Vishwas',
-    photoUrl: '/assets/guests/chetan-bhagat.jpg',
-    focalPoint: '55% 0%',
   },
   {
     roman: 'VI',
@@ -65,8 +59,6 @@ const DECADE_EDITIONS: LegacyEditionNode[] = [
     year: '2019',
     milestone: 'Pro-Nite Concert & Acoustic Headline Set.',
     featuredArtist: "Nikhil D'Souza",
-    photoUrl: '/assets/guests/nikhil-dsouza.jpg',
-    focalPoint: '50% 2%',
   },
   {
     roman: 'VII',
@@ -402,24 +394,14 @@ export function LegacyTimelineSection() {
 
             <div className="lg:col-span-7">
               <figure className="relative overflow-hidden bg-[#0E0B08]">
-                {active.photoUrl ? (
-                  <img
-                    src={active.photoUrl}
-                    alt={`${active.title} — ${active.featuredArtist ?? 'archive'}`}
-                    loading="lazy"
-                    className="legacy-guest-frame w-full object-cover"
-                    style={{ objectPosition: active.focalPoint ?? '50% 22%' }}
-                  />
-                ) : (
-                  <div className="legacy-guest-frame flex w-full flex-col items-center justify-center gap-3 text-center">
-                    <span className="font-display text-6xl leading-none text-[#E6A93C]/25">
-                      {active.roman}
-                    </span>
-                    <span className="type-meta text-[#D8C5A5]/45">
-                      Photo archive pending
-                    </span>
-                  </div>
-                )}
+                <div
+                  aria-hidden="true"
+                  className="legacy-archive-plate flex w-full items-center justify-center"
+                >
+                  <span className="font-display text-[clamp(6rem,16vw,18rem)] leading-none text-[#E6A93C]/15">
+                    {active.roman}
+                  </span>
+                </div>
 
                 <span
                   aria-hidden="true"

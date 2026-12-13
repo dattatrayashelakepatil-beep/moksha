@@ -905,14 +905,15 @@
   animation: legacy-edition-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* The guest portrait card: full-bleed on small screens, and as tall as the
-   pinned stage can spare on desktop so it never pushes the spotlight out. */
-.legacy-guest-frame {
+/* The archive plate holds the edition number where the portrait used to sit:
+   full-bleed on small screens, and as tall as the pinned stage can spare on
+   desktop so it never pushes the spotlight out. */
+.legacy-archive-plate {
   aspect-ratio: 4 / 3;
 }
 
 @media (min-width: 1024px) {
-  .legacy-guest-frame {
+  .legacy-archive-plate {
     aspect-ratio: auto;
     height: clamp(260px, calc(100svh - 410px), 540px);
   }
