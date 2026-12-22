@@ -181,7 +181,7 @@ export class PhoenixParticleAssembly {
         uFeatherMomentum: { value: new THREE.Vector3(0.82, -0.28, 0.18) },
         uGroundYOffset: { value: 0 },
         uPixelRatio: { value: pixelRatio },
-        uMaxPointSize: { value: Math.min(maxPointSize, 38) },
+        uMaxPointSize: { value: Math.min(maxPointSize, 32) },
         uMobileBoost: { value: viewportTier === 'mobile' ? 1.18 : 1.0 },
       },
       vertexShader: /* glsl */ `
@@ -217,82 +217,79 @@ export class PhoenixParticleAssembly {
         varying float vAshIgnition;
 
         void main() {
-          // ============================================================================
-          // MODE A (uFeatherMode = 0.0): HOMEPAGE PARTICLES-TO-PHOENIX
-          // ============================================================================
-          float scatterStart = aOrder * 0.44;
-          float scatterEnd = min(0.98, scatterStart + 0.54);
-          float tScatterRaw = clamp((uProgress - scatterStart) / max(scatterEnd - scatterStart, 0.001), 0.0, 1.0);
-          float invScatterRaw = 1.0 - tScatterRaw;
-          float easeScatter = clamp(1.0 - invScatterRaw * invScatterRaw * invScatterRaw * (1.0 + 0.35 * invScatterRaw), 0.0, 1.0);
-          float invScatter = 1.0 - easeScatter;
-
-          float swirlAngle = invScatter * (2.15 + aSeed * 1.85) + uTime * (0.36 + aSeed * 0.22) * invScatter;
-          float cs = cos(swirlAngle);
-          float sn = sin(swirlAngle);
-          vec3 rotatedScatter = vec3(
-            aScatter.x * cs - aScatter.z * sn + cos(uTime * 0.85 + aSeed * 9.42) * 0.18 * invScatter,
-            aScatter.y + sin(uTime * 1.12 + aSeed * 12.56) * 0.36 * invScatter,
-            aScatter.x * sn + aScatter.z * cs
-          );
-          vec3 homepageScatterPos = position + rotatedScatter * pow(max(invScatter, 0.0001), 1.42);
-
-          // ============================================================================
-          // MODE B (uFeatherMode = 1.0): PHOENIX RETURNS FEATHER-TO-PHOENIX
-          // ============================================================================
-          // Particles detach in strict tip-to-shaft order (aFeatherOrder) and arrive
-          // in anatomical formation order (aOrder: silhouette -> wings -> body -> head, neck & tail)
-          float detachStart = aFeatherOrder * 0.38;
-          float arriveEnd = clamp(0.36 + aOrder * 0.58 + aFeatherOrder * 0.12, detachStart + 0.32, 0.99);
-          float tFeatherRaw = clamp((uProgress - detachStart) / max(arriveEnd - detachStart, 0.001), 0.0, 1.0);
-          float invFeatherRaw = 1.0 - tFeatherRaw;
-          float easeFeather = clamp(1.0 - invFeatherRaw * invFeatherRaw * invFeatherRaw * (1.0 + 0.40 * invFeatherRaw), 0.0, 1.0);
-
-          vec3 featherStartLocal = (uFeatherToPhoenixMatrix * vec4(aFeatherOrigin, 1.0)).xyz;
-          float flightArc = sin(easeFeather * 3.14159265);
-          float vScale = 0.78 + aSeed * 0.48;
-          float vortexPhase = (1.0 - easeFeather) * (3.1 + aSeed * 2.2) + uTime * (1.05 + aSeed * 0.45);
-          vec3 curvedFlowOffset = vec3(
-            uFeatherMomentum.x * 0.65 * flightArc * vScale + cos(vortexPhase) * 0.42 * flightArc,
-            uFeatherMomentum.y * 0.52 * flightArc + sin(vortexPhase * 1.15) * 0.34 * flightArc + 0.22 * flightArc,
-            uFeatherMomentum.z * 0.48 * flightArc + sin(vortexPhase) * 0.38 * flightArc
-          );
-          vec3 featherFlowPos = mix(featherStartLocal, position, easeFeather) + curvedFlowOffset;
-
-          // ============================================================================
-          // MODE C (uFeatherMode = 2.0): RISES FROM THE ASHES — ONE UNIFIED GPU SYSTEM
-          // ============================================================================
-          // Each particle begins in the ruined city ground rubble, departs with its own
-          // random delay, rises along a curved spiral (quintic ease in & out), and lands
-          // on its exact skinned Phoenix surface vertex.
-          float rubbleDelay = aRubbleCurve.x;
-          float rubbleArrive = clamp(rubbleDelay + 0.50 + aOrder * 0.18, rubbleDelay + 0.38, 0.99);
-          float tRubbleRaw = clamp((uProgress - rubbleDelay) / max(rubbleArrive - rubbleDelay, 0.001), 0.0, 1.0);
-          float easeRubble = tRubbleRaw * tRubbleRaw * tRubbleRaw * (tRubbleRaw * (tRubbleRaw * 6.0 - 15.0) + 10.0);
-
-          float groundIdleDrift = 1.0 - easeRubble;
-          vec3 rubbleGroundPos = vec3(
-            aRubbleOrigin.x + sin(uTime * 0.48 + aSeed * 12.56) * 0.28 * groundIdleDrift,
-            uGroundYOffset + aRubbleOrigin.y + (0.5 + 0.5 * sin(uTime * 0.72 + aSeed * 9.42)) * 0.22 * groundIdleDrift,
-            aRubbleOrigin.z + cos(uTime * 0.42 + aSeed * 10.18) * 0.28 * groundIdleDrift
-          );
-          float rubbleArc = sin(easeRubble * 3.14159265);
-          float rubbleSwirlAngle = aRubbleCurve.z + easeRubble * (3.8 + aSeed * 2.4) + uTime * (0.48 + aSeed * 0.32);
-          float rubbleSpiralR = aRubbleCurve.y * rubbleArc * (1.0 - easeRubble * 0.48);
-          vec3 rubbleSpiralOffset = vec3(
-            cos(rubbleSwirlAngle) * rubbleSpiralR,
-            rubbleArc * (1.15 + aSeed * 1.65),
-            sin(rubbleSwirlAngle) * rubbleSpiralR
-          );
-          vec3 rubbleFlowPos = mix(rubbleGroundPos, position, easeRubble) + rubbleSpiralOffset;
-
-          // Select active mode cleanly: 0 = Homepage Scatter, 1 = Feather-to-Phoenix, 2 = Rises From The Ashes
+          // Branch on uniform uFeatherMode (0 = Homepage Scatter, 1 = Feather-to-Phoenix, 2 = Rises From The Ashes)
+          // so each GPU warp evaluates only the active mode's trig/matrix math (~65% fewer ALU ops).
           float isRubbleMode = step(1.5, uFeatherMode);
           float isFeatherMode = clamp(uFeatherMode, 0.0, 1.0) * (1.0 - isRubbleMode);
 
-          float tRaw = mix(mix(tScatterRaw, tFeatherRaw, isFeatherMode), tRubbleRaw, isRubbleMode);
-          float ease = mix(mix(easeScatter, easeFeather, isFeatherMode), easeRubble, isRubbleMode);
-          vec3 baseFlowPos = mix(mix(homepageScatterPos, featherFlowPos, isFeatherMode), rubbleFlowPos, isRubbleMode);
+          float tRaw = 0.0;
+          float ease = 0.0;
+          float easeRubble = 0.0;
+          float tFeatherRaw = 0.0;
+          vec3 baseFlowPos = position;
+
+          if (uFeatherMode < 0.5) {
+            // MODE A: HOMEPAGE PARTICLES-TO-PHOENIX
+            float scatterStart = aOrder * 0.44;
+            float scatterEnd = min(0.98, scatterStart + 0.54);
+            tRaw = clamp((uProgress - scatterStart) / max(scatterEnd - scatterStart, 0.001), 0.0, 1.0);
+            float invScatterRaw = 1.0 - tRaw;
+            ease = clamp(1.0 - invScatterRaw * invScatterRaw * invScatterRaw * (1.0 + 0.35 * invScatterRaw), 0.0, 1.0);
+            float invScatter = 1.0 - ease;
+
+            float swirlAngle = invScatter * (2.15 + aSeed * 1.85) + uTime * (0.36 + aSeed * 0.22) * invScatter;
+            float cs = cos(swirlAngle);
+            float sn = sin(swirlAngle);
+            vec3 rotatedScatter = vec3(
+              aScatter.x * cs - aScatter.z * sn + cos(uTime * 0.85 + aSeed * 9.42) * 0.18 * invScatter,
+              aScatter.y + sin(uTime * 1.12 + aSeed * 12.56) * 0.36 * invScatter,
+              aScatter.x * sn + aScatter.z * cs
+            );
+            float scatterCurve = invScatter * sqrt(max(invScatter, 0.0001));
+            baseFlowPos = position + rotatedScatter * scatterCurve;
+          } else if (uFeatherMode < 1.5) {
+            // MODE B: PHOENIX RETURNS FEATHER-TO-PHOENIX
+            float detachStart = aFeatherOrder * 0.38;
+            float arriveEnd = clamp(0.36 + aOrder * 0.58 + aFeatherOrder * 0.12, detachStart + 0.32, 0.99);
+            tFeatherRaw = clamp((uProgress - detachStart) / max(arriveEnd - detachStart, 0.001), 0.0, 1.0);
+            tRaw = tFeatherRaw;
+            float invFeatherRaw = 1.0 - tFeatherRaw;
+            ease = clamp(1.0 - invFeatherRaw * invFeatherRaw * invFeatherRaw * (1.0 + 0.40 * invFeatherRaw), 0.0, 1.0);
+
+            vec3 featherStartLocal = (uFeatherToPhoenixMatrix * vec4(aFeatherOrigin, 1.0)).xyz;
+            float flightArc = sin(ease * 3.14159265);
+            float vScale = 0.78 + aSeed * 0.48;
+            float vortexPhase = (1.0 - ease) * (3.1 + aSeed * 2.2) + uTime * (1.05 + aSeed * 0.45);
+            vec3 curvedFlowOffset = vec3(
+              uFeatherMomentum.x * 0.65 * flightArc * vScale + cos(vortexPhase) * 0.42 * flightArc,
+              uFeatherMomentum.y * 0.52 * flightArc + sin(vortexPhase * 1.15) * 0.34 * flightArc + 0.22 * flightArc,
+              uFeatherMomentum.z * 0.48 * flightArc + sin(vortexPhase) * 0.38 * flightArc
+            );
+            baseFlowPos = mix(featherStartLocal, position, ease) + curvedFlowOffset;
+          } else {
+            // MODE C: RISES FROM THE ASHES
+            float rubbleDelay = aRubbleCurve.x;
+            float rubbleArrive = clamp(rubbleDelay + 0.50 + aOrder * 0.18, rubbleDelay + 0.38, 0.99);
+            tRaw = clamp((uProgress - rubbleDelay) / max(rubbleArrive - rubbleDelay, 0.001), 0.0, 1.0);
+            easeRubble = tRaw * tRaw * tRaw * (tRaw * (tRaw * 6.0 - 15.0) + 10.0);
+            ease = easeRubble;
+
+            float groundIdleDrift = 1.0 - easeRubble;
+            vec3 rubbleGroundPos = vec3(
+              aRubbleOrigin.x + sin(uTime * 0.48 + aSeed * 12.56) * 0.28 * groundIdleDrift,
+              uGroundYOffset + aRubbleOrigin.y + (0.5 + 0.5 * sin(uTime * 0.72 + aSeed * 9.42)) * 0.22 * groundIdleDrift,
+              aRubbleOrigin.z + cos(uTime * 0.42 + aSeed * 10.18) * 0.28 * groundIdleDrift
+            );
+            float rubbleArc = sin(easeRubble * 3.14159265);
+            float rubbleSwirlAngle = aRubbleCurve.z + easeRubble * (3.8 + aSeed * 2.4) + uTime * (0.48 + aSeed * 0.32);
+            float rubbleSpiralR = aRubbleCurve.y * rubbleArc * (1.0 - easeRubble * 0.48);
+            vec3 rubbleSpiralOffset = vec3(
+              cos(rubbleSwirlAngle) * rubbleSpiralR,
+              rubbleArc * (1.15 + aSeed * 1.65),
+              sin(rubbleSwirlAngle) * rubbleSpiralR
+            );
+            baseFlowPos = mix(rubbleGroundPos, position, easeRubble) + rubbleSpiralOffset;
+          }
 
           // Final ~15% of particles softly release as trailing golden embers during mesh solidification & lift-off
           float isResidualEmber = step(0.85, aSeed);
@@ -359,11 +356,11 @@ export class PhoenixParticleAssembly {
         void main() {
           if (vAlpha < 0.008) discard;
           vec2 uv = gl_PointCoord - 0.5;
-          float d = length(uv);
-          if (d > 0.5) discard;
+          float d2 = dot(uv, uv);
+          if (d2 > 0.25) discard;
 
-          float core = exp(-d * d * 32.0);
-          float halo = exp(-d * d * 8.2) * 0.36;
+          float core = exp(-d2 * 32.0);
+          float halo = exp(-d2 * 8.2) * 0.36;
           float shape = core + halo;
 
           // Established MOKSHA X orange, amber, and champagne-gold particle palette

@@ -1419,11 +1419,11 @@ export class PhoenixEngine {
     this.ashesRenderedFrames = 0
     this.ashesSlowFpsStreak = 0
 
-    // Enforce profile pixel ratio ceiling while intro is running
+    // Enforce profile pixel ratio ceiling while intro is running (capped at 1.25x on desktop, 1.0x on mobile/balanced)
     if (this.renderer) {
       const introDpr = Math.min(
         window.devicePixelRatio || 1,
-        this.ashesMobileQuality ? Math.min(profile.dprCap, 1.25) : profile.dprCap
+        this.ashesMobileQuality ? 1.0 : Math.min(profile.dprCap, 1.25)
       )
       this.renderer.setPixelRatio(introDpr)
     }
@@ -2281,7 +2281,6 @@ export class PhoenixEngine {
             this.gltfGroup.position.copy(frame.phoenixPosition)
             this.gltfGroup.quaternion.copy(frame.phoenixQuaternion)
             this.gltfGroup.scale.setScalar(effectiveScale)
-            this.gltfGroup.updateMatrixWorld(true)
 
             if (this.gltfModelRoot) {
               this.gltfModelRoot.visible = meshVisible
@@ -2396,17 +2395,16 @@ export class PhoenixEngine {
             this.fpsWindowStart = now
             this.adaptQualityForFps(this.fpsEstimate, now)
 
-            // Gracefully step down rendering load if real hardware sustains <20 fps after warmup
-            // instead of aborting the user's 3D intro unexpectedly.
+            // Gracefully step down rendering load if real hardware sustains <32 fps after warmup
             if (
               !this.isSoftwareGl &&
               !document.hidden &&
-              this.ashesIntroElapsed > 3.5 &&
+              this.ashesIntroElapsed > 2.5 &&
               this.fpsEstimate > 0 &&
-              this.fpsEstimate < 20
+              this.fpsEstimate < 32
             ) {
               this.ashesSlowFpsStreak++
-              if (this.ashesSlowFpsStreak >= 3) {
+              if (this.ashesSlowFpsStreak >= 2) {
                 this.ashesSlowFpsStreak = 0
                 this.bloomActive = false
                 if (this.qualityTier !== 'performance') {
@@ -3119,7 +3117,7 @@ export class PhoenixEngine {
         const needsBloom =
           this.bloomActive &&
           Boolean(
-            this.gltfGroup?.visible ||
+            (this.gltfGroup?.visible && this.gltfModelRoot?.visible) ||
               this.mediaMesh?.visible ||
               (featherSample && featherSample.active)
           )

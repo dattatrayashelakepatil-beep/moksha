@@ -1231,20 +1231,38 @@ export class RisesFromAshesWorld {
     }
   }
 
+  private lastEmittedScroll = -1
+  private lastEmittedTunnelProgress = -1
+  private lastEmittedAutopilot = false
+  private lastEmittedHintAngle: number | null = null
+  private lastEmittedPortalVeil = -1
+
   private emitSnapshot(force: boolean, elapsedTime = 0): void {
     if (!this.callbacks.onSnapshot) return
     const nearbyId = this.nearbyCrystal?.id ?? null
     const revealId = this.activeReveal?.id ?? null
     const toastVis = this.checkpointToastTimer > 0
+    const autopilotActive = this.autopilotBlend > 0.05
     const stateChanged =
       this.state !== this.lastEmittedState ||
       nearbyId !== this.lastEmittedNearbyId ||
       this.discoveredIds.size !== this.lastEmittedDiscoveredCount ||
       revealId !== this.lastEmittedRevealId ||
       this.paused !== this.lastEmittedPaused ||
-      toastVis !== this.lastEmittedCheckpointToast
+      toastVis !== this.lastEmittedCheckpointToast ||
+      autopilotActive !== this.lastEmittedAutopilot
 
-    if (!force && !stateChanged && elapsedTime - this.lastSnapshotTime < 0.1) {
+    const valueChanged =
+      Math.abs(this.scrollSmooth - this.lastEmittedScroll) > 0.015 ||
+      Math.abs(this.tunnelProgress - this.lastEmittedTunnelProgress) > 0.015 ||
+      Math.abs(this.portalLightVeil - this.lastEmittedPortalVeil) > 0.015 ||
+      (this.nearestCrystalHintAngle !== this.lastEmittedHintAngle &&
+        (this.nearestCrystalHintAngle === null ||
+          this.lastEmittedHintAngle === null ||
+          Math.abs(this.nearestCrystalHintAngle - this.lastEmittedHintAngle) > 0.08))
+
+    const minInterval = valueChanged ? 0.16 : 0.35
+    if (!force && !stateChanged && elapsedTime - this.lastSnapshotTime < minInterval) {
       return
     }
 
@@ -1255,6 +1273,11 @@ export class RisesFromAshesWorld {
     this.lastEmittedRevealId = revealId
     this.lastEmittedPaused = this.paused
     this.lastEmittedCheckpointToast = toastVis
+    this.lastEmittedAutopilot = autopilotActive
+    this.lastEmittedScroll = this.scrollSmooth
+    this.lastEmittedTunnelProgress = this.tunnelProgress
+    this.lastEmittedHintAngle = this.nearestCrystalHintAngle
+    this.lastEmittedPortalVeil = this.portalLightVeil
     this.callbacks.onSnapshot(this.getTelemetry())
   }
 
