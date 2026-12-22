@@ -19,7 +19,7 @@ function ProductVisual({ product, large = false }: { product: MerchandiseProduct
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#19120D] via-[#0D0A08] to-[#1E130B] border border-[#A98743]/22 ${
+      className={`relative w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#19120D]/55 via-[#0D0A08]/45 to-[#1E130B]/55 border border-[#A98743]/22 ${
         large ? 'min-h-[340px] sm:min-h-[440px]' : 'min-h-[210px]'
       }`}
     >
@@ -49,7 +49,7 @@ export function MerchandiseSection() {
     <section
       id="merchandise"
       aria-labelledby="merchandise-heading"
-      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#0B0806]"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24"
     >
       <div className="container-editorial">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-14">
@@ -81,10 +81,10 @@ export function MerchandiseSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
           {/* Flagship Featured Piece */}
           {featured && (
-            <article className="lg:col-span-7 group editorial-surface rounded-sm overflow-hidden flex flex-col justify-between">
+            <article className="lg:col-span-7 group editorial-surface rounded-md overflow-hidden flex flex-col justify-between">
               <div className="relative overflow-hidden">
                 <ProductVisual product={featured} large />
-                <span className="absolute top-4 left-4 px-3 py-1 bg-[#080604]/85 border border-[#A98743]/40 type-meta text-[#FFC15A]">
+                <span className="absolute top-4 left-4 px-3 py-1 moksha-glass-subtle rounded-sm type-meta text-[#FFC15A]">
                   {featured.availabilityLabel}
                 </span>
               </div>

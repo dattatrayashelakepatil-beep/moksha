@@ -187,9 +187,9 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
           ref={panelRef}
           role="dialog"
           aria-label="MOKSHA GUIDE festival guide"
-          className="pointer-events-auto moksha-guide-panel mb-3 flex h-[min(600px,calc(100dvh-10rem))] sm:h-[min(600px,calc(100dvh-8.5rem))] w-full max-w-[380px] flex-col overflow-hidden rounded-[18px] border border-[#A98743]/30 bg-[#0C0906]/96 shadow-[0_28px_90px_rgba(0,0,0,0.72)] backdrop-blur-xl"
+          className="pointer-events-auto moksha-guide-panel moksha-glass-panel mb-3 flex h-[min(600px,calc(100dvh-10rem))] sm:h-[min(600px,calc(100dvh-8.5rem))] w-full max-w-[380px] flex-col overflow-hidden rounded-[12px]"
         >
-          <header className="flex items-center gap-3 border-b border-[#A98743]/20 bg-[#120C07]/80 px-4 py-3.5">
+          <header className="flex items-center gap-3 border-b border-[#A98743]/22 bg-[#160F0A]/65 px-4 py-3.5">
             <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#A98743]/35 bg-[#A98743]/6">
               <GuideSigil className="h-[19px] w-[19px] text-[#F0D6A6]" />
             </span>
@@ -255,10 +255,10 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
             {messages.map((item, index) => (
               <div
                 key={index}
-                className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
                   item.role === 'user'
-                    ? 'self-end rounded-br-md bg-[#A98743]/18 text-[#FFF0D6]'
-                    : 'self-start rounded-bl-md border border-[#A98743]/18 bg-[#17100A] text-[#E8CA96]'
+                    ? 'self-end rounded-br-sm bg-[#A98743]/24 border border-[#E8C98D]/25 text-[#FFF0D6]'
+                    : 'self-start rounded-bl-sm border border-[#A98743]/22 bg-[#18110B]/74 text-[#E8CA96]'
                 }`}
               >
                 <ReactMarkdown
@@ -320,7 +320,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
 
           <form
             onSubmit={sendMessage}
-            className="flex items-center gap-2 border-t border-[#A98743]/20 bg-[#120C07]/80 px-3 py-2.5"
+            className="flex items-center gap-2 border-t border-[#A98743]/22 bg-[#160F0A]/65 px-3 py-2.5"
           >
             <input
               ref={inputRef}
@@ -369,7 +369,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
           onBlur={() => setLabelVisible(false)}
           aria-label={isOpen ? 'Close MOKSHA GUIDE' : 'Ask MOKSHA GUIDE'}
           aria-expanded={isOpen}
-          className="group/launcher relative flex h-[58px] w-[58px] items-center justify-center rounded-full border border-[#A98743]/45 bg-[#120C07] text-[#E8C98D] shadow-[0_10px_34px_rgba(0,0,0,0.55)] transition-colors duration-300 hover:border-[#E8C98D]/70 hover:text-[#FFE9C6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8C98D]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080604] active:scale-95"
+          className="group/launcher relative flex h-[56px] w-[56px] items-center justify-center rounded-full border border-[#A98743]/48 bg-[#16100A]/80 backdrop-blur-md text-[#E8C98D] shadow-[0_10px_34px_rgba(0,0,0,0.55)] transition-colors duration-300 hover:border-[#E8C98D]/75 hover:text-[#FFE9C6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8C98D]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080604] active:scale-95"
         >
           <svg
             viewBox="0 0 120 120"

@@ -13,15 +13,16 @@ export function MerchandiseDirectoryPage() {
   const { navigate } = useRouter()
 
   return (
-    <div className="min-h-[85svh] pt-24 pb-24 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]">
+    <div className="min-h-[85svh] pt-24 pb-24 px-5 sm:px-8 lg:px-14 xl:px-24">
       <div className="container-editorial">
-        <button
-          type="button"
+        <MokshaButton
+          variant="text"
+          size="sm"
           onClick={() => navigate('/', { scrollToId: 'merchandise' })}
-          className="inline-flex items-center gap-2 type-meta text-[#E8C98D] hover:text-[#FFF0D6] mb-6 cursor-pointer"
+          className="type-meta mb-6 pl-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to Homepage
-        </button>
+        </MokshaButton>
 
         <div className="max-w-3xl space-y-3 mb-12">
           <p className="type-meta text-[#FFC15A]">MOKSHA X · OFFICIAL MERCHANDISE</p>
@@ -39,7 +40,7 @@ export function MerchandiseDirectoryPage() {
               key={item.id}
               className="editorial-surface rounded-sm overflow-hidden flex flex-col justify-between"
             >
-              <div className="min-h-[240px] bg-gradient-to-br from-[#19120D] to-[#0B0806] border-b border-[#A98743]/20 flex flex-col items-center justify-center p-6 text-center">
+              <div className="min-h-[240px] bg-gradient-to-br from-[#19120D]/55 to-[#0B0806]/45 border-b border-[#A98743]/20 flex flex-col items-center justify-center p-6 text-center">
                 {item.imageUrl ? (
                   <img src={item.imageUrl} alt={item.imageAlt} className="w-full h-56 object-cover" />
                 ) : (
@@ -161,15 +162,16 @@ export function MerchandiseOrderPage() {
   }
 
   return (
-    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]">
+    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24">
       <div className="container-editorial max-w-5xl">
-        <button
-          type="button"
+        <MokshaButton
+          variant="text"
+          size="sm"
           onClick={() => navigate('/merchandise')}
-          className="inline-flex items-center gap-2 type-meta text-[#E8C98D] hover:text-[#FFF0D6] mb-6 cursor-pointer"
+          className="type-meta mb-6 pl-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to Merchandise
-        </button>
+        </MokshaButton>
 
         <div className="mb-8 space-y-2">
           <p className="type-meta text-[#FFC15A]">MOKSHA X · MERCHANDISE ORDERING</p>
@@ -177,7 +179,7 @@ export function MerchandiseOrderPage() {
         </div>
 
         {/* Honest Gateway & Price Notice */}
-        <div className="mb-8 p-5 rounded-sm border border-[#E8C98D]/35 bg-[#140E0A] flex items-start gap-3">
+        <div className="mb-8 p-5 rounded-md border border-[#E8C98D]/35 bg-[#16100B]/65 backdrop-blur-md flex items-start gap-3">
           <Info className="w-5 h-5 text-[#FFC15A] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1">
             <p className="font-display text-base text-[#FFF0D6]">
@@ -202,7 +204,7 @@ export function MerchandiseOrderPage() {
                 <select
                   value={selectedId}
                   onChange={(e) => handleSelectProduct(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 >
                   {MERCHANDISE_PRODUCTS.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -283,7 +285,7 @@ export function MerchandiseOrderPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -297,7 +299,7 @@ export function MerchandiseOrderPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                    className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                   />
                 </label>
 
@@ -310,7 +312,7 @@ export function MerchandiseOrderPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 XXXXX XXXXX"
-                    className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                    className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                   />
                 </label>
               </div>
@@ -319,7 +321,7 @@ export function MerchandiseOrderPage() {
             <div className="editorial-surface rounded-sm p-6 space-y-3">
               <h2 className="font-display text-xl text-[#FFF0D6]">3. Fulfilment &amp; Collection</h2>
               {MERCHANDISE_CONFIG.fulfilmentOptions.map((opt) => (
-                <div key={opt.id} className="p-4 rounded-sm border border-[#A98743]/30 bg-[#080604]">
+                <div key={opt.id} className="p-4 rounded-sm moksha-glass-subtle">
                   <p className="font-display text-sm text-[#FFC15A]">{opt.label}</p>
                   <p className="mt-1 font-body text-xs text-[#D8C5A5]/80">{opt.description}</p>
                 </div>

@@ -76,8 +76,9 @@ export function GallerySection() {
   return (
     <section
       id="gallery"
+      data-scene="chairman"
       aria-labelledby="gallery-heading"
-      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#0B0806] border-t border-[#A98743]/16"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 border-t border-[#A98743]/16"
     >
       <div className="container-editorial">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
@@ -111,10 +112,10 @@ export function GallerySection() {
                   setSelectedCategory(category)
                   setLightboxIndex(null)
                 }}
-                className={`px-4 py-2 rounded-sm type-meta transition-colors cursor-pointer min-h-[40px] ${
+                className={`px-4 py-2 rounded-[5px] type-meta transition-all cursor-pointer min-h-[42px] border ${
                   active
-                    ? 'bg-[#D95C18] text-[#FFF0D6] border border-[#F07822]'
-                    : 'bg-[#120D0A] text-[#D8C5A5] border border-[#A98743]/25 hover:border-[#E8C98D]/50 hover:text-[#FFF0D6]'
+                    ? 'bg-[#D95C18]/85 text-[#FFF0D6] border-[#F07822] shadow-[0_4px_14px_rgba(217,92,24,0.28)]'
+                    : 'moksha-glass-subtle text-[#D8C5A5] hover:border-[#E8C98D]/55 hover:text-[#FFF0D6]'
                 }`}
               >
                 {category}
@@ -144,7 +145,7 @@ export function GallerySection() {
                 key={photo.id}
                 type="button"
                 onClick={() => openLightbox(index)}
-                className={`${colSpan} ${heightClass} group relative text-left overflow-hidden rounded-sm border border-[#A98743]/28 bg-[#120D0A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC15A] cursor-pointer`}
+                className={`${colSpan} ${heightClass} group relative text-left overflow-hidden rounded-md editorial-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC15A] cursor-pointer`}
               >
                 {photo.imageUrl && !photo.isPlaceholder ? (
                   <img
@@ -154,7 +155,7 @@ export function GallerySection() {
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#18110C] via-[#0E0A07] to-[#1A120B]">
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#18110C]/45 via-[#0E0A07]/35 to-[#1A120B]/45">
                     <Camera className="w-7 h-7 text-[#E8C98D]/65 mb-2.5" aria-hidden="true" />
                     <span className="type-meta text-[#FFC15A] tracking-[0.16em]">
                       AUTHENTIC PHOTOGRAPH PENDING
@@ -193,7 +194,7 @@ export function GallerySection() {
           role="dialog"
           aria-modal="true"
           aria-label={activePhoto.title}
-          className="fixed inset-0 z-[140] bg-[#080604]/96 backdrop-blur-sm flex flex-col justify-between p-4 sm:p-8"
+          className="fixed inset-0 z-[140] bg-[#080604]/82 backdrop-blur-lg flex flex-col justify-between p-4 sm:p-8"
           onTouchStart={(e) => {
             touchStartX.current = e.touches[0]?.clientX ?? null
           }}
@@ -232,7 +233,7 @@ export function GallerySection() {
               <ChevronLeft className="w-5 h-5 text-[#E8C98D]" aria-hidden="true" />
             </button>
 
-            <div className="w-full max-h-[68vh] rounded-sm border border-[#A98743]/35 bg-[#120D0A] overflow-hidden flex flex-col items-center justify-center">
+            <div className="w-full max-h-[68vh] rounded-md moksha-glass-panel overflow-hidden flex flex-col items-center justify-center">
               {activePhoto.imageUrl && !activePhoto.isPlaceholder ? (
                 <img
                   src={activePhoto.imageUrl}

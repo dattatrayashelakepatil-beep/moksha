@@ -6,17 +6,17 @@ export function ScaleSection() {
   return (
     <section
       id="scale"
-      data-scene="manifesto"
+      data-scene="universe"
       aria-labelledby="scale-heading"
-      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] border-y border-[#A98743]/16 overflow-hidden"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 border-y border-[#A98743]/18 overflow-hidden"
     >
-      {/* Subtle warm obsidian-amber radial backdrop */}
+      {/* Translucent warm obsidian-amber veil preserving the live 3D cosmos */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 68% 54% at 50% 0%, rgba(217, 92, 24, 0.11), rgba(8, 6, 4, 0) 72%)',
+            'radial-gradient(ellipse 68% 58% at 50% 0%, rgba(217, 92, 24, 0.08), rgba(8, 6, 4, 0) 74%)',
         }}
       />
 

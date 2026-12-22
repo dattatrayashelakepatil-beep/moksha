@@ -34,8 +34,9 @@ export function CompetitionsSection() {
   return (
     <section
       id="competitions"
+      data-scene="partners"
       aria-labelledby="competitions-heading"
-      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#0B0806] border-t border-[#A98743]/16"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 border-t border-[#A98743]/16"
     >
       <div className="container-editorial">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-14">
@@ -69,11 +70,11 @@ export function CompetitionsSection() {
                 {/* Distinct visual header per competition */}
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#A98743]/18">
                   <div
-                    className="w-10 h-10 rounded-sm flex items-center justify-center border border-[#A98743]/30 bg-[#080604]"
+                    className="w-10 h-10 rounded-md flex items-center justify-center moksha-glass-subtle"
                   >
                     <CompetitionMotif motif={comp.motif} color={comp.accentHue} />
                   </div>
-                  <span className="px-2.5 py-1 border border-[#A98743]/28 bg-[#080604]/80 type-meta text-[#E8C98D]">
+                  <span className="px-2.5 py-1 rounded-sm moksha-glass-subtle type-meta text-[#E8C98D]">
                     {comp.registrationStatusLabel}
                   </span>
                 </div>

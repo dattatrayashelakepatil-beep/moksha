@@ -845,9 +845,9 @@ export function RisesFromAshesIntro({
           aria-modal="true"
           aria-label="Flight paused"
           data-testid="ashes-pause-menu"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080604]/85 pointer-events-auto px-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080604]/68 backdrop-blur-md pointer-events-auto px-6"
         >
-          <div className="w-full max-w-sm rounded-[4px] border border-[#A98743]/35 bg-[#15100C] p-6 sm:p-7 text-center">
+          <div className="w-full max-w-sm rounded-md moksha-glass-panel p-6 sm:p-7 text-center">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#E8C98D]">
               Rises From The Ashes
             </p>

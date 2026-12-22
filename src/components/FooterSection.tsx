@@ -58,7 +58,7 @@ export function FooterSection({
     <footer
       id="footer"
       data-scene="footer"
-      className="relative pt-16 sm:pt-20 pb-24 sm:pb-12 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] border-t border-[#A98743]/18 safe-bottom"
+      className="relative pt-16 sm:pt-20 pb-24 sm:pb-12 px-5 sm:px-8 lg:px-14 xl:px-24 bg-gradient-to-b from-[#080604]/55 via-[#080604]/82 to-[#080604]/94 backdrop-blur-[6px] border-t border-[#A98743]/22 safe-bottom"
     >
       <div className="container-editorial">
         {/* Top Wordmark + Return-to-Top Control */}
@@ -92,7 +92,7 @@ export function FooterSection({
             {GYMKHANA_CONTACTS.map((contact) => (
               <article
                 key={contact.id}
-                className="editorial-surface rounded-sm p-5 sm:p-6 flex flex-col justify-between gap-4"
+                className="editorial-surface rounded-md p-5 sm:p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">

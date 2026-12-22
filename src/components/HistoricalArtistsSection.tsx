@@ -1,12 +1,56 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
-import { HISTORICAL_ARTISTS } from '../config/historicalArtistsData'
+import { HISTORICAL_ARTISTS, type HistoricalArtist } from '../config/historicalArtistsData'
+import { MokshaButton } from './ui/MokshaButton'
 import { SectionHeading } from './ui/SectionPrimitives'
+
+function ArtistPortraitFrame({
+  artist,
+  failed,
+  onError,
+  featured = false,
+}: {
+  artist: HistoricalArtist
+  failed: boolean
+  onError: () => void
+  featured?: boolean
+}) {
+  const showImage = Boolean(artist.hasLocalPhoto && artist.imageUrl && !failed)
+
+  if (showImage) {
+    return (
+      <img
+        src={artist.imageUrl ?? undefined}
+        alt={`${artist.name} — ${artist.editionLabel}`}
+        loading="lazy"
+        onError={onError}
+        className={`w-full h-full object-cover object-[50%_18%] transition-transform duration-700 ${
+          featured ? 'group-hover:scale-[1.02]' : 'group-hover:scale-[1.04]'
+        }`}
+      />
+    )
+  }
+
+  return (
+    <div className="w-full h-full bg-gradient-to-br from-[#1E140D]/80 via-[#0E0A07]/75 to-[#22130B]/80 flex flex-col items-center justify-center p-5 text-center">
+      <div className="w-16 h-16 rounded-md border border-[#A98743]/40 bg-[#120C08]/70 flex items-center justify-center mb-3">
+        <span className="font-display text-2xl text-[#E8C98D] tracking-[0.18em]">
+          {artist.monogram}
+        </span>
+      </div>
+      <p className="font-display text-base text-[#FFF0D6] tracking-[0.06em]">{artist.name}</p>
+      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[#D8C5A5]/70">
+        {artist.editionLabel} · Archive Emblem
+      </p>
+    </div>
+  )
+}
 
 export function HistoricalArtistsSection() {
   const trackRef = useRef<HTMLDivElement | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -14,6 +58,7 @@ export function HistoricalArtistsSection() {
   const touchStartX = useRef<number | null>(null)
 
   const total = HISTORICAL_ARTISTS.length
+  const activeArtist = HISTORICAL_ARTISTS[activeIndex] ?? HISTORICAL_ARTISTS[0]
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
@@ -23,37 +68,43 @@ export function HistoricalArtistsSection() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const scrollToSlide = useCallback((index: number) => {
-    const wrapped = ((index % total) + total) % total
-    setActiveIndex(wrapped)
-    const container = trackRef.current
-    if (!container) return
-    const card = container.children[wrapped] as HTMLElement | undefined
-    if (card) {
-      container.scrollTo({
-        left: card.offsetLeft - container.offsetLeft,
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      })
-    }
-  }, [total, prefersReducedMotion])
+  const scrollToSlide = useCallback(
+    (index: number) => {
+      const wrapped = ((index % total) + total) % total
+      setActiveIndex(wrapped)
+      const container = trackRef.current
+      if (!container) return
+      const card = container.children[wrapped] as HTMLElement | undefined
+      if (card) {
+        container.scrollTo({
+          left: Math.max(0, card.offsetLeft - container.offsetLeft),
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        })
+      }
+    },
+    [total, prefersReducedMotion]
+  )
 
-  // Gentle auto-advance on desktop when not paused and reduced motion is off
   useEffect(() => {
     if (paused || prefersReducedMotion) return undefined
     const timer = window.setInterval(() => {
       scrollToSlide(activeIndex + 1)
-    }, 4200)
+    }, 5500)
     return () => window.clearInterval(timer)
   }, [activeIndex, paused, prefersReducedMotion, scrollToSlide])
+
+  const markFailed = (id: string) => {
+    setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }))
+  }
 
   return (
     <section
       id="artists"
       data-scene="legacy"
       aria-labelledby="artists-heading"
-      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] border-t border-[#A98743]/16 overflow-hidden"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 border-t border-[#A98743]/16 overflow-hidden"
     >
-      <div className="container-editorial">
+      <div className="container-editorial relative z-10">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 sm:mb-12">
           <SectionHeading
             id="artists-heading"
@@ -63,45 +114,43 @@ export function HistoricalArtistsSection() {
                 Artists Who Have <span className="text-gold">Visited MOKSHA</span>
               </>
             }
-            subtitle="Nine confirmed performers from MOKSHA’s past editions (2012–2025). These are historical festival appearances and not an announcement for the upcoming MOKSHA X lineup."
+            subtitle="Nine confirmed performers from MOKSHA’s past editions (2012–2025). Historical festival appearances only — not an upcoming MOKSHA X lineup announcement."
           />
 
-          {/* Accessible Carousel Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <MokshaButton
+              variant="icon"
+              size="sm"
               onClick={() => setPaused((p) => !p)}
               aria-label={paused ? 'Resume artist slideshow' : 'Pause artist slideshow'}
-              className="moksha-btn-icon w-11 h-11 min-w-[44px] min-h-[44px] rounded-sm"
             >
               {paused ? (
                 <Play className="w-4 h-4 text-[#E8C98D]" aria-hidden="true" />
               ) : (
                 <Pause className="w-4 h-4 text-[#E8C98D]" aria-hidden="true" />
               )}
-            </button>
-            <button
-              type="button"
+            </MokshaButton>
+            <MokshaButton
+              variant="icon"
+              size="sm"
               onClick={() => scrollToSlide(activeIndex - 1)}
               aria-label="Previous historical artist"
-              className="moksha-btn-icon w-11 h-11 min-w-[44px] min-h-[44px] rounded-sm"
             >
               <ChevronLeft className="w-4 h-4 text-[#E8C98D]" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+            </MokshaButton>
+            <MokshaButton
+              variant="icon"
+              size="sm"
               onClick={() => scrollToSlide(activeIndex + 1)}
               aria-label="Next historical artist"
-              className="moksha-btn-icon w-11 h-11 min-w-[44px] min-h-[44px] rounded-sm"
             >
               <ChevronRight className="w-4 h-4 text-[#E8C98D]" aria-hidden="true" />
-            </button>
+            </MokshaButton>
           </div>
         </div>
 
-        {/* Horizontal Interactive Slideshow */}
+        {/* Featured Editorial Spotlight Plate + Adjacent Archive Strip */}
         <div
-          ref={trackRef}
           role="region"
           aria-roledescription="carousel"
           aria-label="Historical MOKSHA performers"
@@ -131,71 +180,118 @@ export function HistoricalArtistsSection() {
             }
           }}
           tabIndex={0}
-          className="flex gap-5 sm:gap-6 overflow-x-auto snap-x snap-mandatory pb-4 scrollbar-none focus:outline-none"
-          style={{ scrollbarWidth: 'none' }}
+          className="space-y-6 focus:outline-none"
         >
-          {HISTORICAL_ARTISTS.map((artist, idx) => {
-            const isCurrent = idx === activeIndex
-            return (
-              <article
-                key={artist.id}
-                className={`snap-start shrink-0 w-[76vw] sm:w-[270px] lg:w-[290px] editorial-surface rounded-sm p-5 flex flex-col items-center text-center transition-all duration-300 ${
-                  isCurrent ? 'border-[#E8C98D]/65' : 'border-[#A98743]/25'
-                }`}
-              >
-                <span className="type-meta text-[#E8C98D]/85 tracking-[0.16em] mb-4">
-                  PAST EDITION · {artist.year}
+          {/* Featured Spotlight Frame */}
+          {activeArtist && (
+            <article className="group editorial-surface rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+              <div className="lg:col-span-5 relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[340px] bg-[#0C0806]/60 overflow-hidden border-b lg:border-b-0 lg:border-r border-[#A98743]/22">
+                <ArtistPortraitFrame
+                  artist={activeArtist}
+                  failed={Boolean(failedImages[activeArtist.id])}
+                  onError={() => markFailed(activeArtist.id)}
+                  featured
+                />
+                <span className="absolute top-4 left-4 px-3 py-1 rounded-sm moksha-glass-subtle type-meta text-[#FFC15A]">
+                  ARCHIVE · {activeArtist.year}
                 </span>
+              </div>
 
-                {/* Gold-outlined Circular Portrait */}
-                <div className="relative w-36 h-36 sm:w-40 sm:h-40 rounded-full p-1 border-2 border-[#E8C98D]/70 bg-[#0D0A08] overflow-hidden shadow-[0_0_24px_rgba(232,201,141,0.12)]">
-                  {artist.hasLocalPhoto && artist.imageUrl ? (
-                    <img
-                      src={artist.imageUrl}
-                      alt={`${artist.name} — ${artist.editionLabel}`}
-                      loading="lazy"
-                      className="w-full h-full rounded-full object-cover object-top"
-                    />
-                  ) : (
-                    <div className="w-full h-full rounded-full bg-gradient-to-b from-[#1E140D] to-[#0B0806] flex flex-col items-center justify-center p-3">
-                      <span className="font-display text-2xl text-[#E8C98D] tracking-widest">
-                        {artist.monogram}
-                      </span>
-                      <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#D8C5A5]/65">
-                        Portrait Pending
-                      </span>
-                    </div>
-                  )}
+              <div className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="type-meta text-[#E8C98D] tracking-[0.18em]">
+                      {activeArtist.editionLabel}
+                    </span>
+                    <span className="type-meta text-[#D8C5A5]/65 tabular-nums">
+                      {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] text-[#FFF0D6] leading-[1.08]">
+                    {activeArtist.name}
+                  </h3>
+                  <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#FFC15A]">
+                    {activeArtist.role}
+                  </p>
+                  <p className="font-body text-sm text-[#D8C5A5]/85 leading-relaxed max-w-xl pt-1">
+                    {activeArtist.note}
+                  </p>
                 </div>
 
-                <h3 className="mt-5 font-display text-xl text-[#FFF0D6] leading-snug">
-                  {artist.name}
-                </h3>
-                <p className="mt-1 font-mono text-xs uppercase tracking-[0.16em] text-[#FFC15A]">
-                  {artist.editionLabel}
-                </p>
-                <p className="mt-1.5 font-body text-xs text-[#D8C5A5]/75">{artist.role}</p>
-              </article>
-            )
-          })}
-        </div>
+                <div className="pt-4 border-t border-[#A98743]/18 flex flex-wrap items-center justify-between gap-3">
+                  <span className="type-meta text-[#D8C5A5]/65">
+                    Historical Appearance · Past Edition Record
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <MokshaButton
+                      variant="text"
+                      size="sm"
+                      onClick={() => scrollToSlide(activeIndex - 1)}
+                    >
+                      Previous
+                    </MokshaButton>
+                    <span aria-hidden="true" className="text-[#A98743]/40">
+                      /
+                    </span>
+                    <MokshaButton
+                      variant="text"
+                      size="sm"
+                      onClick={() => scrollToSlide(activeIndex + 1)}
+                    >
+                      Next Artist
+                    </MokshaButton>
+                  </div>
+                </div>
+              </div>
+            </article>
+          )}
 
-        {/* Slide Indicator Dots */}
-        <div className="mt-6 flex items-center justify-center gap-2" aria-label="Artist slide indicators">
-          {HISTORICAL_ARTISTS.map((artist, idx) => (
-            <button
-              key={artist.id}
-              type="button"
-              onClick={() => scrollToSlide(idx)}
-              aria-label={`View ${artist.name} (${artist.year})`}
-              aria-current={idx === activeIndex ? 'true' : undefined}
-              className={`h-2 rounded-full transition-all cursor-pointer ${
-                idx === activeIndex
-                  ? 'w-7 bg-[#FFC15A]'
-                  : 'w-2 bg-[#A98743]/35 hover:bg-[#E8C98D]/60'
-              }`}
-            />
-          ))}
+          {/* Horizontal Editorial Archive Rail */}
+          <div
+            ref={trackRef}
+            className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar"
+          >
+            {HISTORICAL_ARTISTS.map((artist, idx) => {
+              const isCurrent = idx === activeIndex
+              return (
+                <button
+                  key={artist.id}
+                  type="button"
+                  onClick={() => scrollToSlide(idx)}
+                  aria-label={`Select ${artist.name} (${artist.year})`}
+                  aria-current={isCurrent ? 'true' : undefined}
+                  className={`group snap-start shrink-0 w-[160px] sm:w-[184px] text-left rounded-md overflow-hidden transition-all duration-200 cursor-pointer border ${
+                    isCurrent
+                      ? 'border-[#FFC15A]/75 bg-[#20140C]/75 shadow-[0_10px_28px_rgba(217,92,24,0.18)]'
+                      : 'border-[#A98743]/24 bg-[#120C08]/55 hover:border-[#E8C98D]/50 hover:bg-[#19110B]/68'
+                  } backdrop-blur-md`}
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#A98743]/18 bg-[#0C0806]/50">
+                    <ArtistPortraitFrame
+                      artist={artist}
+                      failed={Boolean(failedImages[artist.id])}
+                      onError={() => markFailed(artist.id)}
+                    />
+                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-sm bg-[#080604]/78 border border-[#A98743]/30 font-mono text-[10px] text-[#E8C98D]">
+                      {artist.year}
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    <p
+                      className={`font-display text-sm truncate ${
+                        isCurrent ? 'text-[#FFC15A]' : 'text-[#FFF0D6]'
+                      }`}
+                    >
+                      {artist.name}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#D8C5A5]/70 truncate">
+                      {artist.role}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
     </section>

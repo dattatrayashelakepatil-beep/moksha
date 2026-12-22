@@ -34,7 +34,7 @@ import {
 } from './phoenixAnatomyUpgrade'
 import { createProceduralPhoenix, type ProceduralPhoenixHandle } from './proceduralPhoenix'
 import { devicePerformanceManager } from './DevicePerformanceManager'
-import { getComposition, resolveViewportTier } from './sceneCompositions'
+import { CANONICAL_COMPOSITIONS, getComposition, resolveViewportTier } from './sceneCompositions'
 import {
   projectSpatialCardsToViewport,
   sampleFlightTimeline,
@@ -1775,8 +1775,9 @@ export class PhoenixEngine {
   }
 
   public setScene(sceneId: SceneId): void {
-    if (this.activeSceneId === sceneId) return
-    this.activeSceneId = sceneId
+    const safeScene: SceneId = sceneId in CANONICAL_COMPOSITIONS ? sceneId : 'universe'
+    if (this.activeSceneId === safeScene) return
+    this.activeSceneId = safeScene
     this.emitDiagnostics()
   }
 
@@ -1963,8 +1964,12 @@ export class PhoenixEngine {
       return
     }
 
-    if (this.activeSceneId === 'hero' && this.heroExitProgress > 0.15) {
-      const burnT = THREE.MathUtils.smoothstep(this.heroExitProgress, 0.18, 0.96)
+    if (
+      (this.activeSceneId === 'hero' ||
+        (this.activeSceneId === 'universe' && this.heroExitProgress < 0.995)) &&
+      this.heroExitProgress > 0.05
+    ) {
+      const burnT = THREE.MathUtils.smoothstep(this.heroExitProgress, 0.08, 0.62)
       dst.dissolve = Math.max(dst.dissolve, burnT)
       dst.emberIntensity = base.emberIntensity + Math.sin(burnT * Math.PI) * 0.72
       dst.solarIntensity = base.solarIntensity * (1.0 - burnT * 0.42)
@@ -2212,6 +2217,7 @@ export class PhoenixEngine {
     const tick = () => {
       if (this.isDisposed) return
 
+      try {
       if (!this.isPaused && this.assetStatus !== 'loading') {
         const dt = Math.min(this.consumeFrameDelta(), 0.05)
         this.elapsedTime += dt
@@ -2572,20 +2578,12 @@ export class PhoenixEngine {
           rebirthFeatherToPhoenix = computeFeatherToPhoenixTimeline(this.rebirthProgress / 0.92)
         } else if (
           !this.inJourneyZone &&
-          ((this.activeSceneId === 'hero' && this.heroExitProgress > 0.05) ||
-            (this.activeSceneId === 'universe' &&
-              this.featherBridgeIndex === 0 &&
-              this.featherProgress > 0.005))
+          !(this.inIntroZone && this.introProgress < 0.995) &&
+          (this.activeSceneId === 'hero' || this.activeSceneId === 'universe') &&
+          this.heroExitProgress > 0.01 &&
+          this.heroExitProgress < 0.995
         ) {
-          const heroMorphNorm = THREE.MathUtils.clamp(
-            Math.max(0, (this.heroExitProgress - 0.05) / 0.95) * 0.56 +
-              (this.featherBridgeIndex === 0 ? this.featherProgress * 0.44 : 0),
-            0,
-            1
-          )
-          if (heroMorphNorm > 0.005) {
-            heroPhoenixToFeather = computePhoenixToFeatherTimeline(heroMorphNorm)
-          }
+          heroPhoenixToFeather = computePhoenixToFeatherTimeline(this.heroExitProgress)
         }
 
         const activeMorphTimeline = rebirthFeatherToPhoenix ?? heroPhoenixToFeather
@@ -2594,7 +2592,12 @@ export class PhoenixEngine {
           !isRebirthSection &&
           !isReplayActive &&
           !heroPhoenixToFeather &&
-          this.activeSceneId !== 'hero'
+          this.activeSceneId !== 'hero' &&
+          this.featherBridgeIndex >= 1
+
+        if ((activeMorphTimeline || (allowFeatherBridge && this.featherProgress > 0.005)) && !this.goldenFeather) {
+          this.ensureGoldenFeather()
+        }
 
         const featherSample = activeMorphTimeline
           ? this.goldenFeather?.updateInFeatherToPhoenixMode(
@@ -3160,6 +3163,9 @@ export class PhoenixEngine {
           this.fpsWindowStart = now
           this.adaptQualityForFps(this.fpsEstimate, now)
         }
+      }
+      } catch (err) {
+        console.warn('[PhoenixEngine] Frame recovery:', err)
       }
 
       if (this.isSoftwareGl) {

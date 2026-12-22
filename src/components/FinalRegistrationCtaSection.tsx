@@ -12,16 +12,16 @@ export function FinalRegistrationCtaSection({
   return (
     <section
       id="register-cta"
-      data-scene="footer"
+      data-scene="excited"
       aria-labelledby="final-cta-heading"
-      className="relative py-24 sm:py-32 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604] border-t border-[#A98743]/18 overflow-hidden"
+      className="relative py-24 sm:py-32 px-5 sm:px-8 lg:px-14 xl:px-24 border-t border-[#A98743]/18 overflow-hidden"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 62% 72% at 50% 50%, rgba(217, 92, 24, 0.16), rgba(8, 6, 4, 0) 72%)',
+            'radial-gradient(ellipse 62% 72% at 50% 50%, rgba(217, 92, 24, 0.14), rgba(8, 6, 4, 0.18) 72%)',
         }}
       />
 

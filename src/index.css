@@ -252,42 +252,95 @@
 }
 
 /* ============================================================
-   ARCHITECTURAL OBSIDIAN & BURNT UMBER SURFACES + GOLD HAIRLINES
-   Restrained single-level depth: Dark Charcoal (#15100C) / Burnt Umber (#26140C) + Antique Gold (#A98743).
-   No glassmorphism haze, no mouse-sheen spotlights, no glowing borders.
+   LAYERED OBSIDIAN & AMBER TRANSLUCENT SURFACES + GOLD HAIRLINES
+   Preserves live 3D cosmos depth behind content without opaque black rectangles.
    ============================================================ */
 
 .editorial-surface,
 .cosmic-card {
   position: relative;
   border-radius: 6px;
-  background-color: #15100c;
-  border: 1px solid rgba(255, 240, 214, 0.08);
-  transition: background-color 150ms ease;
+  background: linear-gradient(
+    160deg,
+    rgba(24, 16, 11, 0.66) 0%,
+    rgba(11, 8, 6, 0.56) 100%
+  );
+  backdrop-filter: blur(12px) saturate(1.08);
+  -webkit-backdrop-filter: blur(12px) saturate(1.08);
+  border: 1px solid rgba(169, 135, 67, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 214, 0.08),
+    0 14px 36px rgba(0, 0, 0, 0.34);
+  transition:
+    background 180ms var(--ease-editorial),
+    border-color 180ms var(--ease-editorial),
+    box-shadow 180ms var(--ease-editorial);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .editorial-surface:hover,
   .cosmic-card:hover {
-    background-color: #1d150f;
+    background: linear-gradient(
+      160deg,
+      rgba(32, 21, 14, 0.74) 0%,
+      rgba(15, 11, 8, 0.64) 100%
+    );
+    border-color: rgba(232, 201, 141, 0.42);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 214, 0.14),
+      0 18px 42px rgba(0, 0, 0, 0.42);
   }
+}
+
+.moksha-glass-panel {
+  background: linear-gradient(
+    165deg,
+    rgba(20, 14, 10, 0.84) 0%,
+    rgba(10, 7, 5, 0.78) 100%
+  );
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  border: 1px solid rgba(169, 135, 67, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 214, 0.1),
+    0 24px 64px rgba(0, 0, 0, 0.62);
+}
+
+.moksha-glass-subtle {
+  background: rgba(16, 11, 8, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(169, 135, 67, 0.22);
 }
 
 /* Restrained Antique Gold horizontal hairline dividers */
 .hairline-subtle {
   height: 1px;
-  background-color: rgba(169, 135, 67, 0.18);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(169, 135, 67, 0.24) 20%,
+    rgba(169, 135, 67, 0.24) 80%,
+    transparent 100%
+  );
 }
 
 .hairline-gold {
   height: 1px;
-  background-color: rgba(169, 135, 67, 0.34);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 201, 141, 0.42) 20%,
+    rgba(232, 201, 141, 0.42) 80%,
+    transparent 100%
+  );
 }
 
 /* ============================================================
-   TACTILE ARCHITECTURAL BUTTON SYSTEM (MOKSHA PALETTE)
-   Solid face, subtle 2px tactile depth edge, soft small shadow, zero glow/gloss/gradients.
-   4px corner radius, >=48px tap targets, touch-action: manipulation.
+   UNIFIED MOKSHA X ARCHITECTURAL BUTTON SYSTEM
+   6 Categories: Primary, Secondary, Text, Icon, Navigation, Special CTA
+   Consistent 4px-6px geometry, deterministic hover/active/focus/disabled states,
+   zero accidental resizing on hover, zero generic pill clutter.
    ============================================================ */
 
 @layer components {
@@ -300,26 +353,27 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 48px;
+  min-height: 44px;
   max-width: 100%;
-  border: 0;
-  border-radius: 4px;
+  border: 1px solid rgba(255, 240, 214, 0.36);
+  border-radius: 5px;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  background-color: #e8c98d;
+  background: linear-gradient(180deg, #eed29a 0%, #dfb870 100%);
   color: #080604;
   font-family: var(--font-sans);
   font-weight: 600;
   line-height: 1.1;
   box-shadow:
-    0 2px 0 #8a6c35,
-    0 4px 10px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 248, 232, 0.55),
+    0 2px 0 #8a6b33,
+    0 6px 16px rgba(0, 0, 0, 0.34);
   transform: translate3d(0, 0, 0);
-  transition-property: transform, box-shadow, background-color;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-property: transform, box-shadow, background, border-color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-editorial);
 }
 
 .moksha-btn-primary svg,
@@ -334,11 +388,14 @@
   .btn-primary-gold:hover:not(:disabled):not([aria-busy='true']),
   .btn-primary-orange:hover:not(:disabled):not([aria-busy='true']),
   .cosmic-pill:hover:not(:disabled):not([aria-busy='true']) {
-    background-color: #eed4a0;
+    background: linear-gradient(180deg, #f4daa8 0%, #e7c27d 100%);
+    border-color: rgba(255, 248, 232, 0.65);
     transform: translate3d(0, -1px, 0);
     box-shadow:
-      0 3px 0 #8a6c35,
-      0 6px 12px rgba(0, 0, 0, 0.34);
+      inset 0 1px 0 rgba(255, 250, 240, 0.72),
+      0 3px 0 #8a6b33,
+      0 10px 22px rgba(217, 92, 24, 0.18),
+      0 6px 16px rgba(0, 0, 0, 0.4);
   }
 }
 
@@ -346,11 +403,12 @@
 .btn-primary-gold:active:not(:disabled):not([aria-busy='true']),
 .btn-primary-orange:active:not(:disabled):not([aria-busy='true']),
 .cosmic-pill:active:not(:disabled):not([aria-busy='true']) {
-  transform: translate3d(0, 2px, 0);
+  transform: translate3d(0, 1px, 0);
   transition-duration: 80ms;
   box-shadow:
-    0 0 0 #8a6c35,
-    0 1px 3px rgba(0, 0, 0, 0.24);
+    inset 0 1px 2px rgba(8, 6, 4, 0.2),
+    0 0 0 #8a6b33,
+    0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
 .moksha-btn-primary:focus-visible,
@@ -364,12 +422,12 @@
 .moksha-btn-primary:disabled,
 .btn-primary-gold:disabled,
 .moksha-btn-primary[aria-busy='true'] {
-  opacity: 0.48;
+  opacity: 0.45;
   cursor: not-allowed;
   transform: translate3d(0, 0, 0);
 }
 
-/* Secondary & Utility Tactile Button: Solid Dark Charcoal face + subtle 2px obsidian edge */
+/* Secondary & Icon Buttons: Translucent Obsidian Glass + Gold Hairline */
 .moksha-btn-secondary,
 .btn-secondary-editorial,
 .btn-ivory-secondary,
@@ -380,26 +438,29 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 48px;
+  min-height: 44px;
   max-width: 100%;
-  border: 1px solid rgba(255, 240, 214, 0.1);
-  border-radius: 4px;
+  border: 1px solid rgba(169, 135, 67, 0.34);
+  border-radius: 5px;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  background-color: #15100c;
+  background: rgba(20, 14, 10, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #fff0d6;
   font-family: var(--font-sans);
   font-weight: 500;
   line-height: 1.1;
   box-shadow:
-    0 2px 0 #080604,
-    0 4px 8px rgba(0, 0, 0, 0.32);
+    inset 0 1px 0 rgba(255, 240, 214, 0.09),
+    0 2px 0 rgba(8, 6, 4, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.32);
   transform: translate3d(0, 0, 0);
-  transition-property: transform, box-shadow, background-color, border-color;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-property: transform, box-shadow, background, border-color, color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-editorial);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -408,12 +469,14 @@
   .btn-ivory-secondary:hover:not(:disabled):not([aria-busy='true']),
   .moksha-btn-icon:hover:not(:disabled):not([aria-busy='true']),
   .moksha-control-shell:hover:not(:disabled):not([aria-busy='true']) {
-    background-color: #1f1711;
-    border-color: rgba(232, 201, 141, 0.24);
+    background: rgba(34, 22, 14, 0.74);
+    border-color: rgba(232, 201, 141, 0.64);
+    color: #fff0d6;
     transform: translate3d(0, -1px, 0);
     box-shadow:
-      0 3px 0 #080604,
-      0 6px 12px rgba(0, 0, 0, 0.36);
+      inset 0 1px 0 rgba(255, 240, 214, 0.16),
+      0 3px 0 rgba(8, 6, 4, 0.9),
+      0 8px 18px rgba(0, 0, 0, 0.38);
   }
 }
 
@@ -422,18 +485,20 @@
 .btn-ivory-secondary:active:not(:disabled):not([aria-busy='true']),
 .moksha-btn-icon:active:not(:disabled):not([aria-busy='true']),
 .moksha-control-shell:active:not(:disabled):not([aria-busy='true']) {
-  transform: translate3d(0, 2px, 0);
+  transform: translate3d(0, 1px, 0);
   transition-duration: 80ms;
   box-shadow:
-    0 0 0 #080604,
-    0 1px 3px rgba(0, 0, 0, 0.24);
+    inset 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 0 0 rgba(8, 6, 4, 0.85),
+    0 2px 5px rgba(0, 0, 0, 0.25);
 }
 
 .moksha-btn-secondary.is-active,
 .btn-secondary-editorial.is-active,
 .moksha-btn-icon.is-active {
-  background-color: #2f2319;
-  color: #e8c98d;
+  background: rgba(169, 67, 18, 0.28);
+  border-color: rgba(242, 163, 58, 0.72);
+  color: #ffc15a;
 }
 
 .moksha-btn-secondary:focus-visible,
@@ -449,12 +514,136 @@
 .btn-secondary-editorial:disabled,
 .moksha-btn-icon:disabled,
 .moksha-btn-secondary[aria-busy='true'] {
-  opacity: 0.46;
+  opacity: 0.44;
   cursor: not-allowed;
   transform: translate3d(0, 0, 0);
 }
 
-/* Editorial Text Link — Clean inline trigger */
+/* Special CTA Button: Reserved for signature Phoenix Flight & primary ceremony invitations */
+.moksha-btn-special {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid rgba(255, 193, 90, 0.52);
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(
+    155deg,
+    rgba(46, 22, 10, 0.76) 0%,
+    rgba(18, 11, 7, 0.74) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffc15a;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 214, 0.2),
+    0 2px 0 rgba(8, 6, 4, 0.9),
+    0 8px 22px rgba(217, 92, 24, 0.16);
+  transform: translate3d(0, 0, 0);
+  transition-property: transform, box-shadow, background, border-color, color;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-editorial);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-special:hover:not(:disabled):not([aria-busy='true']) {
+    background: linear-gradient(
+      155deg,
+      rgba(68, 31, 12, 0.86) 0%,
+      rgba(26, 15, 9, 0.84) 100%
+    );
+    border-color: rgba(255, 193, 90, 0.88);
+    color: #fff0d6;
+    transform: translate3d(0, -1px, 0);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 214, 0.3),
+      0 3px 0 rgba(8, 6, 4, 0.92),
+      0 10px 26px rgba(217, 92, 24, 0.26);
+  }
+}
+
+.moksha-btn-special:active:not(:disabled):not([aria-busy='true']) {
+  transform: translate3d(0, 1px, 0);
+  transition-duration: 80ms;
+}
+
+.moksha-btn-special:focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+.moksha-btn-special:disabled,
+.moksha-btn-special[aria-busy='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Navigation Button: Refined editorial link without heavy pill chrome */
+.moksha-btn-nav {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.45rem 0.25rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: rgba(216, 197, 165, 0.82);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  transition: color 160ms var(--ease-editorial);
+}
+
+.moksha-btn-nav::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 1.5px;
+  background: linear-gradient(90deg, #d95c18, #ffc15a);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 200ms var(--ease-editorial);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moksha-btn-nav:hover:not(:disabled) {
+    color: #fff0d6;
+  }
+  .moksha-btn-nav:hover:not(:disabled)::after {
+    transform: scaleX(1);
+  }
+}
+
+.moksha-btn-nav.is-active {
+  color: #fff0d6;
+}
+
+.moksha-btn-nav.is-active::after {
+  transform: scaleX(1);
+}
+
+.moksha-btn-nav:focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+/* Editorial Text Link — Clean inline trigger with animated hairline underline */
 .moksha-btn-text,
 .link-editorial {
   position: relative;
@@ -462,21 +651,21 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 48px;
+  min-height: 40px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
-  color: #d8c5a5;
+  color: #e8c98d;
   font-family: var(--font-sans);
   font-weight: 500;
-  transition: color 150ms ease;
+  transition: color 160ms var(--ease-editorial);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .moksha-btn-text:hover,
-  .link-editorial:hover {
+  .moksha-btn-text:hover:not(:disabled),
+  .link-editorial:hover:not(:disabled) {
     color: #fff0d6;
   }
 }
@@ -485,6 +674,11 @@
 .link-editorial:focus-visible {
   outline: 2px solid #fff0d6;
   outline-offset: 3px;
+}
+
+.moksha-btn-text:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Tactile 3D Ticket-Inspired Passes Control */
@@ -496,9 +690,10 @@
   min-width: 56px;
   min-height: 48px;
   padding: 0.55rem 0.9rem;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid rgba(255, 240, 214, 0.28);
-  background: linear-gradient(165deg, #2a1c10 0%, #17100a 58%, #0f0a06 100%);
+  background: linear-gradient(165deg, rgba(42, 28, 16, 0.84) 0%, rgba(23, 16, 10, 0.82) 58%, rgba(15, 10, 6, 0.86) 100%);
+  backdrop-filter: blur(10px);
   color: #f3d494;
   cursor: pointer;
   user-select: none;
@@ -555,6 +750,8 @@
   .btn-ivory-secondary,
   .moksha-btn-icon,
   .moksha-control-shell,
+  .moksha-btn-special,
+  .moksha-btn-nav,
   .moksha-btn-text,
   .link-editorial {
     transition-duration: 0ms !important;

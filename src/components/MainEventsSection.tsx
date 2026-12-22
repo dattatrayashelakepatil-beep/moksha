@@ -36,7 +36,7 @@ export function MainEventsSection() {
       id="events"
       data-scene="arenas"
       aria-labelledby="events-heading"
-      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24"
     >
       <div className="container-editorial">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-16">
@@ -54,7 +54,7 @@ export function MainEventsSection() {
 
         {/* 1. MAIN ARTIST — Full-width editorial performer stage */}
         {headliner && (
-          <article className="relative mb-8 overflow-hidden rounded-sm border border-[#A98743]/30 bg-gradient-to-r from-[#19100A] via-[#100B08] to-[#080604] p-7 sm:p-10 lg:p-12">
+          <article className="relative mb-8 overflow-hidden rounded-md editorial-surface p-7 sm:p-10 lg:p-12">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-12 -top-12 w-72 h-72 rounded-full blur-3xl opacity-25"
@@ -92,7 +92,7 @@ export function MainEventsSection() {
         {/* 2 & 3. DJ PERFORMANCE (nightlife sonic frame) + STAND-UP COMEDY (spotlight stage) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 mb-8">
           {djNight && (
-            <article className="lg:col-span-7 relative overflow-hidden rounded-sm border border-[#D95C18]/35 bg-[#120B08] p-7 sm:p-9 flex flex-col justify-between gap-6">
+            <article className="lg:col-span-7 relative overflow-hidden rounded-md editorial-surface border-[#D95C18]/35 p-7 sm:p-9 flex flex-col justify-between gap-6">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#D95C18] via-[#F2A33A] to-transparent"
@@ -127,7 +127,7 @@ export function MainEventsSection() {
           )}
 
           {comedy && (
-            <article className="lg:col-span-5 relative overflow-hidden rounded-sm border border-[#FFC15A]/28 bg-[#0E0B09] p-7 sm:p-9 flex flex-col justify-between gap-6">
+            <article className="lg:col-span-5 relative overflow-hidden rounded-md editorial-surface border-[#FFC15A]/28 p-7 sm:p-9 flex flex-col justify-between gap-6">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-48 h-28 bg-[#FFC15A]/12 blur-2xl"
@@ -189,13 +189,14 @@ export function MainEventsSection() {
 
               <div className="pt-4 border-t border-[#A98743]/16 flex items-center justify-between gap-2">
                 <span className="type-meta text-[#D8C5A5]/65 truncate">{ev.format}</span>
-                <button
-                  type="button"
+                <MokshaButton
+                  variant="text"
+                  size="sm"
                   onClick={() => openEvent(ev.slug)}
-                  className="inline-flex items-center gap-1 type-meta text-[#FFC15A] hover:text-[#FFF0D6] transition-colors cursor-pointer shrink-0"
+                  className="type-meta text-[#FFC15A] shrink-0"
                 >
                   Explore More <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                </MokshaButton>
               </div>
             </article>
           ))}

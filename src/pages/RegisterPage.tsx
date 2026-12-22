@@ -9,15 +9,16 @@ export function RegisterSelectorPage() {
   const { navigate } = useRouter()
 
   return (
-    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]">
+    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24">
       <div className="container-editorial max-w-4xl">
-        <button
-          type="button"
+        <MokshaButton
+          variant="text"
+          size="sm"
           onClick={() => navigate('/')}
-          className="inline-flex items-center gap-2 type-meta text-[#E8C98D] hover:text-[#FFF0D6] mb-6 cursor-pointer"
+          className="type-meta mb-6 pl-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to Homepage
-        </button>
+        </MokshaButton>
 
         <div className="space-y-3 mb-10">
           <p className="type-meta text-[#FFC15A]">MOKSHA X · REGISTRATION</p>
@@ -128,15 +129,16 @@ export function RegisterPassesPage() {
   }
 
   return (
-    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]">
+    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24">
       <div className="container-editorial max-w-5xl space-y-10">
-        <button
-          type="button"
+        <MokshaButton
+          variant="text"
+          size="sm"
           onClick={() => navigate('/register')}
-          className="inline-flex items-center gap-2 type-meta text-[#E8C98D] hover:text-[#FFF0D6] cursor-pointer"
+          className="type-meta pl-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to Registration Options
-        </button>
+        </MokshaButton>
 
         <div className="space-y-3">
           <p className="type-meta text-[#FFC15A]">OUTSIDER VISITOR ACCESS · MOKSHA X</p>
@@ -147,7 +149,7 @@ export function RegisterPassesPage() {
         </div>
 
         {/* Announcement Banner */}
-        <div className="p-5 rounded-sm border border-[#E8C98D]/40 bg-[#140E0A] flex items-start gap-3">
+        <div className="p-5 rounded-md border border-[#E8C98D]/40 bg-[#16100B]/65 backdrop-blur-md flex items-start gap-3">
           <Info className="w-5 h-5 text-[#FFC15A] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1">
             <p className="font-display text-base text-[#FFF0D6]">
@@ -225,7 +227,7 @@ export function RegisterPassesPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -236,7 +238,7 @@ export function RegisterPassesPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -247,7 +249,7 @@ export function RegisterPassesPage() {
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -258,7 +260,7 @@ export function RegisterPassesPage() {
                   required
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -269,7 +271,7 @@ export function RegisterPassesPage() {
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -281,7 +283,7 @@ export function RegisterPassesPage() {
                   max={5}
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
             </div>
@@ -357,7 +359,7 @@ export function RegisterSuccessPage() {
   const verified = Boolean(ref && ref.startsWith('MX-'))
 
   return (
-    <div className="min-h-[80svh] pt-28 pb-24 px-5 sm:px-8 bg-[#080604]">
+    <div className="min-h-[80svh] pt-28 pb-24 px-5 sm:px-8">
       <div className="container-editorial max-w-2xl editorial-surface rounded-sm p-8 space-y-5">
         {verified ? (
           <>

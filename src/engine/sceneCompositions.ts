@@ -420,12 +420,13 @@ export function getComposition(
   tierOrMobile: ViewportTier | boolean,
   viewportAspect?: number
 ): SceneComposition {
+  const safeScene: SceneId = scene in CANONICAL_COMPOSITIONS ? scene : 'universe'
   if (typeof viewportAspect === 'number' && Number.isFinite(viewportAspect) && viewportAspect > 0) {
-    return computeResponsivePhoenixCameraFraming(CANONICAL_COMPOSITIONS[scene], viewportAspect)
+    return computeResponsivePhoenixCameraFraming(CANONICAL_COMPOSITIONS[safeScene], viewportAspect)
   }
   const tier: ViewportTier =
     typeof tierOrMobile === 'boolean' ? (tierOrMobile ? 'mobile' : 'desktop') : tierOrMobile
-  if (tier === 'mobile') return MOBILE_COMPOSITIONS[scene]
-  if (tier === 'tablet') return TABLET_COMPOSITIONS[scene]
-  return DESKTOP_COMPOSITIONS[scene]
+  if (tier === 'mobile') return MOBILE_COMPOSITIONS[safeScene]
+  if (tier === 'tablet') return TABLET_COMPOSITIONS[safeScene]
+  return DESKTOP_COMPOSITIONS[safeScene]
 }

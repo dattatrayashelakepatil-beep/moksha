@@ -16,7 +16,7 @@ export function MobileRegisterBar({ visible, onRegisterClick }: MobileRegisterBa
 
   return (
     <div
-      className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#080604]/95 backdrop-blur-md border-t border-[#A98743]/28 px-4 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
+      className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#0C0806]/84 backdrop-blur-lg border-t border-[#A98743]/30 px-4 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
       role="region"
       aria-label="Quick registration"
     >

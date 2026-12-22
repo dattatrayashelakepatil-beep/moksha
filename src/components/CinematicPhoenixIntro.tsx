@@ -187,8 +187,10 @@ export function CinematicPhoenixIntro({
           applyVisualCues(1)
           onProgressRef.current(1, false)
         },
-        onEnterBack: () => {
-          onProgressRef.current(0.98, true)
+        onEnterBack: (self) => {
+          const p = clamp01(self.progress)
+          applyVisualCues(p)
+          onProgressRef.current(p, true)
         },
         onLeaveBack: () => {
           applyVisualCues(0)

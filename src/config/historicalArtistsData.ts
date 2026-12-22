@@ -8,6 +8,12 @@ export interface HistoricalArtist {
   hasLocalPhoto: boolean
   monogram: string
   note: string
+  imageProvenance?: {
+    source: string
+    sourceUrl?: string
+    licenseStatus: string
+    accessedAt: string
+  }
 }
 
 /**
@@ -26,6 +32,11 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'VD',
     note: 'Historical guest appearance at Moksha 2012.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'monali-thakur',
@@ -33,10 +44,15 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     year: 2016,
     editionLabel: 'Moksha 2016',
     role: 'Playback Singer',
-    imageUrl: null,
-    hasLocalPhoto: false,
+    imageUrl: '/assets/guests/monali-thakur.jpg',
+    hasLocalPhoto: true,
     monogram: 'MT',
-    note: 'Historical guest appearance at Moksha 2016. Portrait pending archive upload.',
+    note: 'Historical guest appearance at Moksha 2016.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'sona-mohapatra',
@@ -48,6 +64,11 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'SM',
     note: 'Historical guest appearance at Moksha 2017.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'jubin-nautiyal',
@@ -55,10 +76,15 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     year: 2018,
     editionLabel: 'Moksha 2018',
     role: 'Playback Singer',
-    imageUrl: null,
-    hasLocalPhoto: false,
+    imageUrl: '/assets/guests/jubin-nautiyal.jpg',
+    hasLocalPhoto: true,
     monogram: 'JN',
-    note: 'Historical guest appearance at Moksha 2018. Portrait pending archive upload.',
+    note: 'Historical guest appearance at Moksha 2018.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'neeraj-shridhar',
@@ -66,10 +92,15 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     year: 2018,
     editionLabel: 'Moksha 2018',
     role: 'Vocalist & Performer',
-    imageUrl: null,
-    hasLocalPhoto: false,
+    imageUrl: '/assets/guests/neeraj-shridhar.jpg',
+    hasLocalPhoto: true,
     monogram: 'NS',
-    note: 'Historical guest appearance at Moksha 2018. Portrait pending archive upload.',
+    note: 'Historical guest appearance at Moksha 2018.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'nikhil-dsouza',
@@ -81,6 +112,11 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'ND',
     note: 'Historical guest appearance at Moksha 2019.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'madhur-virli',
@@ -88,10 +124,15 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     year: 2025,
     editionLabel: 'Moksha 2025',
     role: 'Stand-up Comedian',
-    imageUrl: null,
-    hasLocalPhoto: false,
+    imageUrl: '/assets/guests/madhur-virli.jpg',
+    hasLocalPhoto: true,
     monogram: 'MV',
-    note: 'Historical guest appearance at Moksha 2025. Portrait pending archive upload.',
+    note: 'Historical guest appearance at Moksha 2025.',
+    imageProvenance: {
+      source: 'Organiser / user-supplied press portrait',
+      licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
   {
     id: 'onedge',
@@ -102,7 +143,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     imageUrl: null,
     hasLocalPhoto: false,
     monogram: 'OE',
-    note: 'Historical guest appearance at Moksha 2025. Portrait pending archive upload.',
+    note: 'Historical guest appearance at Moksha 2025. Typographic archive emblem displayed until verified stage photography is supplied.',
   },
   {
     id: 'yashraj',
@@ -110,9 +151,15 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     year: 2025,
     editionLabel: 'Moksha 2025',
     role: 'Rapper & Songwriter',
-    imageUrl: null,
-    hasLocalPhoto: false,
+    imageUrl: '/assets/guests/yashraj.webp',
+    hasLocalPhoto: true,
     monogram: 'YR',
-    note: 'Historical guest appearance at Moksha 2025. Portrait pending archive upload.',
+    note: 'Historical guest appearance at Moksha 2025.',
+    imageProvenance: {
+      source: 'Represent Management official artist roster',
+      sourceUrl: 'https://representmgmt.in/assets/yashraj.webp',
+      licenseStatus: 'Preview press asset — confirm permission before commercial launch',
+      accessedAt: '2026-12-22',
+    },
   },
 ]

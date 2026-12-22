@@ -57,7 +57,7 @@ export function MyPlanDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex justify-end bg-[#08080A]/80 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[130] flex justify-end bg-[#080604]/68 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -68,7 +68,7 @@ export function MyPlanDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="my-plan-title"
-        className="relative h-full w-full max-w-md bg-[#101014] border-l border-white/[0.09] flex flex-col"
+        className="relative h-full w-full max-w-md moksha-glass-panel border-y-0 border-r-0 border-l border-[#A98743]/28 flex flex-col"
       >
         <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-white/[0.09]">
           <div className="flex items-center gap-2.5">
@@ -101,20 +101,20 @@ export function MyPlanDrawer({
                   size="sm"
                   onClick={() => {
                     onClose()
-                    onNavigate('arenas')
+                    onNavigate('events')
                   }}
                 >
-                  Explore Arenas
+                  Explore Events
                 </MokshaButton>
                 <MokshaButton
                   variant="secondary"
                   size="sm"
                   onClick={() => {
                     onClose()
-                    onNavigate('schedule')
+                    onNavigate('competitions')
                   }}
                 >
-                  View Schedule
+                  View Competitions
                 </MokshaButton>
               </div>
             </div>

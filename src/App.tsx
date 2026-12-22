@@ -26,6 +26,10 @@ import { MainEventsSection } from './components/MainEventsSection'
 import { CompetitionsSection } from './components/CompetitionsSection'
 import { HistoricalArtistsSection } from './components/HistoricalArtistsSection'
 import { GallerySection } from './components/GallerySection'
+import {
+  PhoenixRebirthSection,
+  type PhoenixRebirthHandle,
+} from './components/PhoenixRebirthSection'
 import { FinalRegistrationCtaSection } from './components/FinalRegistrationCtaSection'
 import { FooterSection } from './components/FooterSection'
 import { RegistrationModal } from './components/RegistrationModal'
@@ -36,6 +40,7 @@ import { useMyPlan } from './config/myPlan'
 import { AudioControl } from './components/AudioControl'
 import { CinematicLoader } from './components/CinematicLoader'
 import { SectionDivider } from './components/ui/SectionPrimitives'
+import { MokshaButton } from './components/ui/MokshaButton'
 import { soundEngine } from './engine/SoundEngine'
 import { DEFAULT_PHOENIX_CONFIG, loadPhoenixAssetConfig } from './config/phoenixConfig'
 import {
@@ -46,7 +51,12 @@ import {
 import type { CompetitionSlug } from './config/competitionsData'
 import type { PhoenixEngine } from './engine/PhoenixEngine'
 import type { EngineLoadState, PhoenixAssetConfig, SceneId } from './engine/types'
-import { markProgrammaticScroll, resolveScrollDeviceTier } from './config/scrollCalibration'
+import {
+  computeRebirthScrollConfig,
+  createScrollTriggerSnapConfig,
+  markProgrammaticScroll,
+  resolveScrollDeviceTier,
+} from './config/scrollCalibration'
 import { setLenis } from './utils/smoothScroll'
 import { useRouter } from './router/RouterContext'
 
@@ -157,6 +167,7 @@ export function App() {
   const engineRef = useRef<PhoenixEngine | null>(null)
   const lenisRef = useRef<Lenis | null>(null)
   const navChromeRef = useRef<HTMLDivElement | null>(null)
+  const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
   const [registerOpen, setRegisterOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
   const overlayStateRef = useRef({ nav: false, modal: false })
@@ -220,6 +231,11 @@ export function App() {
 
   const handleDismissLoader = useCallback(() => {
     setLoaderDismissed(true)
+  }, [])
+
+  const handleReplayAssembly = useCallback(() => {
+    engineRef.current?.triggerParticleAssemblyReplay()
+    soundEngine.playIgnitionSurge(0.85, true)
   }, [])
 
   useEffect(() => {
@@ -412,38 +428,154 @@ export function App() {
         },
       })
 
+      // Bidirectional Phoenix -> Golden Feather particle transition across Hero exit & Bridge 0
       ScrollTrigger.create({
+        id: 'hero-to-feather',
         trigger: '#hero',
+        endTrigger: '#feather-bridge-0',
         start: 'top top',
         end: 'bottom 25%',
         scrub: true,
+        invalidateOnRefresh: true,
+        onEnter: (self) => {
+          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
+        },
+        onLeave: () => {
+          engineRef.current?.setScrollState({ heroExitProgress: 1 })
+        },
+        onEnterBack: (self) => {
+          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
+        },
+        onLeaveBack: () => {
+          engineRef.current?.setScrollState({ heroExitProgress: 0 })
+        },
         onUpdate: (self) => {
+          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
+        },
+        onRefresh: (self) => {
           engineRef.current?.setScrollState({ heroExitProgress: self.progress })
         },
       })
 
       const sections = gsap.utils.toArray<HTMLElement>('[data-scene]')
-      sections.forEach((el) => {
+      sections.forEach((el, idx) => {
         const sceneName = el.dataset.scene as SceneId | undefined
         if (!sceneName) return
+        const activate = () => {
+          engineRef.current?.setScene(sceneName)
+          startTransition(() => {
+            setActiveScene((prev) => (prev === sceneName ? prev : sceneName))
+            if (el.id) setActiveSection(el.id)
+          })
+        }
         ScrollTrigger.create({
           trigger: el,
           start: 'top 56%',
           end: 'bottom 44%',
-          onEnter: () => {
-            engineRef.current?.setScene(sceneName)
-            startTransition(() => {
-              setActiveScene((prev) => (prev === sceneName ? prev : sceneName))
-              if (el.id) setActiveSection(el.id)
-            })
+          onEnter: activate,
+          onEnterBack: activate,
+          onLeaveBack: () => {
+            if (idx > 0) {
+              const prevEl = sections[idx - 1]
+              const prevScene = prevEl?.dataset.scene as SceneId | undefined
+              if (prevScene) {
+                engineRef.current?.setScene(prevScene)
+                startTransition(() => {
+                  setActiveScene((prev) => (prev === prevScene ? prev : prevScene))
+                  if (prevEl.id) setActiveSection(prevEl.id)
+                })
+              }
+            }
           },
-          onEnterBack: () => {
-            engineRef.current?.setScene(sceneName)
-            startTransition(() => {
-              setActiveScene((prev) => (prev === sceneName ? prev : sceneName))
-              if (el.id) setActiveSection(el.id)
-            })
-          },
+        })
+      })
+
+      // Climax Sequence: The Phoenix Returns (bidirectional Feather <-> Phoenix)
+      const rebirthInitialCfg = computeRebirthScrollConfig(window.innerWidth)
+      ScrollTrigger.create({
+        id: 'phoenix-rebirth-climax',
+        trigger: '#rebirth',
+        start: 'top 74%',
+        end: 'bottom 48%',
+        scrub: prefersReducedMotion ? true : rebirthInitialCfg.scrub,
+        invalidateOnRefresh: true,
+        snap: prefersReducedMotion
+          ? undefined
+          : createScrollTriggerSnapConfig(
+              () => computeRebirthScrollConfig(window.innerWidth).snapPoints,
+              rebirthInitialCfg.snap
+            ),
+        onEnter: () => {
+          engineRef.current?.setScrollState({ inRebirthZone: true })
+        },
+        onLeave: () => {
+          engineRef.current?.setScrollState({ rebirthProgress: 1, inRebirthZone: false })
+          rebirthRef.current?.setProgress(1)
+        },
+        onEnterBack: (self) => {
+          engineRef.current?.setScrollState({
+            rebirthProgress: self.progress,
+            inRebirthZone: true,
+          })
+          rebirthRef.current?.setProgress(self.progress)
+        },
+        onLeaveBack: () => {
+          engineRef.current?.setScrollState({ rebirthProgress: 0, inRebirthZone: false })
+          rebirthRef.current?.setProgress(0)
+        },
+        onUpdate: (self) => {
+          engineRef.current?.setScrollState({
+            rebirthProgress: self.progress,
+            inRebirthZone: self.isActive,
+          })
+          rebirthRef.current?.setProgress(self.progress)
+        },
+        onRefresh: (self) => {
+          engineRef.current?.setScrollState({
+            rebirthProgress: self.progress,
+            inRebirthZone: self.isActive,
+          })
+          rebirthRef.current?.setProgress(self.progress)
+        },
+      })
+
+      // Secondary Golden Feather chapter bridge (between Events and Competitions)
+      const featherBridges = gsap.utils.toArray<HTMLElement>('[data-feather-bridge]')
+      featherBridges.forEach((bridgeEl) => {
+        const bridgeIdx = Number(bridgeEl.dataset.featherBridge || '0')
+        if (bridgeIdx === 0) return
+        const syncBridge = (p: number) => {
+          bridgeEl.dataset.featherProgress = p.toFixed(3)
+          const phase =
+            p <= 0.005 || p >= 0.995
+              ? 'idle'
+              : p < 0.22
+                ? 'arrival'
+                : p < 0.46
+                  ? 'rotation'
+                  : p < 0.64
+                    ? 'passage'
+                    : p < 0.88
+                      ? 'disintegration'
+                      : 'reveal'
+          if (bridgeEl.dataset.featherPhase !== phase) {
+            bridgeEl.dataset.featherPhase = phase
+          }
+          engineRef.current?.setScrollState({
+            featherProgress: p,
+            featherBridgeIndex: bridgeIdx,
+          })
+        }
+        ScrollTrigger.create({
+          trigger: bridgeEl,
+          start: 'top 74%',
+          end: 'bottom 26%',
+          scrub: true,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => syncBridge(self.isActive ? self.progress : 0),
+          onLeave: () => syncBridge(0),
+          onLeaveBack: () => syncBridge(0),
+          onRefresh: (self) => syncBridge(self.isActive ? self.progress : 0),
         })
       })
     })
@@ -564,10 +696,12 @@ export function App() {
     const timer = window.setTimeout(sync, 900)
     window.addEventListener('scroll', sync, { passive: true })
     window.addEventListener('resize', sync, { passive: true })
+    ScrollTrigger.addEventListener('refresh', sync)
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener('scroll', sync)
       window.removeEventListener('resize', sync)
+      ScrollTrigger.removeEventListener('refresh', sync)
     }
   }, [ashesIntroActive, reloadNonce, fontsReady, isHome])
 
@@ -662,17 +796,18 @@ export function App() {
     if (pathname === '/register/passes') return <RegisterPassesPage />
     if (pathname === '/register/success') return <RegisterSuccessPage />
     return (
-      <div className="min-h-[75svh] pt-28 pb-24 px-5 sm:px-8 bg-[#080604]">
+      <div className="min-h-[75svh] pt-28 pb-24 px-5 sm:px-8">
         <div className="container-editorial max-w-2xl space-y-4">
           <p className="type-meta text-[#FFC15A]">404 · PAGE NOT FOUND</p>
           <h1 className="type-major text-[#FFF0D6]">This page does not exist</h1>
-          <button
-            type="button"
+          <MokshaButton
+            variant="secondary"
+            size="md"
             onClick={() => navigate('/')}
-            className="moksha-btn-secondary px-5 py-2.5 text-xs uppercase tracking-[0.14em]"
+            className="uppercase tracking-[0.14em] text-xs"
           >
             Return to MOKSHA X
-          </button>
+          </MokshaButton>
         </div>
       </div>
     )
@@ -781,14 +916,40 @@ export function App() {
               flyBirdAvailable={ashesCapable}
             />
 
+            {/* Golden Feather Bridge 0: Hero Phoenix -> Particle Fragmentation -> Golden Feather -> Scale */}
+            <div
+              id="feather-bridge-0"
+              data-feather-bridge="0"
+              data-feather-phase="idle"
+              data-feather-progress="0"
+              aria-hidden="true"
+              className="relative h-36 sm:h-48 pointer-events-none"
+            />
+
             {/* Exact 8-section homepage architecture */}
             <ScaleSection />
             <MerchandiseSection />
             <SectionDivider subtle />
             <MainEventsSection />
+
+            {/* Golden Feather Bridge 1: Events -> Competitions */}
+            <div
+              id="feather-bridge-1"
+              data-feather-bridge="1"
+              data-feather-phase="idle"
+              data-feather-progress="0"
+              aria-hidden="true"
+              className="relative h-28 sm:h-36 pointer-events-none"
+            >
+              <SectionDivider subtle />
+            </div>
+
             <CompetitionsSection />
             <HistoricalArtistsSection />
             <GallerySection />
+
+            <PhoenixRebirthSection ref={rebirthRef} onReplayAssembly={handleReplayAssembly} />
+
             <FinalRegistrationCtaSection onRegisterClick={handleRegisterOpen} />
             <FooterSection
               festival={festival}

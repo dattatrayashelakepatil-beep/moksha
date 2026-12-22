@@ -1,6 +1,12 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 
-export type MokshaButtonVariant = 'primary' | 'secondary' | 'icon' | 'text'
+export type MokshaButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'icon'
+  | 'text'
+  | 'navigation'
+  | 'special'
 export type MokshaButtonSize = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASS: Record<MokshaButtonVariant, string> = {
@@ -8,28 +14,40 @@ const VARIANT_CLASS: Record<MokshaButtonVariant, string> = {
   secondary: 'moksha-btn-secondary',
   icon: 'moksha-btn-icon',
   text: 'moksha-btn-text',
+  navigation: 'moksha-btn-nav',
+  special: 'moksha-btn-special',
 }
 
 const SIZE_CLASS: Record<MokshaButtonVariant, Record<MokshaButtonSize, string>> = {
   primary: {
-    sm: 'min-h-[48px] px-4 text-xs tracking-[0.04em]',
-    md: 'min-h-[48px] px-5 text-[13px] tracking-[0.04em]',
-    lg: 'min-h-[50px] px-6 text-sm tracking-[0.04em]',
+    sm: 'min-h-[42px] px-4 text-xs tracking-[0.08em]',
+    md: 'min-h-[46px] px-5 text-[13px] tracking-[0.08em]',
+    lg: 'min-h-[50px] px-6 text-sm tracking-[0.08em]',
   },
   secondary: {
-    sm: 'min-h-[48px] px-4 text-xs tracking-[0.04em]',
-    md: 'min-h-[48px] px-5 text-[13px] tracking-[0.04em]',
-    lg: 'min-h-[50px] px-6 text-sm tracking-[0.04em]',
+    sm: 'min-h-[42px] px-4 text-xs tracking-[0.08em]',
+    md: 'min-h-[46px] px-5 text-[13px] tracking-[0.08em]',
+    lg: 'min-h-[50px] px-6 text-sm tracking-[0.08em]',
+  },
+  special: {
+    sm: 'min-h-[42px] px-4 text-xs tracking-[0.08em]',
+    md: 'min-h-[46px] px-5 text-[13px] tracking-[0.08em]',
+    lg: 'min-h-[50px] px-6 text-sm tracking-[0.08em]',
   },
   icon: {
-    sm: 'h-12 w-12 min-h-[48px] min-w-[48px]',
+    sm: 'h-11 w-11 min-h-[44px] min-w-[44px]',
     md: 'h-12 w-12 min-h-[48px] min-w-[48px]',
-    lg: 'h-14 w-14 min-h-[48px] min-w-[48px]',
+    lg: 'h-14 w-14 min-h-[52px] min-w-[52px]',
   },
   text: {
-    sm: 'min-h-[48px] px-2 text-xs tracking-[0.03em]',
-    md: 'min-h-[48px] px-2.5 text-[13px] tracking-[0.02em]',
-    lg: 'min-h-[48px] px-3 text-sm tracking-[0.02em]',
+    sm: 'min-h-[40px] px-1.5 text-xs tracking-[0.06em]',
+    md: 'min-h-[44px] px-2 text-[13px] tracking-[0.05em]',
+    lg: 'min-h-[48px] px-2.5 text-sm tracking-[0.04em]',
+  },
+  navigation: {
+    sm: 'min-h-[38px] px-1 text-xs tracking-[0.14em]',
+    md: 'min-h-[42px] px-1.5 text-xs tracking-[0.14em]',
+    lg: 'min-h-[46px] px-2 text-sm tracking-[0.14em]',
   },
 }
 

@@ -24,13 +24,13 @@ export function HeroSection({
       data-scene="hero"
       className="relative min-h-[100svh] flex flex-col justify-end pt-20 sm:pt-24 pb-[max(5.5rem,env(safe-area-inset-bottom))] sm:pb-12 px-5 sm:px-8 lg:px-14"
     >
-      {/* Subtle lower-sky legibility gradient preserving the soaring 3D Phoenix */}
+      {/* Subtle lower-sky legibility gradient preserving the soaring 3D Phoenix and emerging Golden Feather */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%]"
         style={{
           background:
-            'linear-gradient(to top, rgba(8, 6, 4, 0.92) 0%, rgba(8, 6, 4, 0.56) 54%, transparent 100%)',
+            'linear-gradient(to top, rgba(8, 6, 4, 0.36) 0%, rgba(8, 6, 4, 0.14) 52%, transparent 100%)',
         }}
       />
 
@@ -78,13 +78,13 @@ export function HeroSection({
             </MokshaButton>
             {flyBirdAvailable && onFlyBirdClick && (
               <MokshaButton
-                variant="secondary"
+                variant="special"
                 size="md"
                 onClick={() => {
                   soundEngine.playUiCue('chapter')
                   onFlyBirdClick()
                 }}
-                className="uppercase tracking-[0.12em] px-5 border-[#FFC15A]/45 text-[#FFC15A]"
+                className="uppercase tracking-[0.12em] px-5"
               >
                 <Feather className="w-4 h-4 mr-1.5" aria-hidden="true" />
                 Fly the Moksha Bird
@@ -95,17 +95,18 @@ export function HeroSection({
       </div>
 
       {/* Discreet Lower-Right Scroll Indicator */}
-      <button
-        type="button"
+      <MokshaButton
+        variant="icon"
+        size="sm"
         onClick={() => {
           soundEngine.playUiCue('cta')
           onExploreClick()
         }}
         aria-label="Scroll down"
-        className="moksha-btn-icon hidden sm:inline-flex absolute bottom-[max(4.75rem,env(safe-area-inset-bottom))] right-5 sm:right-8 lg:right-12 z-20 h-11 w-11 min-h-[44px] min-w-[44px] rounded-[10px]"
+        className="hidden sm:inline-flex absolute bottom-[max(4.75rem,env(safe-area-inset-bottom))] right-5 sm:right-8 lg:right-12 z-20"
       >
         <ArrowDown className="w-4 h-4 text-[#E8C98D]" aria-hidden="true" />
-      </button>
+      </MokshaButton>
     </section>
   )
 }

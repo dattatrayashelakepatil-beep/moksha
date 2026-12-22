@@ -32,7 +32,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
 
   if (!comp) {
     return (
-      <div className="min-h-[80svh] pt-28 pb-24 px-5 sm:px-8 bg-[#080604]">
+      <div className="min-h-[80svh] pt-28 pb-24 px-5 sm:px-8">
         <div className="container-editorial max-w-2xl space-y-4">
           <h1 className="type-major text-[#FFF0D6]">Competition not found</h1>
           <MokshaButton variant="secondary" onClick={() => navigate('/competitions')}>
@@ -99,23 +99,24 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
   }
 
   return (
-    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]">
+    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24">
       <div className="container-editorial max-w-5xl space-y-10">
-        <button
-          type="button"
+        <MokshaButton
+          variant="text"
+          size="sm"
           onClick={() => navigate('/competitions')}
-          className="inline-flex items-center gap-2 type-meta text-[#E8C98D] hover:text-[#FFF0D6] cursor-pointer"
+          className="type-meta pl-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to Competition Directory
-        </button>
+        </MokshaButton>
 
         {/* 1 & 2. Competition Hero & Name */}
-        <header className="editorial-surface rounded-sm p-7 sm:p-10 space-y-4 border-t-2" style={{ borderTopColor: comp.accentHue }}>
+        <header className="editorial-surface rounded-md p-7 sm:p-10 space-y-4 border-t-2" style={{ borderTopColor: comp.accentHue }}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="type-meta text-[#FFC15A]">
               {comp.index} · {comp.category}
             </span>
-            <span className="px-3 py-1 border border-[#A98743]/35 bg-[#080604] type-meta text-[#E8C98D]">
+            <span className="px-3 py-1 rounded-sm moksha-glass-subtle type-meta text-[#E8C98D]">
               {comp.registrationStatusLabel}
             </span>
           </div>
@@ -179,31 +180,31 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
             <div className="editorial-surface rounded-sm p-6 space-y-4">
               <h2 className="font-display text-lg text-[#FFF0D6]">Key Information</h2>
               <dl className="space-y-3 text-xs sm:text-sm">
-                <div className="p-3 bg-[#080604] border border-[#A98743]/20 rounded-sm">
+                <div className="p-3 moksha-glass-subtle rounded-sm">
                   <dt className="inline-flex items-center gap-1.5 type-meta text-[#E8C98D]">
                     <Shield className="w-3.5 h-3.5" aria-hidden="true" /> Eligibility
                   </dt>
                   <dd className="mt-1 text-[#FFF0D6]">{comp.eligibility}</dd>
                 </div>
-                <div className="p-3 bg-[#080604] border border-[#A98743]/20 rounded-sm">
+                <div className="p-3 moksha-glass-subtle rounded-sm">
                   <dt className="inline-flex items-center gap-1.5 type-meta text-[#E8C98D]">
                     <Users className="w-3.5 h-3.5" aria-hidden="true" /> Participation Format
                   </dt>
                   <dd className="mt-1 text-[#FFF0D6]">{comp.participationFormat}</dd>
                   <dd className="mt-1 text-[#D8C5A5]/80 text-xs">{comp.teamOrIndividual}</dd>
                 </div>
-                <div className="p-3 bg-[#080604] border border-[#A98743]/20 rounded-sm">
+                <div className="p-3 moksha-glass-subtle rounded-sm">
                   <dt className="inline-flex items-center gap-1.5 type-meta text-[#E8C98D]">
                     <Calendar className="w-3.5 h-3.5" aria-hidden="true" /> Registration Deadline
                   </dt>
                   <dd className="mt-1 font-mono text-[#FFC15A]">{comp.registrationDeadline}</dd>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-[#080604] border border-[#A98743]/20 rounded-sm">
+                  <div className="p-3 moksha-glass-subtle rounded-sm">
                     <dt className="type-meta text-[#E8C98D]">Fee</dt>
                     <dd className="mt-1 font-mono text-[#FFC15A]">{comp.registrationFee}</dd>
                   </div>
-                  <div className="p-3 bg-[#080604] border border-[#A98743]/20 rounded-sm">
+                  <div className="p-3 moksha-glass-subtle rounded-sm">
                     <dt className="inline-flex items-center gap-1 type-meta text-[#E8C98D]">
                       <Trophy className="w-3.5 h-3.5" aria-hidden="true" /> Prizes
                     </dt>
@@ -228,7 +229,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
           </div>
 
           {comp.registrationStatus !== 'open' && (
-            <div className="p-4 rounded-sm border border-[#E8C98D]/35 bg-[#140E0A] flex items-start gap-3">
+            <div className="p-4 rounded-sm border border-[#E8C98D]/35 bg-[#16100B]/65 flex items-start gap-3">
               <Info className="w-5 h-5 text-[#FFC15A] shrink-0 mt-0.5" aria-hidden="true" />
               <p className="font-body text-xs sm:text-sm text-[#D8C5A5]/90 leading-relaxed">
                 Official registration for <strong>{comp.title}</strong> is currently marked{' '}
@@ -259,7 +260,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   maxLength={120}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -271,7 +272,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   maxLength={160}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -283,7 +284,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   maxLength={20}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -294,7 +295,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   onChange={(e) =>
                     setParticipantType(e.target.value as 'nit-agartala' | 'external-student')
                   }
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 >
                   <option value="external-student">External College / Visitor</option>
                   <option value="nit-agartala">NIT Agartala Student</option>
@@ -309,7 +310,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   maxLength={160}
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
 
@@ -321,7 +322,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   maxLength={100}
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 />
               </label>
             </div>
@@ -341,7 +342,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                       required={field.required}
                       value={customValues[field.id] ?? field.options[0]}
                       onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                      className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                      className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                     >
                       {field.options.map((opt) => (
                         <option key={opt} value={opt}>
@@ -357,10 +358,10 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                       placeholder={field.placeholder}
                       value={customValues[field.id] ?? ''}
                       onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                      className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                      className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                     />
                   ) : field.type === 'file' ? (
-                    <div className="p-3.5 rounded-sm border border-dashed border-[#A98743]/35 bg-[#080604] text-xs text-[#D8C5A5]/75">
+                    <div className="p-3.5 rounded-sm border border-dashed border-[#A98743]/35 bg-[#0C0806]/50 text-xs text-[#D8C5A5]/75">
                       {field.helperText || 'Media uploads open when submissions go live.'}
                     </div>
                   ) : (
@@ -373,7 +374,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                       placeholder={field.placeholder}
                       value={customValues[field.id] ?? ''}
                       onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                      className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                      className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                     />
                   )}
                 </label>

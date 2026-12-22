@@ -88,7 +88,7 @@ export function RegistrationModal({
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center overflow-y-auto bg-[#080604]/95 p-4 backdrop-blur-[4px] sm:p-6"
+      className="fixed inset-0 z-[130] flex items-center justify-center overflow-y-auto bg-[#080604]/72 p-4 backdrop-blur-md sm:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -99,7 +99,7 @@ export function RegistrationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="registration-modal-title"
-        className="editorial-surface relative my-auto w-full max-w-3xl rounded-sm p-6 sm:p-9"
+        className="moksha-glass-panel relative my-auto w-full max-w-3xl rounded-md p-6 sm:p-9"
       >
         <MokshaButton
           variant="icon"
@@ -129,9 +129,9 @@ export function RegistrationModal({
 
         <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* CHOICE 1 — COMPETITION REGISTRATION */}
-          <div className="rounded-sm border border-[#A98743]/35 bg-[#0D0A08] p-6 flex flex-col justify-between gap-6">
+          <div className="rounded-md border border-[#A98743]/32 bg-[#16100B]/62 p-6 flex flex-col justify-between gap-6">
             <div className="space-y-3">
-              <div className="w-10 h-10 rounded-sm border border-[#E8C98D]/40 bg-[#18120D] flex items-center justify-center text-[#FFC15A]">
+              <div className="w-10 h-10 rounded-md moksha-glass-subtle flex items-center justify-center text-[#FFC15A]">
                 <Trophy className="w-5 h-5" aria-hidden="true" />
               </div>
               <p className="type-meta text-[#E8C98D]">Choice 01</p>
@@ -154,9 +154,9 @@ export function RegistrationModal({
           </div>
 
           {/* CHOICE 2 — FEST PASSES */}
-          <div className="rounded-sm border border-[#D95C18]/45 bg-[#120B08] p-6 flex flex-col justify-between gap-6">
+          <div className="rounded-md border border-[#D95C18]/45 bg-[#1D110A]/66 p-6 flex flex-col justify-between gap-6">
             <div className="space-y-3">
-              <div className="w-10 h-10 rounded-sm border border-[#D95C18]/50 bg-[#1D100A] flex items-center justify-center text-[#FFC15A]">
+              <div className="w-10 h-10 rounded-md border border-[#D95C18]/50 bg-[#24140B]/70 flex items-center justify-center text-[#FFC15A]">
                 <Ticket className="w-5 h-5" aria-hidden="true" />
               </div>
               <p className="type-meta text-[#FFC15A]">Choice 02</p>

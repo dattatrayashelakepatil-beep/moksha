@@ -15,15 +15,16 @@ export function CompetitionsPage() {
       : COMPETITIONS.filter((c) => c.category === selectedCategory)
 
   return (
-    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24 bg-[#080604]">
+    <div className="min-h-[85svh] pt-24 pb-28 px-5 sm:px-8 lg:px-14 xl:px-24">
       <div className="container-editorial">
-        <button
-          type="button"
+        <MokshaButton
+          variant="text"
+          size="sm"
           onClick={() => navigate('/', { scrollToId: 'competitions' })}
-          className="inline-flex items-center gap-2 type-meta text-[#E8C98D] hover:text-[#FFF0D6] mb-6 cursor-pointer"
+          className="type-meta mb-6 pl-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to Homepage
-        </button>
+        </MokshaButton>
 
         <div className="max-w-3xl space-y-3 mb-10">
           <p className="type-meta text-[#FFC15A]">MOKSHA X · COMPETITIONS DIRECTORY</p>
@@ -45,10 +46,10 @@ export function CompetitionsPage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-2 rounded-sm type-meta transition-colors cursor-pointer ${
+                className={`px-3.5 py-2 rounded-[5px] type-meta transition-all cursor-pointer border min-h-[40px] ${
                   active
-                    ? 'bg-[#D95C18] text-[#FFF0D6] border border-[#F07822]'
-                    : 'bg-[#120D0A] text-[#D8C5A5] border border-[#A98743]/25 hover:border-[#E8C98D]/50'
+                    ? 'bg-[#D95C18]/85 text-[#FFF0D6] border-[#F07822] shadow-[0_4px_14px_rgba(217,92,24,0.28)]'
+                    : 'moksha-glass-subtle text-[#D8C5A5] hover:border-[#E8C98D]/55 hover:text-[#FFF0D6]'
                 }`}
               >
                 {cat}
