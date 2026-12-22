@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Bookmark, Menu, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Feather, Menu, Volume2, VolumeX, X } from 'lucide-react'
 import type { FestivalConfigData } from '../config/festivalData'
 import { soundEngine } from '../engine/SoundEngine'
+import { useRouter } from '../router/RouterContext'
 import { MokshaButton } from './ui/MokshaButton'
 
 interface NavbarProps {
@@ -12,13 +13,17 @@ interface NavbarProps {
   onMenuOpenChange?: (open: boolean) => void
   onRegisterClick?: () => void
   onOpenPlan?: () => void
+  onFlyBirdClick?: () => void
+  flyBirdAvailable?: boolean
 }
 
-const NAV_LINKS: { id: string; label: string }[] = [
-  { id: 'arenas', label: 'Arenas' },
-  { id: 'schedule', label: 'Schedule' },
-  { id: 'legacy', label: 'Legacy' },
-  { id: 'visit', label: 'Visit' },
+const NAV_LINKS: { id: string; label: string; route?: string }[] = [
+  { id: 'scale', label: 'Scale' },
+  { id: 'merchandise', label: 'Merchandise', route: '/merchandise' },
+  { id: 'events', label: 'Events' },
+  { id: 'competitions', label: 'Competitions', route: '/competitions' },
+  { id: 'artists', label: 'Artists' },
+  { id: 'gallery', label: 'Gallery' },
 ]
 
 export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
@@ -37,7 +42,10 @@ export function Navbar({
   onMenuOpenChange,
   onRegisterClick,
   onOpenPlan,
+  onFlyBirdClick,
+  flyBirdAvailable = false,
 }: NavbarProps) {
+  const { pathname, navigate } = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState(() => soundEngine.isEnabled())
@@ -69,40 +77,57 @@ export function Navbar({
     setMenuOpen(open)
   }
 
-  const handleLink = (id: string) => {
+  const handleNavItem = (item: { id: string; route?: string }) => {
     setMenuState(false)
-    onNavigate(id)
+    if (pathname === '/') {
+      onNavigate(item.id)
+    } else if (item.route && (pathname.startsWith(item.route) || item.route === '/merchandise' || item.route === '/competitions')) {
+      navigate(item.route)
+    } else {
+      navigate('/', { scrollToId: item.id })
+    }
+  }
+
+  const handleHome = () => {
+    setMenuState(false)
+    if (pathname === '/') {
+      onNavigate('hero')
+    } else {
+      navigate('/')
+    }
   }
 
   return (
     <>
       <header
         className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 border-b ${
-          scrolled
-            ? 'bg-[#08080A]/88 backdrop-blur-[10px] border-white/[0.09]'
+          scrolled || pathname !== '/'
+            ? 'bg-[#08080A]/92 backdrop-blur-[10px] border-white/[0.09]'
             : 'bg-[#08080A]/45 backdrop-blur-[4px] border-white/[0.06]'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-3">
           {/* Left: MOKSHA X Identity */}
           <button
             type="button"
-            onClick={() => handleLink('hero')}
-            aria-label="MOKSHA X — Return to top"
+            onClick={handleHome}
+            aria-label="MOKSHA X — Return to homepage"
             className="font-display text-sm sm:text-base font-medium tracking-[0.2em] text-[#FFF0D6] hover:text-[#E8C98D] transition-colors cursor-pointer shrink-0 py-2"
           >
             MOKSHA <span className="text-gold">{festival.edition.roman}</span>
           </button>
 
           {/* Centre: Desktop Navigation */}
-          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
+          <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-6">
             {NAV_LINKS.map((item) => {
-              const isActive = activeSection === item.id
+              const isActive =
+                (pathname === '/' && activeSection === item.id) ||
+                (item.route && pathname.startsWith(item.route))
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleLink(item.id)}
+                  onClick={() => handleNavItem(item)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative py-2 font-body text-xs uppercase tracking-[0.14em] transition-colors cursor-pointer ${
                     isActive
@@ -122,8 +147,25 @@ export function Navbar({
             })}
           </nav>
 
-          {/* Right: My Plan + Passes + Sound + Mobile Menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Right: Fly Bird + My Plan + Persistent Register CTA + Sound + Mobile Menu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onFlyBirdClick && flyBirdAvailable && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playUiCue('chapter')
+                  onFlyBirdClick()
+                }}
+                title="Launch interactive 3D Phoenix flight experience"
+                className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-sm border border-[#E8C98D]/35 bg-[#15100C]/85 text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#FFC15A]/70 transition-colors cursor-pointer"
+              >
+                <Feather className="w-3.5 h-3.5 text-[#FFC15A]" aria-hidden="true" />
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em]">
+                  Fly the Bird
+                </span>
+              </button>
+            )}
+
             {onOpenPlan && (
               <button
                 type="button"
@@ -132,15 +174,12 @@ export function Navbar({
                   onOpenPlan()
                 }}
                 aria-label={`Open My Plan (${planCount} saved)`}
-                className="relative inline-flex items-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 rounded-md text-[#FFF0D6] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="relative inline-flex items-center gap-1.5 min-h-[44px] px-2.5 rounded-md text-[#FFF0D6] hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 <Bookmark
                   className={`w-4 h-4 ${planCount > 0 ? 'text-[#E6A93C] fill-[#E6A93C]/25' : 'text-[#D8C5A5]'}`}
                   aria-hidden="true"
                 />
-                <span className="hidden sm:inline font-body text-xs tracking-[0.06em] uppercase text-[#D8C5A5]">
-                  My Plan
-                </span>
                 <span className="type-meta text-[#E6A93C] tabular-nums">{planCount}</span>
               </button>
             )}
@@ -155,7 +194,7 @@ export function Navbar({
                 }}
                 className="uppercase tracking-[0.12em] text-[11px] sm:text-xs px-3.5 sm:px-4 min-h-[40px]"
               >
-                Passes
+                Register
               </MokshaButton>
             )}
 
@@ -178,7 +217,7 @@ export function Navbar({
               onClick={() => setMenuState(!menuOpen)}
               aria-expanded={menuOpen}
               aria-label="Open navigation menu"
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-[#FFF0D6] hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="xl:hidden inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-[#FFF0D6] hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -225,18 +264,18 @@ export function Navbar({
             </div>
           </div>
 
-          <nav className="my-auto py-8 divide-y divide-white/[0.09]">
+          <nav className="my-auto py-6 divide-y divide-white/[0.09]">
             {NAV_LINKS.map((item) => {
-              const isActive = activeSection === item.id
+              const isActive = pathname === '/' && activeSection === item.id
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleLink(item.id)}
-                  className="w-full flex items-center justify-between py-5 text-left min-h-[56px] cursor-pointer"
+                  onClick={() => handleNavItem(item)}
+                  className="w-full flex items-center justify-between py-4 text-left min-h-[52px] cursor-pointer"
                 >
                   <span
-                    className={`font-display text-2xl transition-colors ${
+                    className={`font-display text-xl sm:text-2xl transition-colors ${
                       isActive ? 'text-[#E6A93C]' : 'text-[#FFF0D6]'
                     }`}
                   >
@@ -246,6 +285,24 @@ export function Navbar({
                 </button>
               )
             })}
+
+            {onFlyBirdClick && flyBirdAvailable && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuState(false)
+                  soundEngine.playUiCue('chapter')
+                  onFlyBirdClick()
+                }}
+                className="w-full flex items-center justify-between py-4 text-left min-h-[52px] cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5 font-display text-xl text-[#FFC15A]">
+                  <Feather className="w-5 h-5" aria-hidden="true" />
+                  Fly the Moksha Bird
+                </span>
+                <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" aria-hidden="true" />
+              </button>
+            )}
           </nav>
 
           <div className="pt-4 border-t border-white/[0.09] flex items-center justify-between gap-3">
@@ -271,7 +328,7 @@ export function Navbar({
                 }}
                 className="uppercase"
               >
-                Get Passes
+                Register
               </MokshaButton>
             )}
           </div>

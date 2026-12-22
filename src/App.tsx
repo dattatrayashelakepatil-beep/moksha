@@ -15,28 +15,21 @@ import Lenis from 'lenis'
 import { Navbar } from './components/Navbar'
 import { RisesFromAshesIntro } from './components/RisesFromAshesIntro'
 import { CinematicPhoenixIntro } from './components/CinematicPhoenixIntro'
-import { RevealGuestsSection } from './components/RevealGuestsSection'
 import {
   isRisesFromAshesCapable,
   isTouchPrimaryDevice,
 } from './engine/risesFromAshes/checkEligibility'
 import { HeroSection } from './components/HeroSection'
-import {
-  UniverseManifestoSection,
-  type UniverseManifestoHandle,
-} from './components/UniverseManifestoSection'
-import { CulturalArenasSection } from './components/CulturalArenasSection'
-import { PartnersTickerSection } from './components/PartnersTickerSection'
-import {
-  PhoenixRebirthSection,
-  type PhoenixRebirthHandle,
-} from './components/PhoenixRebirthSection'
-import { ChairmanMessageSection } from './components/ChairmanMessageSection'
-import { ExcitedCtaSection } from './components/ExcitedCtaSection'
+import { ScaleSection } from './components/ScaleSection'
+import { MerchandiseSection } from './components/MerchandiseSection'
+import { MainEventsSection } from './components/MainEventsSection'
+import { CompetitionsSection } from './components/CompetitionsSection'
+import { HistoricalArtistsSection } from './components/HistoricalArtistsSection'
+import { GallerySection } from './components/GallerySection'
+import { FinalRegistrationCtaSection } from './components/FinalRegistrationCtaSection'
 import { FooterSection } from './components/FooterSection'
 import { RegistrationModal } from './components/RegistrationModal'
-import { ScheduleSection } from './components/ScheduleSection'
-import { LegacyTimelineSection } from './components/LegacyTimelineSection'
+import { MobileRegisterBar } from './components/MobileRegisterBar'
 import { MyPlanDrawer } from './components/MyPlanDrawer'
 import { MokshaGuide } from './components/MokshaGuide'
 import { useMyPlan } from './config/myPlan'
@@ -50,15 +43,12 @@ import {
   loadFestivalConfig,
   type FestivalConfigData,
 } from './config/festivalData'
+import type { CompetitionSlug } from './config/competitionsData'
 import type { PhoenixEngine } from './engine/PhoenixEngine'
 import type { EngineLoadState, PhoenixAssetConfig, SceneId } from './engine/types'
-import {
-  computeRebirthScrollConfig,
-  createScrollTriggerSnapConfig,
-  markProgrammaticScroll,
-  resolveScrollDeviceTier,
-} from './config/scrollCalibration'
+import { markProgrammaticScroll, resolveScrollDeviceTier } from './config/scrollCalibration'
 import { setLenis } from './utils/smoothScroll'
+import { useRouter } from './router/RouterContext'
 
 gsap.registerPlugin(ScrollTrigger)
 ScrollTrigger.config({ ignoreMobileResize: true })
@@ -67,6 +57,32 @@ ScrollTrigger.config({ ignoreMobileResize: true })
 // paints first, then the cosmos stage streams in behind the CinematicLoader.
 const CosmosStage = lazy(() =>
   import('./components/CosmosStage').then((module) => ({ default: module.CosmosStage }))
+)
+
+// Lazy-loaded secondary pages keep the initial homepage bundle lean.
+const MerchandiseDirectoryPage = lazy(() =>
+  import('./pages/MerchandisePage').then((m) => ({ default: m.MerchandiseDirectoryPage }))
+)
+const MerchandiseOrderPage = lazy(() =>
+  import('./pages/MerchandisePage').then((m) => ({ default: m.MerchandiseOrderPage }))
+)
+const EventDetailPage = lazy(() =>
+  import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage }))
+)
+const CompetitionsPage = lazy(() =>
+  import('./pages/CompetitionsPage').then((m) => ({ default: m.CompetitionsPage }))
+)
+const CompetitionDetailPage = lazy(() =>
+  import('./pages/CompetitionDetailPage').then((m) => ({ default: m.CompetitionDetailPage }))
+)
+const RegisterSelectorPage = lazy(() =>
+  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterSelectorPage }))
+)
+const RegisterPassesPage = lazy(() =>
+  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPassesPage }))
+)
+const RegisterSuccessPage = lazy(() =>
+  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterSuccessPage }))
 )
 
 class StageErrorBoundary extends Component<
@@ -97,6 +113,9 @@ class StageErrorBoundary extends Component<
 }
 
 export function App() {
+  const { pathname, navigate } = useRouter()
+  const isHome = pathname === '/'
+
   const [assetConfig, setAssetConfig] = useState<PhoenixAssetConfig>(DEFAULT_PHOENIX_CONFIG)
   const [festival, setFestival] = useState<FestivalConfigData>(DEFAULT_FESTIVAL_DATA)
   const [activeScene, setActiveScene] = useState<SceneId>('hero')
@@ -118,9 +137,10 @@ export function App() {
     return null
   })
   const [simulatedLoadState, setSimulatedLoadState] = useState<EngineLoadState | null>(null)
-  const [loaderDismissed, setLoaderDismissed] = useState(() => autostartMode)
-  // The open world is no longer the mandatory opening: it is the optional
-  // "REVEAL THE GUESTS" side quest, so it stays unmounted until the visitor asks for it.
+  // Skip blocking loader when landing directly on a nested route so deep links open immediately.
+  const [loaderDismissed, setLoaderDismissed] = useState(
+    () => autostartMode || (typeof window !== 'undefined' && window.location.pathname !== '/')
+  )
   const [ashesIntroActive, setAshesIntroActive] = useState(false)
   const [introZoneActive, setIntroZoneActive] = useState(false)
   const [portalRevealPhase, setPortalRevealPhase] = useState<'idle' | 'peak' | 'fading'>('idle')
@@ -137,8 +157,6 @@ export function App() {
   const engineRef = useRef<PhoenixEngine | null>(null)
   const lenisRef = useRef<Lenis | null>(null)
   const navChromeRef = useRef<HTMLDivElement | null>(null)
-  const manifestoRef = useRef<UniverseManifestoHandle | null>(null)
-  const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
   const [registerOpen, setRegisterOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
   const overlayStateRef = useRef({ nav: false, modal: false })
@@ -148,7 +166,6 @@ export function App() {
   const introZoneRef = useRef(false)
   const myPlan = useMyPlan()
 
-  // Non-blocking runtime config hydration + real typography readiness tracking
   useEffect(() => {
     void loadPhoenixAssetConfig().then(setAssetConfig)
     void loadFestivalConfig().then(setFestival)
@@ -171,7 +188,6 @@ export function App() {
     }
   }, [])
 
-  // Keep page scroll & Lenis cleanly locked while the interactive Rises From The Ashes intro is active
   useEffect(() => {
     if (ashesIntroActive) {
       lenisRef.current?.stop()
@@ -206,12 +222,6 @@ export function App() {
     setLoaderDismissed(true)
   }, [])
 
-  const handleReplayAssembly = useCallback(() => {
-    engineRef.current?.triggerParticleAssemblyReplay()
-    soundEngine.playIgnitionSurge(0.85, true)
-  }, [])
-
-  // Optional dev/QA inspection mode via ?loaderTest=slow|fast|error|reduced (never active for normal visitors)
   useEffect(() => {
     if (loaderTestMode !== 'slow' && loaderTestMode !== 'fast') return undefined
 
@@ -295,12 +305,10 @@ export function App() {
     usedFallback: effectiveEngineState.usedFallback,
   }
 
-  // Synchronize optional procedural Web Audio loading ambience & milestone cues (strictly muted until enabled)
   useEffect(() => {
     soundEngine.syncLoadingProgress(combinedLoadState.progress / 100, !combinedLoadState.ready)
   }, [combinedLoadState.progress, combinedLoadState.ready])
 
-  // Pause / resume Lenis and body scroll cleanly when navigation drawer or modal opens
   const syncScrollLock = useCallback((source: 'nav' | 'modal', open: boolean) => {
     overlayStateRef.current[source] = open
     const locked = overlayStateRef.current.nav || overlayStateRef.current.modal
@@ -332,14 +340,13 @@ export function App() {
     setRegisterOpen(false)
   }, [])
 
-  // Track quest activity for the history/popstate bridge without re-binding listeners.
   useEffect(() => {
     questActiveRef.current = ashesIntroActive
   }, [ashesIntroActive])
 
-  // Hero entrance choreography (runs when website Hero becomes visible; respects prefers-reduced-motion)
+  // Hero entrance choreography
   useEffect(() => {
-    if (ashesIntroActive || !combinedLoadState.ready) return undefined
+    if (!isHome || ashesIntroActive || !combinedLoadState.ready) return undefined
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (prefersReducedMotion) return undefined
 
@@ -358,21 +365,15 @@ export function App() {
       )
     })
     return () => ctx.revert()
-  }, [ashesIntroActive, combinedLoadState.ready])
+  }, [isHome, ashesIntroActive, combinedLoadState.ready])
 
-  // Ensure #hero sits cleanly at top when intro is bypassed or completed
+  // Lenis + ScrollTrigger setup for homepage
   useEffect(() => {
-    if (ashesIntroActive || typeof window === 'undefined') return undefined
-    const id = window.requestAnimationFrame(() => {
-      ScrollTrigger.sort()
-      ScrollTrigger.refresh()
-      lenisRef.current?.resize()
-    })
-    return () => window.cancelAnimationFrame(id)
-  }, [ashesIntroActive])
+    if (!isHome) {
+      engineRef.current?.setScene('footer')
+      return undefined
+    }
 
-  // Lenis Smooth Scroll + Zero-Re-Render GSAP ScrollTrigger Choreography
-  useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const deviceTier = resolveScrollDeviceTier(window.innerWidth)
 
@@ -401,7 +402,6 @@ export function App() {
     gsap.ticker.lagSmoothing(0)
 
     const ctx = gsap.context(() => {
-      // 1. Global scroll progress -> 3D PhoenixEngine cosmos parallax (zero React re-renders)
       ScrollTrigger.create({
         trigger: document.body,
         start: 'top top',
@@ -412,7 +412,6 @@ export function App() {
         },
       })
 
-      // 2. Hero exit scroll scrub -> organic fire burn-out as visitor scrolls into The Decade
       ScrollTrigger.create({
         trigger: '#hero',
         start: 'top top',
@@ -423,7 +422,6 @@ export function App() {
         },
       })
 
-      // 3. Section scene transitions (~10 discrete updates across the full journey)
       const sections = gsap.utils.toArray<HTMLElement>('[data-scene]')
       sections.forEach((el) => {
         const sceneName = el.dataset.scene as SceneId | undefined
@@ -448,127 +446,13 @@ export function App() {
           },
         })
       })
-
-      // 4. Scroll-Driven Edition (I -> X) & Calendar Odometer (settles cleanly before center viewport)
-      ScrollTrigger.create({
-        trigger: '#odometer-trigger',
-        start: 'top 90%',
-        end: 'top 44%',
-        scrub: true,
-        invalidateOnRefresh: true,
-        onUpdate: (self) => {
-          manifestoRef.current?.setOdometerProgress(self.progress)
-        },
-      })
-
-      // 5. Scroll-Illuminated Manifesto Prose (imperative DOM update)
-      ScrollTrigger.create({
-        trigger: '#manifesto-trigger',
-        start: 'top 80%',
-        end: 'bottom 34%',
-        scrub: true,
-        invalidateOnRefresh: true,
-        onUpdate: (self) => {
-          manifestoRef.current?.setManifestoProgress(self.progress)
-        },
-      })
-
-      // 6. Climax Sequence: The Phoenix Returns (responsive scrub + gentle 3-phase directional snap)
-      const rebirthInitialCfg = computeRebirthScrollConfig(window.innerWidth)
-      ScrollTrigger.create({
-        id: 'phoenix-rebirth-climax',
-        trigger: '#rebirth',
-        start: 'top 72%',
-        end: 'bottom 52%',
-        scrub: prefersReducedMotion ? true : rebirthInitialCfg.scrub,
-        invalidateOnRefresh: true,
-        snap: prefersReducedMotion
-          ? undefined
-          : createScrollTriggerSnapConfig(
-              () => computeRebirthScrollConfig(window.innerWidth).snapPoints,
-              rebirthInitialCfg.snap
-            ),
-        onEnter: () => {
-          engineRef.current?.setScrollState({ inRebirthZone: true })
-        },
-        onLeave: () => {
-          engineRef.current?.setScrollState({ rebirthProgress: 1, inRebirthZone: false })
-          rebirthRef.current?.setProgress(1)
-        },
-        onEnterBack: () => {
-          engineRef.current?.setScrollState({ inRebirthZone: true })
-        },
-        onLeaveBack: () => {
-          engineRef.current?.setScrollState({ rebirthProgress: 0, inRebirthZone: false })
-          rebirthRef.current?.setProgress(0)
-        },
-        onUpdate: (self) => {
-          engineRef.current?.setScrollState({
-            rebirthProgress: self.progress,
-            inRebirthZone: self.isActive,
-          })
-          rebirthRef.current?.setProgress(self.progress)
-        },
-      })
-
-      // 7. THE GOLDEN FEATHER — 3D Section Transitions at the 3 major chapter boundaries
-      const featherBridges = gsap.utils.toArray<HTMLElement>('[data-feather-bridge]')
-      featherBridges.forEach((bridgeEl) => {
-        const bridgeIdx = Number(bridgeEl.dataset.featherBridge || '0')
-        ScrollTrigger.create({
-          trigger: bridgeEl,
-          start: 'top 72%',
-          end: 'bottom 28%',
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const p = self.isActive ? self.progress : 0
-            bridgeEl.dataset.featherProgress = p.toFixed(3)
-            const phase =
-              p <= 0.005 || p >= 0.995
-                ? 'idle'
-                : p < 0.22
-                  ? 'arrival'
-                  : p < 0.46
-                    ? 'rotation'
-                    : p < 0.64
-                      ? 'passage'
-                      : p < 0.88
-                        ? 'disintegration'
-                        : 'reveal'
-            if (bridgeEl.dataset.featherPhase !== phase) {
-              bridgeEl.dataset.featherPhase = phase
-            }
-            engineRef.current?.setScrollState({
-              featherProgress: p,
-              featherBridgeIndex: bridgeIdx,
-            })
-          },
-          onLeave: () => {
-            bridgeEl.dataset.featherProgress = '0'
-            bridgeEl.dataset.featherPhase = 'idle'
-            engineRef.current?.setScrollState({ featherProgress: 0 })
-          },
-          onLeaveBack: () => {
-            bridgeEl.dataset.featherProgress = '0'
-            bridgeEl.dataset.featherPhase = 'idle'
-            engineRef.current?.setScrollState({ featherProgress: 0 })
-          },
-        })
-      })
-
-      // Section blocks remain immediately crisp without blanket fade-in animations
     })
 
-    // Debounced ScrollTrigger + Lenis refresh on viewport resize & orientation change
     let resizeTimer = 0
     let lastWidth = window.innerWidth
     const scheduleRefresh = () => {
       const nextWidth = window.innerWidth
-      // Ignore height-only mobile browser chrome collapse while preserving real resizes & rotations
-      if (resolveScrollDeviceTier(nextWidth) === 'mobile' && Math.abs(nextWidth - lastWidth) < 2) {
-        return
-      }
+      if (Math.abs(nextWidth - lastWidth) < 2) return
       lastWidth = nextWidth
       window.clearTimeout(resizeTimer)
       resizeTimer = window.setTimeout(() => {
@@ -601,23 +485,20 @@ export function App() {
       setLenis(null)
       document.body.style.overflow = ''
     }
-  }, [])
+  }, [isHome])
 
-  // Refresh ScrollTrigger & Lenis measurements once custom fonts finish rendering
   useEffect(() => {
-    if (!fontsReady) return undefined
+    if (!fontsReady || !isHome) return undefined
     const id = window.requestAnimationFrame(() => {
       ScrollTrigger.sort()
       ScrollTrigger.refresh()
       lenisRef.current?.resize()
     })
     return () => window.cancelAnimationFrame(id)
-  }, [fontsReady])
+  }, [fontsReady, isHome])
 
-  // The engine can finish loading after the intro has already measured its scroll
-  // position. Re-apply the live intro progress so the visitor always lands in the void.
   useEffect(() => {
-    if (!engineLoadState.ready) return undefined
+    if (!engineLoadState.ready || !isHome) return undefined
     const id = window.requestAnimationFrame(() => {
       const introTrigger = ScrollTrigger.getById('phoenix-cinematic-intro')
       if (!introTrigger) return
@@ -628,13 +509,11 @@ export function App() {
       })
     })
     return () => window.cancelAnimationFrame(id)
-  }, [engineLoadState.ready, reloadNonce])
+  }, [engineLoadState.ready, reloadNonce, isHome])
 
   const scrollToSection = useCallback((id: string) => {
     const el = document.getElementById(id)
     if (!el) return
-    // Synchronously release any active overlay scroll-lock (e.g. Index drawer or modal)
-    // before calling Lenis.scrollTo, otherwise Lenis ignores scrollTo while stopped.
     overlayStateRef.current.nav = false
     overlayStateRef.current.modal = false
     document.body.style.overflow = ''
@@ -656,11 +535,15 @@ export function App() {
     engineRef.current?.setScrollState({ introProgress: progress, inIntroZone: inZone })
   }, [])
 
-  // Hide the navigation while the pinned opening owns the viewport, then restore it the
-  // moment the hero reaches the top. Derived from scroll geometry, so a fast jump or a
-  // ScrollTrigger refresh can never leave the chrome stuck in the wrong state.
+  // Hide chrome only while the pinned opening on '/' owns the viewport
   useEffect(() => {
-    if (ashesIntroActive) return undefined
+    if (ashesIntroActive || !isHome) {
+      if (introZoneRef.current) {
+        introZoneRef.current = false
+        setIntroZoneActive(false)
+      }
+      return undefined
+    }
     const sync = () => {
       const hero = document.getElementById('hero')
       const intro = document.getElementById('phoenix-intro')
@@ -686,7 +569,7 @@ export function App() {
       window.removeEventListener('scroll', sync)
       window.removeEventListener('resize', sync)
     }
-  }, [ashesIntroActive, reloadNonce, fontsReady])
+  }, [ashesIntroActive, reloadNonce, fontsReady, isHome])
 
   const handleSkipIntro = useCallback(() => {
     markProgrammaticScroll(1500)
@@ -701,7 +584,7 @@ export function App() {
   }, [])
 
   const handleQuestEnter = useCallback(() => {
-    if (questActiveRef.current) return
+    if (questActiveRef.current || !ashesCapable) return
     questActiveRef.current = true
     questReturnScrollRef.current = window.scrollY || window.pageYOffset || 0
     lenisRef.current?.stop()
@@ -712,11 +595,10 @@ export function App() {
       window.history.pushState({ mokshaQuest: true }, '')
       questHistoryPushedRef.current = true
     }
-  }, [])
+  }, [ashesCapable])
 
   const handleQuestExit = useCallback((fromPortal = false) => {
     if (fromPortal) {
-      // Hold full golden portal veil while swapping behind it to Hero Cosmic Sky + Phoenix, then dissolve smoothly
       setPortalRevealPhase('peak')
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
@@ -734,10 +616,6 @@ export function App() {
     document.body.style.overflow = ''
 
     const returnY = questReturnScrollRef.current
-    // The world mounts as a full-screen overlay and the homepage is hidden while it is
-    // open, so the document is short at this instant. Wait for the layout to be restored
-    // (two frames) before restoring the scroll position, otherwise the browser clamps the
-    // jump to the current document height and the visitor lands at the top of the page.
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         ScrollTrigger.sort()
@@ -752,15 +630,12 @@ export function App() {
       })
     })
 
-    // Leaving through the in-game return should also drop the history entry we pushed,
-    // so the browser back button never re-opens a finished quest.
     if (questHistoryPushedRef.current) {
       questHistoryPushedRef.current = false
       window.history.back()
     }
   }, [])
 
-  // Browser back inside the side quest returns to the homepage instead of leaving the site.
   useEffect(() => {
     const onPopState = () => {
       if (!questActiveRef.current) return
@@ -771,9 +646,40 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState)
   }, [handleQuestExit])
 
+  const renderSecondaryPage = () => {
+    if (pathname === '/merchandise') return <MerchandiseDirectoryPage />
+    if (pathname === '/merchandise/order') return <MerchandiseOrderPage />
+    if (pathname.startsWith('/events/')) {
+      const slug = pathname.replace('/events/', '').split('/')[0]
+      return <EventDetailPage slug={slug} onRegisterClick={handleRegisterOpen} />
+    }
+    if (pathname === '/competitions') return <CompetitionsPage />
+    if (pathname.startsWith('/competitions/')) {
+      const slug = pathname.replace('/competitions/', '').split('/')[0] as CompetitionSlug
+      return <CompetitionDetailPage slug={slug} />
+    }
+    if (pathname === '/register') return <RegisterSelectorPage />
+    if (pathname === '/register/passes') return <RegisterPassesPage />
+    if (pathname === '/register/success') return <RegisterSuccessPage />
+    return (
+      <div className="min-h-[75svh] pt-28 pb-24 px-5 sm:px-8 bg-[#080604]">
+        <div className="container-editorial max-w-2xl space-y-4">
+          <p className="type-meta text-[#FFC15A]">404 · PAGE NOT FOUND</p>
+          <h1 className="type-major text-[#FFF0D6]">This page does not exist</h1>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="moksha-btn-secondary px-5 py-2.5 text-xs uppercase tracking-[0.14em]"
+          >
+            Return to MOKSHA X
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="relative min-h-[100svh] bg-[#080604] text-[#FFF0D6]">
-      {/* Accessible Skip Link */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 moksha-btn-secondary px-4 py-2.5 text-xs font-semibold tracking-[0.12em] uppercase"
@@ -781,8 +687,7 @@ export function App() {
         Skip to content
       </a>
 
-      {/* THE AWAKENING — Mythical Cinematic Loading Experience (real asset readiness) */}
-      {!autostartMode && (
+      {!autostartMode && isHome && (
         <CinematicLoader
           key={reloadNonce}
           loadState={combinedLoadState}
@@ -793,12 +698,12 @@ export function App() {
         />
       )}
 
-      {/* Persistent 3D Universe + Upgraded Multi-Viewport Phoenix Stage */}
+      {/* Persistent 3D Universe + Phoenix Stage */}
       <StageErrorBoundary>
         <Suspense fallback={null}>
           <CosmosStage
             assetConfig={assetConfig}
-            activeScene={activeScene}
+            activeScene={isHome ? activeScene : 'footer'}
             engineRef={engineRef}
             reloadNonce={reloadNonce}
             onLoadProgress={handleEngineLoadProgress}
@@ -806,7 +711,7 @@ export function App() {
         </Suspense>
       </StageErrorBoundary>
 
-      {/* REVEAL THE GUESTS — Optional 3D side quest (the open world stays unmounted until entered) */}
+      {/* FLY THE MOKSHA BIRD — Optional 3D interactive flight experience */}
       {ashesIntroActive && (
         <RisesFromAshesIntro
           engineRef={engineRef}
@@ -815,7 +720,6 @@ export function App() {
         />
       )}
 
-      {/* Persistent Portal Exit Veil dissolving directly into Hero Cosmic Sky & Phoenix */}
       {portalRevealPhase !== 'idle' && (
         <div
           aria-hidden="true"
@@ -828,7 +732,6 @@ export function App() {
         />
       )}
 
-      {/* Fixed Global Sticky Navigation (mounted strictly when website is active so only one Sound control exists) */}
       {!ashesIntroActive && (
         <div
           ref={navChromeRef}
@@ -844,14 +747,14 @@ export function App() {
             onMenuOpenChange={handleNavMenuChange}
             onRegisterClick={handleRegisterOpen}
             onOpenPlan={() => setPlanOpen(true)}
+            onFlyBirdClick={handleQuestEnter}
+            flyBirdAvailable={ashesCapable}
           />
         </div>
       )}
 
-      {/* Single Sound Control for the 3D side quest (Website uses Navbar Sound control) */}
       {ashesIntroActive && !touchIntroDevice && <AudioControl />}
 
-      {/* Complete Functional Festival Website (concealed while the side quest runs) */}
       <main
         id="main-content"
         aria-hidden={ashesIntroActive}
@@ -861,90 +764,62 @@ export function App() {
             : 'relative z-10 opacity-100 visible transition-opacity duration-500'
         }
       >
+        {isHome ? (
+          <>
+            <CinematicPhoenixIntro
+              brandRoman={festival.edition.roman}
+              tagline={festival.edition.tagline}
+              onProgress={handleIntroProgress}
+              onSkip={handleSkipIntro}
+            />
 
-        {/* BIRTH OF THE PHOENIX — scroll-driven creation sequence that hands off into the hero */}
-        <CinematicPhoenixIntro
-          brandRoman={festival.edition.roman}
-          tagline={festival.edition.tagline}
-          onProgress={handleIntroProgress}
-          onSkip={handleSkipIntro}
-        />
+            <HeroSection
+              festival={festival}
+              onExploreClick={() => scrollToSection('scale')}
+              onRegisterClick={handleRegisterOpen}
+              onFlyBirdClick={handleQuestEnter}
+              flyBirdAvailable={ashesCapable}
+            />
 
-        <HeroSection
-          festival={festival}
-          onExploreClick={() => scrollToSection('arenas')}
-          onRegisterClick={handleRegisterOpen}
-        />
-
-        {/* Golden Feather Bridge 0: Phoenix Cinematic Journey / Hero -> Main Website Discovery */}
-        <div
-          id="feather-bridge-0"
-          data-feather-bridge="0"
-          data-feather-phase="idle"
-          data-feather-progress="0"
-          aria-hidden="true"
-          className="relative h-24 sm:h-32 pointer-events-none"
-        />
-
-        <UniverseManifestoSection ref={manifestoRef} festival={festival} />
-
-        {/* REVEAL THE GUESTS — the optional side quest entry, secondary to the Phoenix */}
-        <RevealGuestsSection
-          questAvailable={ashesCapable}
-          onEnter={handleQuestEnter}
-          onOpenArchive={() => scrollToSection('legacy')}
-        />
-
-        {/* Golden Feather Bridge 1: About / Decade Section -> Major Festival Discovery (Arenas) */}
-        <div
-          id="feather-bridge-1"
-          data-feather-bridge="1"
-          data-feather-phase="idle"
-          data-feather-progress="0"
-          aria-hidden="true"
-          className="relative h-24 sm:h-32 pointer-events-none"
-        >
-          <SectionDivider subtle />
-        </div>
-
-        <CulturalArenasSection
-          onRegisterClick={handleRegisterOpen}
-          isSaved={myPlan.isSaved}
-          onTogglePlan={myPlan.toggleItem}
-        />
-
-        <SectionDivider subtle />
-
-        <ScheduleSection
-          festival={festival}
-          isSaved={myPlan.isSaved}
-          onTogglePlan={myPlan.toggleItem}
-        />
-
-        <SectionDivider subtle />
-
-        <LegacyTimelineSection />
-
-        <SectionDivider subtle />
-
-        <ChairmanMessageSection festival={festival} />
-
-        <SectionDivider subtle />
-
-        <PartnersTickerSection festival={festival} />
-
-        <SectionDivider subtle />
-
-        <PhoenixRebirthSection ref={rebirthRef} onReplayAssembly={handleReplayAssembly} />
-
-        <ExcitedCtaSection
-          festival={festival}
-          onModalOpenChange={handleModalChange}
-          onRegisterClick={handleRegisterOpen}
-        />
-
-        <FooterSection festival={festival} onNavigate={scrollToSection} />
+            {/* Exact 8-section homepage architecture */}
+            <ScaleSection />
+            <MerchandiseSection />
+            <SectionDivider subtle />
+            <MainEventsSection />
+            <CompetitionsSection />
+            <HistoricalArtistsSection />
+            <GallerySection />
+            <FinalRegistrationCtaSection onRegisterClick={handleRegisterOpen} />
+            <FooterSection
+              festival={festival}
+              onNavigateSection={scrollToSection}
+              onRegisterClick={handleRegisterOpen}
+            />
+          </>
+        ) : (
+          <>
+            <Suspense
+              fallback={
+                <div className="min-h-[75svh] flex items-center justify-center pt-24">
+                  <p className="type-meta text-[#E8C98D]">Loading MOKSHA X...</p>
+                </div>
+              }
+            >
+              {renderSecondaryPage()}
+            </Suspense>
+            <FooterSection
+              festival={festival}
+              onNavigateSection={scrollToSection}
+              onRegisterClick={handleRegisterOpen}
+            />
+          </>
+        )}
       </main>
+
+      <MobileRegisterBar
+        visible={!ashesIntroActive && !introZoneActive}
+        onRegisterClick={handleRegisterOpen}
+      />
 
       <RegistrationModal
         open={registerOpen}

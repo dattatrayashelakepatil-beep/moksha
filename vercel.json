@@ -8,6 +8,10 @@
       "handle": "filesystem"
     },
     {
+      "src": "/api/(.*)",
+      "status": 404
+    },
+    {
       "src": "/.*",
       "dest": "/index.html"
     }
@@ -15,6 +19,15 @@
   "functions": {
     "api/chat.js": {
       "maxDuration": 45
+    },
+    "api/orders/create.js": {
+      "maxDuration": 15
+    },
+    "api/orders/verify.js": {
+      "maxDuration": 15
+    },
+    "api/register/competition.js": {
+      "maxDuration": 15
     }
   }
 }

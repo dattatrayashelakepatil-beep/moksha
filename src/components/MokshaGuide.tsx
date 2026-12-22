@@ -24,8 +24,9 @@ const CONNECTION_MESSAGE =
 
 const SUGGESTIONS = [
   'What is MOKSHA X?',
-  'Which arenas can I explore?',
-  'How do I get passes?',
+  'What events and competitions are happening?',
+  'How do outsiders get fest passes or register?',
+  'Is official merchandise available?',
   'How do I reach NIT Agartala?',
 ]
 
@@ -177,8 +178,8 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-[120] flex flex-col items-end pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] font-body transition-opacity duration-300 ${
-        suppressed ? 'pointer-events-none opacity-0' : 'opacity-100'
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-[120] flex flex-col items-end pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.75rem))] sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] font-body transition-opacity duration-300 ${
+        suppressed ? 'opacity-0' : 'opacity-100'
       }`}
     >
       {isOpen && (
@@ -186,7 +187,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
           ref={panelRef}
           role="dialog"
           aria-label="MOKSHA GUIDE festival guide"
-          className="moksha-guide-panel mb-3 flex h-[min(600px,calc(100dvh-8.5rem))] w-full max-w-[380px] flex-col overflow-hidden rounded-[18px] border border-[#A98743]/30 bg-[#0C0906]/96 shadow-[0_28px_90px_rgba(0,0,0,0.72)] backdrop-blur-xl"
+          className="pointer-events-auto moksha-guide-panel mb-3 flex h-[min(600px,calc(100dvh-10rem))] sm:h-[min(600px,calc(100dvh-8.5rem))] w-full max-w-[380px] flex-col overflow-hidden rounded-[18px] border border-[#A98743]/30 bg-[#0C0906]/96 shadow-[0_28px_90px_rgba(0,0,0,0.72)] backdrop-blur-xl"
         >
           <header className="flex items-center gap-3 border-b border-[#A98743]/20 bg-[#120C07]/80 px-4 py-3.5">
             <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#A98743]/35 bg-[#A98743]/6">
@@ -344,7 +345,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
         </section>
       )}
 
-      <div className="relative flex items-center">
+      <div className="pointer-events-auto relative flex items-center">
         {/* Label reveals beside the emblem only while it is hovered or focused. */}
         <span
           aria-hidden="true"

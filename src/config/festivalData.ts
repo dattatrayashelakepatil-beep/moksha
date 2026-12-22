@@ -298,3 +298,44 @@ export const SPONSOR_PLACEHOLDERS: SponsorItem[] = [
   { id: 'sp-7', name: 'ENERGY & BEVERAGE', tier: 'Refreshment Partner', accentColor: '#D95C18', isPlaceholder: true },
   { id: 'sp-8', name: 'MERCHANDISE PARTNER', tier: 'Apparel Partner', accentColor: '#E8C98D', isPlaceholder: true },
 ]
+
+export interface FestivalStatisticItem {
+  id: 'footfall' | 'events' | 'competitions' | 'performers'
+  /** Confirmed numeric target, or null when TBA. */
+  value: number | null
+  displayFallback: string
+  label: string
+  footnote: string
+}
+
+export const FESTIVAL_STATS: FestivalStatisticItem[] = [
+  {
+    id: 'footfall',
+    value: 8000,
+    displayFallback: '8,000',
+    label: 'VISITORS / FOOTFALL',
+    footnote: 'Supplied festival footfall figure.',
+  },
+  {
+    id: 'events',
+    value: null,
+    displayFallback: 'TBA',
+    label: 'EVENTS',
+    footnote: 'Official total event count pending organiser confirmation.',
+  },
+  {
+    id: 'competitions',
+    value: null,
+    displayFallback: 'TBA',
+    label: 'COMPETITIONS',
+    footnote: 'Official competition count pending confirmation (6 listed categories below).',
+  },
+  {
+    id: 'performers',
+    value: 9,
+    displayFallback: '9',
+    label: 'FEATURED PAST PERFORMERS',
+    footnote: 'Confirmed historical performers highlighted in the archive.',
+  },
+]
+

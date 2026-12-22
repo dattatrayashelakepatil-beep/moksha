@@ -84,6 +84,36 @@ export function SectionDivider({ subtle = false }: { subtle?: boolean }) {
   )
 }
 
+interface SectionHeadingProps {
+  id?: string
+  kicker: string
+  title: ReactNode
+  subtitle?: string
+  className?: string
+}
+
+export function SectionHeading({
+  id,
+  kicker,
+  title,
+  subtitle,
+  className = '',
+}: SectionHeadingProps) {
+  return (
+    <header className={`max-w-3xl space-y-3 ${className}`}>
+      <p className="type-meta text-[#E8C98D] tracking-[0.18em]">{kicker}</p>
+      <h2 id={id} className="type-section text-[#FFF0D6] text-balance">
+        {title}
+      </h2>
+      {subtitle && (
+        <p className="font-body text-sm sm:text-base text-[#D8C5A5]/85 leading-relaxed">
+          {subtitle}
+        </p>
+      )}
+    </header>
+  )
+}
+
 interface ChapterRailProps {
   activeScene: SceneId
   onNavigate: (id: string) => void
