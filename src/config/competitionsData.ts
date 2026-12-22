@@ -54,8 +54,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     index: '01',
     title: 'NLC DEBATE',
     category: 'Speaking & Debate',
-    shortIntro:
-      'Sharp parliamentary argumentation, rebuttal, and structured civic discourse at NIT Agartala.',
+    shortIntro: 'Parliamentary argumentation and civic discourse.',
     about:
       'The NLC Debate brings together articulate speakers from NIT Agartala and visiting institutions for rounds of structured debate, adjudication, and rebuttal.',
     description:
@@ -72,7 +71,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     registrationFee: 'TBA',
     prizes: 'TBA',
     registrationStatus: 'tba',
-    registrationStatusLabel: 'Registration Opening Soon (TBA)',
+    registrationStatusLabel: 'TBA',
     accentHue: '#E8C98D',
     motif: 'oratory',
     faqs: [
@@ -109,8 +108,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     index: '02',
     title: 'MODEL UNITED NATIONS (MUN)',
     category: 'Conference & Diplomacy',
-    shortIntro:
-      'Diplomatic simulation, committee resolutions, and international policy negotiation.',
+    shortIntro: 'Diplomatic simulation and policy negotiation.',
     about:
       'MOKSHA Model United Nations convenes student delegates to debate global policy, draft resolutions, and represent international portfolios across simulated committees.',
     description:
@@ -127,7 +125,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     registrationFee: 'TBA',
     prizes: 'TBA',
     registrationStatus: 'tba',
-    registrationStatusLabel: 'Registration Opening Soon (TBA)',
+    registrationStatusLabel: 'TBA',
     accentHue: '#A98743',
     motif: 'diplomacy',
     faqs: [
@@ -164,8 +162,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     index: '03',
     title: 'SHORT FILM COMPETITION',
     category: 'Film & Creative Media',
-    shortIntro:
-      'Original narrative, documentary, and experimental cinema crafted by student filmmakers.',
+    shortIntro: 'Narrative filmmaking and visual storytelling.',
     about:
       'The Short Film Competition invites student directors, cinematographers, and editors to present original stories on screen at MOKSHA X.',
     description:
@@ -182,7 +179,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     registrationFee: 'TBA',
     prizes: 'TBA',
     registrationStatus: 'tba',
-    registrationStatusLabel: 'Submissions Opening Soon (TBA)',
+    registrationStatusLabel: 'TBA',
     accentHue: '#D95C18',
     motif: 'cinema',
     faqs: [
@@ -233,8 +230,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     index: '04',
     title: 'DANCE COMPETITION',
     category: 'Dance & Performance',
-    shortIntro:
-      'Solo showcases, classical precision, and high-voltage crew choreography.',
+    shortIntro: 'Solo and crew choreography on the main stage.',
     about:
       'From classical grace to street battles and synchronised crew routines, the MOKSHA X Dance Competition celebrates movement on the main festival stage.',
     description:
@@ -251,7 +247,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     registrationFee: 'TBA',
     prizes: 'TBA',
     registrationStatus: 'tba',
-    registrationStatusLabel: 'Registration Opening Soon (TBA)',
+    registrationStatusLabel: 'TBA',
     accentHue: '#F07822',
     motif: 'rhythm',
     faqs: [
@@ -295,8 +291,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     index: '05',
     title: 'OPEN MIC',
     category: 'Music & Open Performance',
-    shortIntro:
-      'Acoustic vocals, spoken word, poetry, beatboxing, and raw solo stagecraft.',
+    shortIntro: 'Poetry, acoustic sets, and live stagecraft.',
     about:
       'Open Mic creates an intimate stage for singers, poets, storytellers, and acoustic performers to share original or curated pieces with the festival crowd.',
     description:
@@ -313,7 +308,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     registrationFee: 'TBA',
     prizes: 'TBA',
     registrationStatus: 'tba',
-    registrationStatusLabel: 'Registration Opening Soon (TBA)',
+    registrationStatusLabel: 'TBA',
     accentHue: '#F2A33A',
     motif: 'acoustic',
     faqs: [
@@ -346,8 +341,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     index: '06',
     title: 'NITA GOT LATENT',
     category: 'Talent & Entertainment',
-    shortIntro:
-      'Unfiltered campus talent, wit, variety acts, and spontaneous stage entertainment.',
+    shortIntro: 'Unscripted campus talent and variety showcase.',
     about:
       'NITA Got Latent celebrates unexpected skills, variety performances, comedy, mimicry, magic, and bold live entertainment.',
     description:
@@ -363,7 +357,7 @@ export const COMPETITIONS: CompetitionItem[] = [
     registrationFee: 'TBA',
     prizes: 'TBA',
     registrationStatus: 'tba',
-    registrationStatusLabel: 'Registration Opening Soon (TBA)',
+    registrationStatusLabel: 'TBA',
     accentHue: '#FFC15A',
     motif: 'spotlight',
     faqs: [

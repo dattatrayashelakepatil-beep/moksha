@@ -1,5 +1,5 @@
 import { ArrowUpRight, ShoppingBag } from 'lucide-react'
-import { MERCHANDISE_CONFIG, MERCHANDISE_PRODUCTS, type MerchandiseProduct } from '../config/merchandiseData'
+import { MERCHANDISE_PRODUCTS, type MerchandiseProduct } from '../config/merchandiseData'
 import { useRouter } from '../router/RouterContext'
 import { soundEngine } from '../engine/SoundEngine'
 import { MokshaButton } from './ui/MokshaButton'
@@ -19,19 +19,12 @@ function ProductVisual({ product, large = false }: { product: MerchandiseProduct
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#19120D]/55 via-[#0D0A08]/45 to-[#1E130B]/55 border border-[#A98743]/22 ${
-        large ? 'min-h-[340px] sm:min-h-[440px]' : 'min-h-[210px]'
+      className={`relative w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#19120D]/45 via-[#0D0A08]/35 to-[#1E130B]/45 border-b border-[#A98743]/16 ${
+        large ? 'min-h-[320px] sm:min-h-[400px]' : 'min-h-[200px]'
       }`}
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-4 border border-dashed border-[#A98743]/25"
-      />
-      <ShoppingBag className="w-8 h-8 text-[#E8C98D]/65 mb-3" aria-hidden="true" />
-      <p className="type-meta text-[#E8C98D] tracking-[0.18em]">{product.placeholderLabel}</p>
-      <p className="mt-2 font-body text-xs text-[#D8C5A5]/65 max-w-[240px]">
-        Official product shoot will replace this placeholder once released.
-      </p>
+      <ShoppingBag className="w-7 h-7 text-[#E8C98D]/55 mb-2.5" aria-hidden="true" />
+      <p className="type-meta text-[#E8C98D]/85 tracking-[0.16em]">{product.placeholderLabel}</p>
     </div>
   )
 }
@@ -55,13 +48,12 @@ export function MerchandiseSection() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-14">
           <SectionHeading
             id="merchandise-heading"
-            kicker="02 · Official Merchandise"
+            kicker="02 · Merchandise"
             title={
               <>
                 Wear the <span className="text-gold">10th Edition</span>
               </>
             }
-            subtitle={MERCHANDISE_CONFIG.announcementNote}
           />
 
           <MokshaButton
@@ -73,7 +65,7 @@ export function MerchandiseSection() {
             }}
             className="self-start lg:self-auto uppercase tracking-[0.14em] text-xs shrink-0"
           >
-            Full Lookbook <ArrowUpRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
+            Lookbook <ArrowUpRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
           </MokshaButton>
         </div>
 
@@ -84,9 +76,6 @@ export function MerchandiseSection() {
             <article className="lg:col-span-7 group editorial-surface rounded-md overflow-hidden flex flex-col justify-between">
               <div className="relative overflow-hidden">
                 <ProductVisual product={featured} large />
-                <span className="absolute top-4 left-4 px-3 py-1 moksha-glass-subtle rounded-sm type-meta text-[#FFC15A]">
-                  {featured.availabilityLabel}
-                </span>
               </div>
 
               <div className="p-6 sm:p-8 space-y-5">
@@ -97,7 +86,7 @@ export function MerchandiseSection() {
                       {featured.name}
                     </h3>
                   </div>
-                  <p className="font-mono text-lg text-[#FFC15A]">
+                  <p className="font-mono text-base text-[#FFC15A]">
                     {featured.priceInr !== null ? `₹${featured.priceInr}` : featured.priceDisplay}
                   </p>
                 </div>
@@ -106,26 +95,24 @@ export function MerchandiseSection() {
                   {featured.description}
                 </p>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#A98743]/18">
-                  <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#A98743]/16">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-1.5">
-                      <span className="type-meta text-[#D8C5A5]/70 mr-1">Sizes:</span>
                       {featured.sizes.map((s) => (
                         <span
                           key={s}
-                          className="px-2 py-0.5 text-[11px] font-mono border border-[#A98743]/30 text-[#FFF0D6]"
+                          className="px-2 py-0.5 text-[11px] font-mono border border-[#A98743]/25 text-[#FFF0D6]/85"
                         >
                           {s}
                         </span>
                       ))}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="type-meta text-[#D8C5A5]/70 mr-1">Finish:</span>
                       {featured.variants.map((v) => (
                         <span
                           key={v.id}
                           title={v.name}
-                          className="inline-block w-4 h-4 rounded-full border border-[#E8C98D]/60"
+                          className="inline-block w-3.5 h-3.5 rounded-full border border-[#E8C98D]/55"
                           style={{ backgroundColor: v.hex }}
                         />
                       ))}
@@ -138,7 +125,7 @@ export function MerchandiseSection() {
                     onClick={() => handleOrder(featured.id)}
                     className="uppercase tracking-[0.14em] text-xs"
                   >
-                    Order Now
+                    Order
                   </MokshaButton>
                 </div>
               </div>
@@ -170,15 +157,14 @@ export function MerchandiseSection() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#A98743]/16">
-                      <span className="type-meta text-[#D8C5A5]/70">{item.availabilityLabel}</span>
+                    <div className="flex items-center justify-end pt-3 border-t border-[#A98743]/14">
                       <MokshaButton
                         variant="secondary"
                         size="sm"
                         onClick={() => handleOrder(item.id)}
                         className="uppercase tracking-[0.12em] text-[11px]"
                       >
-                        Order Now
+                        Order
                       </MokshaButton>
                     </div>
                   </div>

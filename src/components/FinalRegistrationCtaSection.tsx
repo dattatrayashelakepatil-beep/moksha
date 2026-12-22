@@ -25,9 +25,9 @@ export function FinalRegistrationCtaSection({
         }}
       />
 
-      <div className="container-editorial relative z-10 max-w-4xl mx-auto text-center space-y-6">
+      <div className="container-editorial relative z-10 max-w-3xl mx-auto text-center space-y-6">
         <p className="type-meta text-[#FFC15A] tracking-[0.22em]">
-          07 · JOIN THE 10TH EDITION
+          07 · Join the 10th Edition
         </p>
 
         <h2
@@ -37,13 +37,11 @@ export function FinalRegistrationCtaSection({
           EXPERIENCE <span className="text-gold">MOKSHA X</span>
         </h2>
 
-        <p className="font-body text-sm sm:text-base text-[#D8C5A5]/90 max-w-2xl mx-auto leading-relaxed">
-          Whether you are stepping onto the competition stage or visiting NIT Agartala to
-          experience Pro-Nite concerts, cultural showcases, and campus arenas, start your
-          registration below.
+        <p className="font-body text-sm sm:text-base text-[#D8C5A5]/85 max-w-xl mx-auto leading-relaxed">
+          Competitions, concerts, and cultural showcases at NIT Agartala.
         </p>
 
-        <div className="pt-3 flex justify-center">
+        <div className="pt-2 flex justify-center">
           <MokshaButton
             variant="primary"
             size="lg"
@@ -53,7 +51,7 @@ export function FinalRegistrationCtaSection({
             }}
             className="uppercase tracking-[0.16em] px-8 py-4 text-xs sm:text-sm"
           >
-            REGISTER NOW <ArrowUpRight className="w-4 h-4 ml-2" aria-hidden="true" />
+            Register Now <ArrowUpRight className="w-4 h-4 ml-2" aria-hidden="true" />
           </MokshaButton>
         </div>
       </div>

@@ -46,8 +46,7 @@ export const MERCHANDISE_CONFIG: MerchandiseConfig = {
         'Collect in person at the official MOKSHA X Merchandise Desk, NIT Agartala campus during festival hours (valid order ID & photo ID required).',
     },
   ],
-  announcementNote:
-    'Official MOKSHA X merchandise designs, sizing charts, and prices are being finalised by the Board of Cultural Committee. Previews below use placeholder photography until official product shoots are published.',
+  announcementNote: 'Official 10th Edition apparel and collector pieces.',
 }
 
 export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
@@ -57,7 +56,7 @@ export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
     name: 'MOKSHA X · 10th Edition Tee',
     tagline: 'A Decade of Culture · Heavyweight Commemorative Edition',
     description:
-      'Official 10th Edition festival t-shirt featuring the MOKSHA X Phoenix crest. Final fabric GSM, print specifications, and official pricing will be published upon organiser confirmation.',
+      'Heavyweight 10th Edition festival tee with the Phoenix crest.',
     category: 'Apparel',
     sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     variants: [
@@ -67,10 +66,10 @@ export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
     priceInr: null,
     priceDisplay: 'TBA',
     availability: 'coming-soon',
-    availabilityLabel: 'Pricing & Stock TBA',
+    availabilityLabel: 'TBA',
     imageUrl: null,
     imageAlt: 'MOKSHA X 10th Edition commemorative t-shirt placeholder',
-    placeholderLabel: 'OFFICIAL PRODUCT PHOTOGRAPHY PENDING',
+    placeholderLabel: 'Preview Pending',
     featured: true,
     fulfilmentNote: 'Campus collection at NIT Agartala (delivery options TBA).',
   },
@@ -80,7 +79,7 @@ export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
     name: 'MOKSHA X · Phoenix Crest Hoodie',
     tagline: '10th Edition Collector Fleece',
     description:
-      'Limited-run 10th Edition pullover hoodie designed for evening Pro-Nite sessions at the NIT Agartala Open-Air Arena. Specifications and official pricing pending.',
+      'Collector pullover fleece for evening Pro-Nite sessions.',
     category: 'Outerwear',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     variants: [
@@ -89,10 +88,10 @@ export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
     priceInr: null,
     priceDisplay: 'TBA',
     availability: 'coming-soon',
-    availabilityLabel: 'Pricing & Stock TBA',
+    availabilityLabel: 'TBA',
     imageUrl: null,
     imageAlt: 'MOKSHA X Phoenix Crest Hoodie placeholder',
-    placeholderLabel: 'OFFICIAL PRODUCT PHOTOGRAPHY PENDING',
+    placeholderLabel: 'Preview Pending',
     featured: false,
     fulfilmentNote: 'Campus collection at NIT Agartala (delivery options TBA).',
   },
@@ -102,7 +101,7 @@ export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
     name: 'MOKSHA X · Festival Collector Kit',
     tagline: 'Tote, Lanyard & Commemorative Crest',
     description:
-      'Curated festival carry kit for visitors and participants. Final contents, dimensions, and official pricing will be confirmed prior to checkout launch.',
+      'Curated tote, lanyard, and commemorative crest.',
     category: 'Accessories',
     sizes: ['One Size'],
     variants: [
@@ -111,10 +110,10 @@ export const MERCHANDISE_PRODUCTS: MerchandiseProduct[] = [
     priceInr: null,
     priceDisplay: 'TBA',
     availability: 'coming-soon',
-    availabilityLabel: 'Pricing & Stock TBA',
+    availabilityLabel: 'TBA',
     imageUrl: null,
     imageAlt: 'MOKSHA X Festival Collector Kit placeholder',
-    placeholderLabel: 'OFFICIAL PRODUCT PHOTOGRAPHY PENDING',
+    placeholderLabel: 'Preview Pending',
     featured: false,
     fulfilmentNote: 'Campus collection at NIT Agartala.',
   },

@@ -108,13 +108,13 @@ export function HistoricalArtistsSection() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 sm:mb-12">
           <SectionHeading
             id="artists-heading"
-            kicker="05 · Past Performers Archive (2012–2025)"
+            kicker="05 · Past Performers"
             title={
               <>
                 Artists Who Have <span className="text-gold">Visited MOKSHA</span>
               </>
             }
-            subtitle="Nine confirmed performers from MOKSHA’s past editions (2012–2025). Historical festival appearances only — not an upcoming MOKSHA X lineup announcement."
+            subtitle="Past festival editions (2012–2025)."
           />
 
           <div className="flex items-center gap-2 shrink-0">
@@ -185,63 +185,33 @@ export function HistoricalArtistsSection() {
           {/* Featured Spotlight Frame */}
           {activeArtist && (
             <article className="group editorial-surface rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-              <div className="lg:col-span-5 relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[340px] bg-[#0C0806]/60 overflow-hidden border-b lg:border-b-0 lg:border-r border-[#A98743]/22">
+              <div className="lg:col-span-5 relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[320px] bg-[#0C0806]/60 overflow-hidden border-b lg:border-b-0 lg:border-r border-[#A98743]/20">
                 <ArtistPortraitFrame
                   artist={activeArtist}
                   failed={Boolean(failedImages[activeArtist.id])}
                   onError={() => markFailed(activeArtist.id)}
                   featured
                 />
-                <span className="absolute top-4 left-4 px-3 py-1 rounded-sm moksha-glass-subtle type-meta text-[#FFC15A]">
-                  ARCHIVE · {activeArtist.year}
-                </span>
               </div>
 
-              <div className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="type-meta text-[#E8C98D] tracking-[0.18em]">
-                      {activeArtist.editionLabel}
-                    </span>
-                    <span className="type-meta text-[#D8C5A5]/65 tabular-nums">
-                      {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-                    </span>
-                  </div>
-                  <h3 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] text-[#FFF0D6] leading-[1.08]">
-                    {activeArtist.name}
-                  </h3>
-                  <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#FFC15A]">
-                    {activeArtist.role}
-                  </p>
-                  <p className="font-body text-sm text-[#D8C5A5]/85 leading-relaxed max-w-xl pt-1">
-                    {activeArtist.note}
-                  </p>
-                </div>
-
-                <div className="pt-4 border-t border-[#A98743]/18 flex flex-wrap items-center justify-between gap-3">
-                  <span className="type-meta text-[#D8C5A5]/65">
-                    Historical Appearance · Past Edition Record
+              <div className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-center gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="type-meta text-[#E8C98D] tracking-[0.18em]">
+                    {activeArtist.editionLabel}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <MokshaButton
-                      variant="text"
-                      size="sm"
-                      onClick={() => scrollToSlide(activeIndex - 1)}
-                    >
-                      Previous
-                    </MokshaButton>
-                    <span aria-hidden="true" className="text-[#A98743]/40">
-                      /
-                    </span>
-                    <MokshaButton
-                      variant="text"
-                      size="sm"
-                      onClick={() => scrollToSlide(activeIndex + 1)}
-                    >
-                      Next Artist
-                    </MokshaButton>
-                  </div>
+                  <span className="type-meta text-[#D8C5A5]/65 tabular-nums">
+                    {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+                  </span>
                 </div>
+                <h3 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] text-[#FFF0D6] leading-[1.08]">
+                  {activeArtist.name}
+                </h3>
+                <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#FFC15A]">
+                  {activeArtist.role}
+                </p>
+                <p className="font-body text-sm text-[#D8C5A5]/80 leading-relaxed max-w-xl">
+                  {activeArtist.note}
+                </p>
               </div>
             </article>
           )}

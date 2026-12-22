@@ -74,7 +74,7 @@ export function HeroSection({
               }}
               className="uppercase tracking-[0.12em] px-5"
             >
-              Explore Festival
+              Explore
             </MokshaButton>
             {flyBirdAvailable && onFlyBirdClick && (
               <MokshaButton

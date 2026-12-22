@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUp, Mail, Phone, UserCheck } from 'lucide-react'
+import { ArrowUp, Mail, Phone } from 'lucide-react'
 import type { FestivalConfigData } from '../config/festivalData'
 import { GYMKHANA_CONTACTS } from '../config/contactData'
 import { devicePerformanceManager } from '../engine/DevicePerformanceManager'
@@ -94,16 +94,15 @@ export function FooterSection({
                 key={contact.id}
                 className="editorial-surface rounded-md p-5 sm:p-6 flex flex-col justify-between gap-4"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="type-meta text-[#D95C18]">{contact.roleBadge}</span>
-                    <UserCheck className="w-4 h-4 text-[#E8C98D]/70" aria-hidden="true" />
-                  </div>
+                <div className="space-y-1.5">
+                  <span className="type-meta text-[#D95C18] block">{contact.roleBadge}</span>
                   <h3 className="font-display text-lg text-[#FFF0D6]">{contact.name}</h3>
-                  <p className="font-body text-xs text-[#D8C5A5]/85">{contact.designation}</p>
-                  <p className="font-body text-xs text-[#D8C5A5]/65 leading-relaxed">
-                    {contact.note}
-                  </p>
+                  <p className="font-body text-xs text-[#D8C5A5]/80">{contact.designation}</p>
+                  {contact.note && (
+                    <p className="font-body text-xs text-[#D8C5A5]/65 leading-relaxed">
+                      {contact.note}
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-[#A98743]/16 space-y-2">

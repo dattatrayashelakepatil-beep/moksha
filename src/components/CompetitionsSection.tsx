@@ -42,13 +42,12 @@ export function CompetitionsSection() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-14">
           <SectionHeading
             id="competitions-heading"
-            kicker="04 · Competitions Directory"
+            kicker="04 · Competitions"
             title={
               <>
                 Step Onto the <span className="text-gold">Competitive Stage</span>
               </>
             }
-            subtitle="Six flagship competition categories open for discovery. Each competition has its own dedicated page with rules, eligibility, and category-specific registration."
           />
           <MokshaButton
             variant="secondary"
@@ -66,46 +65,33 @@ export function CompetitionsSection() {
               key={comp.id}
               className="group editorial-surface rounded-sm p-6 sm:p-7 flex flex-col justify-between gap-6 transition-colors hover:border-[#E8C98D]/45"
             >
-              <div className="space-y-4">
-                {/* Distinct visual header per competition */}
-                <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#A98743]/18">
-                  <div
-                    className="w-10 h-10 rounded-md flex items-center justify-center moksha-glass-subtle"
-                  >
-                    <CompetitionMotif motif={comp.motif} color={comp.accentHue} />
-                  </div>
-                  <span className="px-2.5 py-1 rounded-sm moksha-glass-subtle type-meta text-[#E8C98D]">
-                    {comp.registrationStatusLabel}
-                  </span>
-                </div>
-
-                <div>
-                  <p className="type-meta text-[#D8C5A5]/75">
-                    {comp.index} · {comp.category}
-                  </p>
-                  <h3 className="mt-1.5 font-display text-xl sm:text-2xl text-[#FFF0D6] leading-snug">
-                    {comp.title}
-                  </h3>
-                  <p className="mt-2.5 font-body text-sm text-[#D8C5A5]/85 leading-relaxed">
-                    {comp.shortIntro}
-                  </p>
-                </div>
+              <div className="space-y-3">
+                <span className="inline-flex items-center gap-2 type-meta text-[#D8C5A5]/75">
+                  <CompetitionMotif motif={comp.motif} color={comp.accentHue} />
+                  {comp.index} · {comp.category}
+                </span>
+                <h3 className="font-display text-xl sm:text-2xl text-[#FFF0D6] leading-snug">
+                  {comp.title}
+                </h3>
+                <p className="font-body text-sm text-[#D8C5A5]/80 leading-relaxed">
+                  {comp.shortIntro}
+                </p>
               </div>
 
-              <div className="flex items-center gap-3 pt-4 border-t border-[#A98743]/16">
+              <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#A98743]/14">
+                <MokshaButton
+                  variant="text"
+                  size="sm"
+                  onClick={() => go(comp.route)}
+                  className="uppercase tracking-[0.12em] text-[11px]"
+                >
+                  Details
+                </MokshaButton>
                 <MokshaButton
                   variant="secondary"
                   size="sm"
-                  onClick={() => go(comp.route)}
-                  className="flex-1 uppercase tracking-[0.12em] text-[11px]"
-                >
-                  View Details
-                </MokshaButton>
-                <MokshaButton
-                  variant="primary"
-                  size="sm"
                   onClick={() => go(`${comp.route}?register=1`)}
-                  className="flex-1 uppercase tracking-[0.12em] text-[11px]"
+                  className="uppercase tracking-[0.12em] text-[11px]"
                 >
                   Register
                 </MokshaButton>

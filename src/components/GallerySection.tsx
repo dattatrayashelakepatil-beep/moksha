@@ -81,16 +81,15 @@ export function GallerySection() {
       className="relative py-20 sm:py-28 px-5 sm:px-8 lg:px-14 xl:px-24 border-t border-[#A98743]/16"
     >
       <div className="container-editorial">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+        <div className="mb-10">
           <SectionHeading
             id="gallery-heading"
-            kicker="06 · MOKSHA Photo Gallery"
+            kicker="06 · Gallery"
             title={
               <>
                 Memories From the <span className="text-gold">Grounds</span>
               </>
             }
-            subtitle="Authentic MOKSHA archive frames across performances, crowds, stages, and backstage moments. Placeholder slots are clearly marked until verified photographs are uploaded."
           />
         </div>
 
@@ -155,13 +154,10 @@ export function GallerySection() {
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#18110C]/45 via-[#0E0A07]/35 to-[#1A120B]/45">
-                    <Camera className="w-7 h-7 text-[#E8C98D]/65 mb-2.5" aria-hidden="true" />
-                    <span className="type-meta text-[#FFC15A] tracking-[0.16em]">
-                      AUTHENTIC PHOTOGRAPH PENDING
-                    </span>
-                    <span className="mt-1.5 font-body text-xs text-[#D8C5A5]/70 max-w-[260px]">
-                      {photo.caption}
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#18110C]/40 via-[#0E0A07]/30 to-[#1A120B]/40">
+                    <Camera className="w-6 h-6 text-[#E8C98D]/55 mb-2" aria-hidden="true" />
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#D8C5A5]/65">
+                      Photo Pending
                     </span>
                   </div>
                 )}
