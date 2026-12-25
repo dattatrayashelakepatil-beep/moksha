@@ -14,6 +14,10 @@ export function setLenis(next: Lenis | null) {
   instance = next
 }
 
+export function getLenis(): Lenis | null {
+  return instance
+}
+
 export function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&

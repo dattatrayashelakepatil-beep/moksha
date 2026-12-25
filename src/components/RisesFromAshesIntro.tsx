@@ -328,9 +328,6 @@ export function RisesFromAshesIntro({
       const next = Math.max(0, Math.min(1, scrollProgressRef.current + delta))
       scrollProgressRef.current = next
       engineRef.current?.setRisesFromAshesScroll(next)
-      if (next >= 0.995) {
-        engineRef.current?.enterRisesFromAshesFlight()
-      }
     }
 
     const onWheel = (e: WheelEvent) => {

@@ -80,6 +80,24 @@
     text-rendering: optimizeLegibility;
   }
 
+  html.universe-flight-active {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html.universe-flight-active::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   body {
     margin: 0;
     padding: 0;

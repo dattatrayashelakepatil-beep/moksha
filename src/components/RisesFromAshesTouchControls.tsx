@@ -125,6 +125,7 @@ export function RisesFromAshesTouchControls({
         setDescendPressed(false)
         onDescendChange(false)
       }
+      setDiscoverPressed(false)
     }
 
     window.addEventListener('pointermove', onWindowPointerMove)
@@ -161,6 +162,7 @@ export function RisesFromAshesTouchControls({
 
     e.preventDefault()
     e.stopPropagation()
+    e.stopPropagation()
 
     const zone = joyZoneRef.current
     if (!zone) return
@@ -195,6 +197,7 @@ export function RisesFromAshesTouchControls({
       return
     }
     e.preventDefault()
+    e.stopPropagation()
 
     const dx = e.clientX - joyOriginRef.current.x
     const dy = e.clientY - joyOriginRef.current.y
@@ -227,6 +230,7 @@ export function RisesFromAshesTouchControls({
     if (e.pointerType === 'mouse' && e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
+    e.stopPropagation()
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
@@ -250,6 +254,7 @@ export function RisesFromAshesTouchControls({
     if (e.pointerType === 'mouse' && e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
+    e.stopPropagation()
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
@@ -271,6 +276,7 @@ export function RisesFromAshesTouchControls({
     if (paused || fadedOut) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     e.preventDefault()
+    e.stopPropagation()
     e.stopPropagation()
     setDiscoverPressed(true)
     onDiscoverPress()

@@ -116,9 +116,11 @@ export function RouterProvider({ children }: { children: ReactNode }) {
       }
 
       if (options?.scrollToId) {
+        const targetId = options.scrollToId
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
-            const target = document.getElementById(options.scrollToId!)
+            window.dispatchEvent(new CustomEvent('moksha:fly-to-station', { detail: targetId }))
+            const target = document.getElementById(targetId)
             if (target) {
               target.scrollIntoView({ behavior: 'smooth' })
             }

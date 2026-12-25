@@ -17,6 +17,7 @@ import { injectBurnDissolveIntoMaterial, SIMPLEX_NOISE_3D_GLSL } from './shaders
 import { PhoenixFireEffects, type FireProfileState } from './shaders/phoenixFireEffects'
 import {
   PhoenixParticleAssembly,
+  evaluateHomepageParticleFormation,
   evaluatePhoenixReturnsFormation,
 } from './shaders/phoenixParticleAssembly'
 import { PhoenixPortalTunnel } from './shaders/phoenixPortalTunnel'
@@ -43,6 +44,12 @@ import {
 } from './CinematicFlightTimeline'
 import { MultidimensionalRealms } from './MultidimensionalRealms'
 import { AshboundEmberRelics, type CrystalRevealStroke } from './AshboundEmberRelics'
+import { FlightUniverseWorld } from './FlightUniverseWorld'
+import {
+  sampleFlightUniverse,
+  type UniverseFlightSample,
+  type UniverseStationId,
+} from './FlightUniverseTimeline'
 import {
   GoldenFeatherTransition,
   computeFeatherToPhoenixTimeline,
@@ -232,6 +239,7 @@ export class PhoenixEngine {
   private particleAssembly: PhoenixParticleAssembly | null = null
   private portalTunnel: PhoenixPortalTunnel | null = null
   private realms: MultidimensionalRealms | null = null
+  private universeWorld: FlightUniverseWorld | null = null
   private emberRelics: AshboundEmberRelics | null = null
   private goldenFeather: GoldenFeatherTransition | null = null
   private cosmicDistortion: CosmicPointerDistortion
@@ -298,6 +306,17 @@ export class PhoenixEngine {
   private currentJourneyQuat = new THREE.Quaternion()
   private currentCameraRoll = 0
   private journeyQuatInitialized = false
+  private universeMode = false
+  private universeCalmMode = false
+  private universeProgress = 0
+  private focusedUniverseStation: UniverseStationId | null = null
+  private universeOpeningBurstFired = false
+  private currentUniverseSample: UniverseFlightSample | null = null
+  private universeQuatInitialized = false
+  private prevUniverseMode = false
+  private readonly _universeLocalCursor = new THREE.Vector3()
+  private readonly _universeLocalPhoenix = new THREE.Vector3()
+  private embersPoints: THREE.Points | null = null
   private projectedCardsBuffer: ProjectedSpatialCard[] = []
   private prevScrollProgress = 0
   private scrollVelocity = 0
@@ -308,6 +327,9 @@ export class PhoenixEngine {
   private prefersReducedMotion = false
   private bloomSupported = false
   private bloomActive = false
+  private secondaryLightsEnabled = true
+  private readonly blackBackground = new THREE.Color('#000000')
+  private lastClearBlack = false
   private currentDprCap = 1.5
   private unsubscribePerfManager: (() => void) | null = null
   private starMaxCount = 0
@@ -628,10 +650,15 @@ export class PhoenixEngine {
       this.stopRisesFromAshesIntro()
       exitCb?.()
     }
+    this.isContextLost = true
     this.pause()
+    cancelAnimationFrame(this.rafId)
+    window.clearTimeout(this.timerId)
     this.assetStatus = 'fallback'
     this.onFallback()
   }
+
+  private isContextLost = false
 
   private initCosmos(): void {
     const w = window.innerWidth
@@ -779,7 +806,8 @@ export class PhoenixEngine {
     embers.frustumCulled = false
     embers.matrixAutoUpdate = false
     embers.updateMatrix()
-    this.cosmicPointsGroup.add(embers)
+    this.embersPoints = embers
+    this.scene.add(embers)
 
     // Synchronize initial 3-tier quality draw ranges & shader uniforms
     this.applyQualityTier(this.qualityTier, false)
@@ -878,7 +906,11 @@ export class PhoenixEngine {
       const roomEnv = new RoomEnvironment()
       this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04)
       this.scene.environment = this.envRenderTarget.texture
-      this.scene.environmentIntensity = this.ashesIntroActive ? 0.12 : 0.92
+      this.scene.environmentIntensity = this.ashesIntroActive
+        ? 0.12
+        : this.universeMode
+          ? 0.44
+          : 0.92
       roomEnv.dispose()
       pmrem.dispose()
     } catch (err) {
@@ -891,13 +923,14 @@ export class PhoenixEngine {
     if (!this.envRenderTarget && this.deferredEnvTimer === null) {
       this.deferredEnvTimer = window.setTimeout(() => {
         this.deferredEnvTimer = null
+        if (this.isDisposed || this.ashesIntroActive) return
         this.ensureEnvIbl()
       }, 450)
     }
-    if (!this.goldenFeather && this.deferredFeatherTimer === null) {
+    if (!this.goldenFeather && this.deferredFeatherTimer === null && !this.universeMode) {
       this.deferredFeatherTimer = window.setTimeout(() => {
         this.deferredFeatherTimer = null
-        if (this.isDisposed || this.isSoftwareGl) return
+        if (this.isDisposed || this.isSoftwareGl || this.ashesIntroActive) return
         const feather = this.ensureGoldenFeather()
         const rendererAny = this.renderer as THREE.WebGLRenderer & {
           compileAsync?: (scene: THREE.Object3D, camera: THREE.Camera) => Promise<void>
@@ -914,6 +947,12 @@ export class PhoenixEngine {
   }
 
   private finishAssetReady(usedFallback: boolean): void {
+    if (this.isDisposed) return
+    if (this.universeMode && this.universeWorld && !this.ashesIntroActive) {
+      this.ensureEnvIbl()
+      // Non-blocking background preload so particle rendering is never stalled
+      void this.universeWorld.preloadFirstEnvironment(this.renderer, this.camera)
+    }
     this.assetStatus = 'ready'
     this.emitLoadProgress({
       progress: 100,
@@ -1200,6 +1239,11 @@ export class PhoenixEngine {
       if (this.gltfActions.has(desired)) return desired
       return 'Fly'
     }
+    if (this.universeMode && this.currentUniverseSample) {
+      const desired = this.currentUniverseSample.wingClip
+      if (this.gltfActions.has(desired)) return desired
+      return 'Fly'
+    }
     if (this.inIntroZone && this.introProgress < 0.96) {
       // Stable poised Glide during assembly -> majestic Call/wing-open awakening -> sweeping Fly into portal
       if (this.introProgress < 0.44) return 'Glide'
@@ -1456,9 +1500,13 @@ export class PhoenixEngine {
     this.ashesIntroActive = true
     this.inJourneyZone = false
     this.journeyProgress = 1
+    if (this.universeWorld) {
+      this.universeWorld.group.visible = false
+    }
 
     if (this.skyMesh) this.skyMesh.visible = false
     if (this.cosmicPointsGroup) this.cosmicPointsGroup.visible = false
+    if (this.embersPoints) this.embersPoints.visible = false
     if (this.realms) this.realms.group.visible = false
     if (this.emberRelics) this.emberRelics.group.visible = false
     if (this.goldenFeather) this.goldenFeather.group.visible = false
@@ -1579,14 +1627,28 @@ export class PhoenixEngine {
 
     if (this.skyMesh) this.skyMesh.visible = true
     if (this.cosmicPointsGroup) this.cosmicPointsGroup.visible = true
-    this.ensureGoldenFeather().group.visible = true
+    if (this.embersPoints) this.embersPoints.visible = true
+    if (this.universeWorld) {
+      this.universeWorld.group.visible = this.universeMode
+    }
+    if (this.goldenFeather) {
+      this.goldenFeather.group.visible = this.featherProgress > 0.005
+    }
+
+    const restoredW = window.innerWidth
+    const restoredH = Math.max(window.innerHeight, 1)
+    const restoredDpr = Math.min(window.devicePixelRatio || 1, this.currentDprCap)
+    this.renderer.setPixelRatio(restoredDpr)
+    this.renderer.setSize(restoredW, restoredH, false)
+    this.composer?.setPixelRatio(restoredDpr)
+    this.composer?.setSize(restoredW, restoredH)
 
     this.inJourneyZone = false
     this.journeyProgress = 1
     this.gltfClipOverride = null
     this.activeSceneId = 'hero'
 
-    const heroComp = getComposition('hero', this.viewportTier)
+    const heroComp = getComposition('hero', this.viewportTier, this.camera.aspect || restoredW / restoredH)
     this.currentComp = {
       ...heroComp,
       phoenixPos: [...heroComp.phoenixPos],
@@ -1781,6 +1843,64 @@ export class PhoenixEngine {
     this.emitDiagnostics()
   }
 
+  public setUniverseMode(enabled: boolean, calmMode = false): void {
+    this.universeMode = enabled
+    this.universeCalmMode = calmMode
+    if (this.camera) {
+      const targetFar = enabled ? 750 : 260
+      if (Math.abs(this.camera.far - targetFar) > 1) {
+        this.camera.far = targetFar
+        this.camera.updateProjectionMatrix()
+      }
+    }
+    if (enabled && !this.universeWorld && this.scene) {
+      this.universeWorld = new FlightUniverseWorld(this.viewportTier, this.qualityTier)
+      this.universeWorld.setPixelRatio(this.renderer?.getPixelRatio() ?? 1)
+      this.universeWorld.setQualityScale(devicePerformanceManager.getProfile().fireScale)
+      this.scene.add(this.universeWorld.group)
+      void this.universeWorld.preloadFirstEnvironment(this.renderer, this.camera)
+    }
+    if (this.scene && this.envRenderTarget) {
+      this.scene.environmentIntensity = this.ashesIntroActive ? 0.12 : enabled ? 0.44 : 0.92
+    }
+    if (this.universeWorld) {
+      this.universeWorld.group.visible = enabled && !this.ashesIntroActive
+    }
+    if (enabled && this.universeProgress < 0.04) {
+      this.universeOpeningBurstFired = false
+    }
+    if (enabled && this.goldenFeather) {
+      this.goldenFeather.group.visible = false
+    }
+    if (!enabled && this.cosmicPointsGroup) {
+      this.cosmicPointsGroup.position.set(0, 0, 0)
+      this.universeQuatInitialized = false
+    }
+  }
+
+  public setUniverseProgress(progress: number): void {
+    this.universeProgress = THREE.MathUtils.clamp(progress, 0, 1)
+  }
+
+  public setFocusedUniverseStation(stationId: UniverseStationId | null): void {
+    this.focusedUniverseStation = stationId
+  }
+
+  public pickUniverseBanner(clientX: number, clientY: number): {
+    stationId: UniverseStationId
+    label: string
+    artistIndex?: number
+    legacyIndex?: number
+    openIndex?: boolean
+  } | null {
+    if (!this.universeMode || !this.universeWorld || !this.camera || this.isDisposed) return null
+    const rect = this.canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1
+    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1
+    return this.universeWorld.pickInteractiveBanner(ndcX, ndcY, this.camera)
+  }
+
   public setScrollState(state: ScrollEngineState): void {
     if (state.globalProgress !== undefined) {
       const next = THREE.MathUtils.clamp(state.globalProgress, 0, 1)
@@ -1827,7 +1947,13 @@ export class PhoenixEngine {
   private computeDesiredComposition(): void {
     const liveAspect =
       this.camera?.aspect || window.innerWidth / Math.max(window.innerHeight, 1)
-    const base = getComposition(this.activeSceneId, this.viewportTier, liveAspect)
+    const effectiveSceneId =
+      this.activeSceneId === 'universe' &&
+      this.heroExitProgress > 0.01 &&
+      this.heroExitProgress < 0.995
+        ? 'hero'
+        : this.activeSceneId
+    const base = getComposition(effectiveSceneId, this.viewportTier, liveAspect)
     const dst = this.desiredComp
 
     for (let i = 0; i < 3; i++) {
@@ -1851,6 +1977,44 @@ export class PhoenixEngine {
     dst.minHalfWidth = base.minHalfWidth
 
     // MASTER 6-CHAPTER SCROLL-DRIVEN 3D PHOENIX FLIGHT JOURNEY (0.0 -> 1.0)
+    if (this.universeMode) {
+      const sample = sampleFlightUniverse(
+        this.universeProgress,
+        this.viewportTier,
+        liveAspect,
+        this.universeCalmMode || this.prefersReducedMotion
+      )
+      this.currentUniverseSample = sample
+      for (let i = 0; i < 3; i++) {
+        dst.phoenixPos[i] = sample.phoenixPos[i]
+        dst.cameraPos[i] = sample.cameraPos[i]
+        dst.cameraLookAt[i] = sample.cameraLookAt[i]
+      }
+      dst.phoenixScale = sample.phoenixScale
+      dst.cameraFov = sample.cameraFov
+      if (this.focusedUniverseStation && this.universeWorld) {
+        const focus = this.universeWorld.getStationFocusFrame(this.focusedUniverseStation)
+        if (focus) {
+          for (let i = 0; i < 3; i++) {
+            dst.cameraPos[i] = THREE.MathUtils.lerp(sample.cameraPos[i], focus.pos[i], 0.72)
+            dst.cameraLookAt[i] = THREE.MathUtils.lerp(sample.cameraLookAt[i], focus.lookAt[i], 0.78)
+          }
+          dst.cameraFov = THREE.MathUtils.lerp(sample.cameraFov, focus.fov, 0.65)
+        }
+      }
+      dst.dissolve = 0.0
+      dst.wingSpread = 1.02
+      dst.wingBeatSpeed = 2.0 * sample.wingSpeedScale
+      dst.universeBrightness = sample.universeBrightness
+      dst.solarIntensity = sample.solarIntensity
+      dst.emberIntensity = sample.emberIntensity
+      dst.emberGather = 0.1
+      dst.planetIntensity = sample.planetIntensity
+      dst.planetOffsetY = sample.planetOffsetY
+      dst.minHalfWidth = undefined
+      return
+    }
+
     if (this.inJourneyZone) {
       const sample = sampleFlightTimeline(this.journeyProgress, this.viewportTier, liveAspect)
       this.currentJourneySample = sample
@@ -1861,6 +2025,16 @@ export class PhoenixEngine {
       }
       dst.phoenixScale = sample.phoenixScale
       dst.cameraFov = sample.cameraFov
+      if (this.focusedUniverseStation && this.universeWorld) {
+        const focus = this.universeWorld.getStationFocusFrame(this.focusedUniverseStation)
+        if (focus) {
+          for (let i = 0; i < 3; i++) {
+            dst.cameraPos[i] = THREE.MathUtils.lerp(sample.cameraPos[i], focus.pos[i], 0.72)
+            dst.cameraLookAt[i] = THREE.MathUtils.lerp(sample.cameraLookAt[i], focus.lookAt[i], 0.78)
+          }
+          dst.cameraFov = THREE.MathUtils.lerp(sample.cameraFov, focus.fov, 0.65)
+        }
+      }
       dst.dissolve = 0.0
       dst.wingSpread = 1.02
       dst.wingBeatSpeed = 2.0 * sample.wingSpeedScale
@@ -1975,7 +2149,13 @@ export class PhoenixEngine {
       dst.solarIntensity = base.solarIntensity * (1.0 - burnT * 0.42)
     }
 
-    if (this.activeSceneId === 'rebirth' || (this.inRebirthZone && this.activeSceneId === 'legacy')) {
+    if (
+      this.activeSceneId === 'rebirth' ||
+      (this.inRebirthZone &&
+        (this.activeSceneId === 'chairman' ||
+          this.activeSceneId === 'legacy' ||
+          this.activeSceneId === 'excited'))
+    ) {
       const target = getComposition('rebirth', this.viewportTier, liveAspect)
       const p = this.rebirthProgress
       const easeOut = 1 - Math.pow(1 - p, 2.2)
@@ -2119,13 +2299,19 @@ export class PhoenixEngine {
     this.fireEffects?.setQualityScale(profile.fireScale)
     this.particleAssembly?.setQualityScale(profile.assemblyScale)
     this.realms?.setQualityScale(profile.fireScale)
+    this.universeWorld?.setQualityScale(profile.fireScale)
 
     // Keep secondary lights visible=true across all quality tiers so switching profiles
     // never alters scene lightsHash or forces a full-scene MeshStandardMaterial recompile.
+    this.secondaryLightsEnabled = profile.secondaryLightsEnabled
     if (!profile.secondaryLightsEnabled) {
       if (this.facialCatchlight) this.facialCatchlight.intensity = 0
       if (this.warmFillLight) this.warmFillLight.intensity = 0
       if (this.shaftRimLight) this.shaftRimLight.intensity = 0
+    } else {
+      if (this.facialCatchlight && this.facialCatchlight.intensity === 0) {
+        this.facialCatchlight.intensity = 1.12
+      }
     }
 
     this.bloomActive = this.bloomSupported && profile.bloomEnabled
@@ -2154,6 +2340,7 @@ export class PhoenixEngine {
       this.fireEffects?.setPixelRatio(dpr)
       this.particleAssembly?.setPixelRatio(dpr)
       this.realms?.setPixelRatio(dpr)
+      this.universeWorld?.setPixelRatio(dpr)
       this.goldenFeather?.setPixelRatio(dpr)
     }
     void tier
@@ -2436,22 +2623,26 @@ export class PhoenixEngine {
         const dzCam = dst.cameraPos[2] - c.cameraPos[2]
         const camJumpDistSq = dxCam * dxCam + dyCam * dyCam + dzCam * dzCam
 
-        const lerpRate = this.inJourneyZone
-          ? 10.5
-          : this.inIntroZone && this.introProgress < 0.995
-            ? 7.6
-            : 4.6
+        const lerpRate = this.universeMode
+          ? 12.0
+          : this.inJourneyZone
+            ? 10.5
+            : this.inIntroZone && this.introProgress < 0.995
+              ? 7.6
+              : 4.6
         const portalNow = Boolean(this.inJourneyZone && this.currentJourneySample?.portalCrossed)
         const portalThresholdFlipped = this.inJourneyZone && portalNow !== this.prevPortalCrossed
         this.prevPortalCrossed = portalNow
         const journeyZoneFlipped = this.inJourneyZone !== this.prevInJourneyZone
         this.prevInJourneyZone = this.inJourneyZone
+        const universeModeFlipped = this.universeMode !== this.prevUniverseMode
+        this.prevUniverseMode = this.universeMode
 
         let lerpAmt = 1.0 - Math.exp(-dt * lerpRate)
-        if (portalThresholdFlipped || journeyZoneFlipped || camJumpDistSq > 576.0) {
-          // Hidden behind Phase 4 light veil, Skip Journey exit, or chapter jump >24 units: snap cleanly with zero tunnel bleed
+        if (portalThresholdFlipped || journeyZoneFlipped || universeModeFlipped || camJumpDistSq > 900.0) {
+          // Hidden behind Phase 4 light veil, Skip Journey exit, or large direct jump: snap cleanly
           lerpAmt = 1.0
-        } else if (this.inJourneyZone && camJumpDistSq > 100.0) {
+        } else if ((this.inJourneyZone || this.universeMode) && camJumpDistSq > 100.0) {
           // Medium fast scrub (>10 world units): accelerate convergence smoothly
           lerpAmt = Math.min(1.0, lerpAmt * 2.8)
         }
@@ -2475,16 +2666,33 @@ export class PhoenixEngine {
         c.emberGather = THREE.MathUtils.lerp(c.emberGather, dst.emberGather, lerpAmt)
 
         // Smooth deterministic spline quaternion & seamless Final Expanse -> Hero handoff blend
-        const targetPoseBlend = this.inJourneyZone ? 1.0 : 0.0
-        this.journeyPoseBlend = journeyZoneFlipped
-          ? targetPoseBlend
-          : THREE.MathUtils.lerp(
-              this.journeyPoseBlend,
-              targetPoseBlend,
-              1.0 - Math.exp(-dt * (this.inJourneyZone ? 7.5 : 4.2))
-            )
+        const targetPoseBlend = this.inJourneyZone || this.universeMode ? 1.0 : 0.0
+        this.journeyPoseBlend =
+          journeyZoneFlipped || universeModeFlipped
+            ? targetPoseBlend
+            : THREE.MathUtils.lerp(
+                this.journeyPoseBlend,
+                targetPoseBlend,
+                1.0 - Math.exp(-dt * (this.inJourneyZone || this.universeMode ? 8.5 : 4.2))
+              )
 
-        if (this.inJourneyZone && this.currentJourneySample) {
+        if (this.universeMode && this.currentUniverseSample) {
+          _qJourneyTarget.set(...this.currentUniverseSample.phoenixQuat)
+          if (!this.universeQuatInitialized) {
+            this.currentJourneyQuat.copy(_qJourneyTarget)
+            this.universeQuatInitialized = true
+            this.journeyPoseBlend = 1.0
+          } else {
+            this.currentJourneyQuat.slerp(_qJourneyTarget, lerpAmt)
+          }
+          this.currentCameraRoll = THREE.MathUtils.lerp(
+            this.currentCameraRoll,
+            this.prefersReducedMotion || this.universeCalmMode || this.focusedUniverseStation !== null
+              ? 0
+              : this.currentUniverseSample.cameraRoll,
+            lerpAmt
+          )
+        } else if (this.inJourneyZone && this.currentJourneySample) {
           _qJourneyTarget.set(...this.currentJourneySample.phoenixQuat)
           if (!this.journeyQuatInitialized) {
             this.currentJourneyQuat.copy(_qJourneyTarget)
@@ -2507,10 +2715,11 @@ export class PhoenixEngine {
         const prevPtrY = this.lastFlightFrame?.smoothPointerY ?? 0
         const parallaxScale = this.viewportTier === 'desktop' ? 1.0 : 0.45
         const introCameraLock = this.inIntroZone && this.introProgress < 0.94
-        const camDrift = this.prefersReducedMotion ? 0 : introCameraLock ? 0.35 : this.inJourneyZone ? 0.45 : 1
+        const calmActive = this.prefersReducedMotion || this.universeCalmMode
+        const camDrift = calmActive ? 0 : introCameraLock ? 0.35 : this.inJourneyZone || this.universeMode ? 0.45 : 1
         this.camera.position.set(
-          c.cameraPos[0] + prevPtrX * (introCameraLock ? 0.05 : this.inJourneyZone ? 0.16 : 0.14) * parallaxScale + Math.sin(t * 0.28) * 0.08 * camDrift,
-          c.cameraPos[1] + prevPtrY * (introCameraLock ? 0.03 : this.inJourneyZone ? 0.10 : 0.08) * parallaxScale + Math.cos(t * 0.22) * 0.05 * camDrift,
+          c.cameraPos[0] + prevPtrX * (introCameraLock ? 0.05 : this.inJourneyZone || this.universeMode ? 0.14 : 0.14) * parallaxScale + Math.sin(t * 0.28) * 0.08 * camDrift,
+          c.cameraPos[1] + prevPtrY * (introCameraLock ? 0.03 : this.inJourneyZone || this.universeMode ? 0.08 : 0.08) * parallaxScale + Math.cos(t * 0.22) * 0.05 * camDrift,
           c.cameraPos[2] + Math.sin(t * 0.19) * 0.06 * camDrift
         )
         if (Math.abs(this.camera.fov - c.cameraFov) > 0.04) {
@@ -2557,7 +2766,10 @@ export class PhoenixEngine {
         const isRebirthSection =
           !this.inJourneyZone &&
           (this.activeSceneId === 'rebirth' ||
-            (this.inRebirthZone && this.activeSceneId === 'legacy'))
+            (this.inRebirthZone &&
+              (this.activeSceneId === 'chairman' ||
+                this.activeSceneId === 'legacy' ||
+                this.activeSceneId === 'excited')))
 
         const isReplayActive = this.assemblyReplayTimer >= 0
         const replayDuration = 4.2
@@ -2572,10 +2784,11 @@ export class PhoenixEngine {
         let heroPhoenixToFeather: FeatherToPhoenixTimelineSample | null = null
         if (isReplayActive) {
           rebirthFeatherToPhoenix = computeFeatherToPhoenixTimeline(replayNorm)
-        } else if (isRebirthSection) {
+        } else if (!this.universeMode && isRebirthSection) {
           rebirthFeatherToPhoenix = computeFeatherToPhoenixTimeline(this.rebirthProgress / 0.92)
         } else if (
           !this.inJourneyZone &&
+          !this.universeMode &&
           !(this.inIntroZone && this.introProgress < 0.995) &&
           (this.activeSceneId === 'hero' || this.activeSceneId === 'universe') &&
           this.heroExitProgress > 0.01 &&
@@ -2587,6 +2800,7 @@ export class PhoenixEngine {
         const activeMorphTimeline = rebirthFeatherToPhoenix ?? heroPhoenixToFeather
         const allowFeatherBridge =
           !this.inJourneyZone &&
+          !this.universeMode &&
           !isRebirthSection &&
           !isReplayActive &&
           !heroPhoenixToFeather &&
@@ -2596,28 +2810,35 @@ export class PhoenixEngine {
         if ((activeMorphTimeline || (allowFeatherBridge && this.featherProgress > 0.005)) && !this.goldenFeather) {
           this.ensureGoldenFeather()
         }
+        if (this.universeMode && this.goldenFeather) {
+          this.goldenFeather.group.visible = false
+        }
 
-        const featherSample = activeMorphTimeline
-          ? this.goldenFeather?.updateInFeatherToPhoenixMode(
-              t,
-              this.camera,
-              activeMorphTimeline,
-              heroPhoenixToFeather ? 0 : 3,
-              this.prefersReducedMotion
-            )
-          : this.goldenFeather?.update(
-              t,
-              this.camera,
-              allowFeatherBridge ? this.featherProgress : 0,
-              this.featherBridgeIndex,
-              this.prefersReducedMotion
-            )
+        const featherSample = this.universeMode
+          ? undefined
+          : activeMorphTimeline
+            ? this.goldenFeather?.updateInFeatherToPhoenixMode(
+                t,
+                this.camera,
+                activeMorphTimeline,
+                heroPhoenixToFeather ? 0 : 3,
+                this.prefersReducedMotion || this.universeCalmMode
+              )
+            : this.goldenFeather?.update(
+                t,
+                this.camera,
+                allowFeatherBridge ? this.featherProgress : 0,
+                this.featherBridgeIndex,
+                this.prefersReducedMotion || this.universeCalmMode
+              )
 
         // 1. Advance 3D Raycast-Driven Phoenix Flight Controller (restored original choreography)
         const journeySecondaryWeight =
-          this.inJourneyZone && this.currentJourneySample
-            ? this.currentJourneySample.cursorSecondaryWeight
-            : 0
+          this.universeMode && this.currentUniverseSample
+            ? this.currentUniverseSample.cursorSecondaryWeight
+            : this.inJourneyZone && this.currentJourneySample
+              ? this.currentJourneySample.cursorSecondaryWeight
+              : 0
         const flight = this.flightController.update(
           dt,
           t,
@@ -2666,10 +2887,27 @@ export class PhoenixEngine {
         const tunnelSpeedFac = sample ? sample.tunnelSpeedFactor : 1
         const tunnelExitFade = sample ? sample.tunnelExitFade : 0
         const tunnelExitStretch = sample ? sample.tunnelExitStretch : 0
-        const exitLightVeil = sample ? sample.exitLightVeil : 0
-        const heroEnvBlend = sample ? sample.heroEnvironmentBlend : 1.0
+        const exitLightVeil = this.universeMode
+          ? this.currentUniverseSample?.portalVeil ?? 0
+          : sample
+            ? sample.exitLightVeil
+            : 0
+        const heroEnvBlend = this.universeMode
+          ? 0.42 + (this.currentUniverseSample?.envWeights.closing ?? 0) * 0.58
+          : sample
+            ? sample.heroEnvironmentBlend
+            : 1.0
 
-        if (this.realms && sample) {
+        if (this.universeMode && this.universeWorld && this.currentUniverseSample) {
+          this.universeWorld.update(
+            t,
+            this.currentUniverseSample.envWeights,
+            this.currentUniverseSample.speedNorm,
+            this.camera,
+            this.universeCalmMode || this.prefersReducedMotion,
+            this.universeProgress
+          )
+        } else if (this.realms && sample) {
           const realmLight = this.realms.update(
             t,
             sample.realmWeights,
@@ -2701,16 +2939,20 @@ export class PhoenixEngine {
           1.0 - Math.exp(-dt * 4.5)
         )
         if (this.shaftRimLight) {
-          this.shaftRimLight.intensity = Math.min(
-            1.75,
-            this.smoothShaftLight * 1.22 + finalLightProg * tunnelExitFade * 0.62
-          )
+          this.shaftRimLight.intensity = this.secondaryLightsEnabled
+            ? Math.min(
+                1.75,
+                this.smoothShaftLight * 1.22 + finalLightProg * tunnelExitFade * 0.62
+              )
+            : 0
         }
         if (this.hemiLight) {
           this.hemiLight.color.lerpColors(_tunnelHemiColor, _heroHemiColor, heroEnvBlend)
         }
-        // Controlled exposure swell during Phase 4 atmospheric transition — NEVER clips Phoenix to flat white!
-        this.renderer.toneMappingExposure = 1.08 + exitLightVeil * 0.14
+        // Controlled exposure swell during Phase 4 atmospheric transition — NEVER clips Phoenix or environments!
+        this.renderer.toneMappingExposure = this.universeMode
+          ? 1.04 + exitLightVeil * 0.08
+          : 1.08 + exitLightVeil * 0.14
 
         // 2. Advance Interactive Cosmic Nebula Fluid Distortion (cursor wake + independent Phoenix flight wake)
         const effectiveFlightSpeed = this.inJourneyZone
@@ -2726,11 +2968,31 @@ export class PhoenixEngine {
 
         // Project live soaring Phoenix into NDC so cosmic nebula scatters dynamic fire light around its path
         _projPos.copy(_phoenixWorldPos).project(this.camera)
+        const universeReveal = this.universeMode
+          ? THREE.MathUtils.smoothstep(this.universeProgress, 0.03, 0.085)
+          : 1.0
+        if (this.skyMesh && !this.ashesIntroActive) {
+          this.skyMesh.visible = universeReveal > 0.01
+        }
+        if (this.universeMode && !this.ashesIntroActive) {
+          if (!this.lastClearBlack) {
+            this.renderer.setClearColor(0x000000, 1)
+            this.lastClearBlack = true
+          }
+          const wantBlackBg = universeReveal <= 0.01
+          if (wantBlackBg && this.scene.background !== this.blackBackground) {
+            this.scene.background = this.blackBackground
+          } else if (!wantBlackBg && this.scene.background !== null) {
+            this.scene.background = null
+          }
+        } else if (this.lastClearBlack) {
+          this.lastClearBlack = false
+        }
         this.skyMat.uniforms.uPhoenixScreenPos.value.set(_projPos.x, _projPos.y)
         this.skyMat.uniforms.uTime.value = t
         this.skyMat.uniforms.uMouse.value.set(flight.smoothPointerX, flight.smoothPointerY)
         this.skyMat.uniforms.uScroll.value = this.inJourneyZone ? this.journeyProgress : this.scrollProgress
-        this.skyMat.uniforms.uUniverseBrightness.value = c.universeBrightness
+        this.skyMat.uniforms.uUniverseBrightness.value = c.universeBrightness * universeReveal
         this.skyMat.uniforms.uSolarIntensity.value = c.solarIntensity
         this.skyMat.uniforms.uPlanetOffsetY.value = c.planetOffsetY
         const tunnelHorizonFade =
@@ -2762,35 +3024,49 @@ export class PhoenixEngine {
           this.inJourneyZone && sample ? sample.realmWeights.spatialPassage * tunnelExitFade : 0.0
 
         // Combine spline flight velocity (during scroll journey) + cursor flight velocity (in Hero)
-        if (this.inJourneyZone) {
+        if (this.inJourneyZone || this.universeMode) {
           _combinedFireVel.copy(_phoenixWorldVel).multiplyScalar(0.32).addScaledVector(flight.velocity, 0.4)
         } else {
           _combinedFireVel.copy(flight.velocity)
         }
 
+        if (this.universeMode && this.cosmicPointsGroup) {
+          this.cosmicPointsGroup.position.set(
+            _phoenixWorldPos.x,
+            _phoenixWorldPos.y,
+            _phoenixWorldPos.z - 0.5
+          )
+          this._universeLocalCursor.copy(cosmic.cursorWorld).sub(this.cosmicPointsGroup.position)
+          this._universeLocalPhoenix.copy(_phoenixWorldPos).sub(this.cosmicPointsGroup.position)
+        } else {
+          this.cosmicPointsGroup?.position.set(0, 0, 0)
+          this._universeLocalCursor.copy(cosmic.cursorWorld)
+          this._universeLocalPhoenix.copy(_phoenixWorldPos)
+        }
+
         // Update reactive cosmic particle layers (Stars, 3D Cosmic Dust & Swirl Energy Particles)
         this.starMat.uniforms.uTime.value = t
-        this.starMat.uniforms.uScroll.value = this.scrollProgress
+        this.starMat.uniforms.uScroll.value = this.universeMode ? this.universeProgress : this.scrollProgress
         this.starMat.uniforms.uBrightness.value = c.universeBrightness
-        this.starMat.uniforms.uCursorWorld.value.copy(cosmic.cursorWorld)
+        this.starMat.uniforms.uCursorWorld.value.copy(this._universeLocalCursor)
         this.starMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
         this.starMat.uniforms.uCursorEnergy.value = cosmic.energy
 
         this.dustMat.uniforms.uTime.value = t
-        this.dustMat.uniforms.uScroll.value = this.scrollProgress
+        this.dustMat.uniforms.uScroll.value = this.universeMode ? this.universeProgress : this.scrollProgress
         this.dustMat.uniforms.uBrightness.value = c.universeBrightness
-        this.dustMat.uniforms.uCursorWorld.value.copy(cosmic.cursorWorld)
+        this.dustMat.uniforms.uCursorWorld.value.copy(this._universeLocalCursor)
         this.dustMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
         this.dustMat.uniforms.uCursorEnergy.value = cosmic.energy
-        this.dustMat.uniforms.uPhoenixWorld.value.copy(_phoenixWorldPos)
+        this.dustMat.uniforms.uPhoenixWorld.value.copy(this._universeLocalPhoenix)
         this.dustMat.uniforms.uPhoenixVel.value.copy(_combinedFireVel)
 
         this.reactiveMat.uniforms.uTime.value = t
         this.reactiveMat.uniforms.uBrightness.value = c.universeBrightness
-        this.reactiveMat.uniforms.uCursorWorld.value.copy(cosmic.cursorWorld)
+        this.reactiveMat.uniforms.uCursorWorld.value.copy(this._universeLocalCursor)
         this.reactiveMat.uniforms.uCursorVel.value.copy(cosmic.cursorWorldVel)
         this.reactiveMat.uniforms.uCursorEnergy.value = cosmic.energy
-        this.reactiveMat.uniforms.uPhoenixWorld.value.copy(_phoenixWorldPos)
+        this.reactiveMat.uniforms.uPhoenixWorld.value.copy(this._universeLocalPhoenix)
         this.reactiveMat.uniforms.uPhoenixVel.value.copy(_combinedFireVel)
 
         this.emberMat.uniforms.uTime.value = t
@@ -2909,6 +3185,34 @@ export class PhoenixEngine {
             } else if (p < 0.22 && this.introAwakenBurstFired) {
               this.introAwakenBurstFired = false
             }
+          } else if (this.universeMode) {
+            // Purely scroll-driven particle-to-Phoenix formation [0.00 -> 0.085],
+            // 100% reversible when scrolling back to 0.
+            const formProgress = THREE.MathUtils.clamp(this.universeProgress / 0.085, 0, 1)
+
+            featherMode = 0.0
+            if (formProgress < 0.995) {
+              const formation = evaluateHomepageParticleFormation(formProgress)
+              assemblyProgress = formation.assemblyProgress
+              assemblyHandoff = formation.assemblyHandoff
+              assemblyVisibility = formation.assemblyVisibility
+              effectiveDissolve = formation.effectiveDissolve
+              dissolveMode = formation.dissolveMode
+              awakenGlow = formation.awakenGlow
+              if (formProgress >= 0.56 && !this.universeOpeningBurstFired) {
+                this.universeOpeningBurstFired = true
+                this.fireEffects?.triggerTakeoffBurst(0.92)
+              } else if (formProgress < 0.35 && this.universeOpeningBurstFired) {
+                this.universeOpeningBurstFired = false
+              }
+            } else {
+              assemblyProgress = 1.0
+              assemblyVisibility = 0.0
+              assemblyHandoff = 1.0
+              effectiveDissolve = 0.0
+              dissolveMode = 0.0
+              awakenGlow = 1.0
+            }
           } else if (this.inIntroZone && this.introProgress < 0.995) {
             const p = this.introProgress
             featherMode = 0.0
@@ -3013,9 +3317,11 @@ export class PhoenixEngine {
 
           if (this.fireEffects) {
             const journeyThrustBoost =
-              this.inJourneyZone && this.currentJourneySample
-                ? this.currentJourneySample.speedNorm * 0.55
-                : 0
+              this.universeMode && this.currentUniverseSample
+                ? this.currentUniverseSample.speedNorm * 0.6
+                : this.inJourneyZone && this.currentJourneySample
+                  ? this.currentJourneySample.speedNorm * 0.55
+                  : 0
             const fireState = this.fireEffects.update(
               dt,
               t,
@@ -3042,8 +3348,9 @@ export class PhoenixEngine {
                 : 0.15 + portalIntensity * 0.75
 
             if (this.warmFillLight) {
-              this.warmFillLight.intensity =
-                1.05 + fireState.fireIntensity * 0.6 + fireState.takeoffBurst * 0.85 + entryEnergy * 1.15
+              this.warmFillLight.intensity = this.secondaryLightsEnabled
+                ? 1.05 + fireState.fireIntensity * 0.6 + fireState.takeoffBurst * 0.85 + entryEnergy * 1.15
+                : 0
             }
             if (this.coreFireLight) {
               if (this.gltfBones?.chest) {
@@ -3075,9 +3382,10 @@ export class PhoenixEngine {
               af.isVisible = meshVisible || particlesVisible || portalIntensity > 0.05
               af.introProgress = this.introProgress
               af.inIntroZone = this.inIntroZone
-              af.journeyProgress = this.journeyProgress
-              af.inJourneyZone = this.inJourneyZone
-              af.speedNorm = sample?.speedNorm ?? 0.35
+              af.journeyProgress = this.universeMode ? this.universeProgress : this.journeyProgress
+              af.inJourneyZone = this.universeMode || this.inJourneyZone
+              af.speedNorm =
+                (this.universeMode ? this.currentUniverseSample?.speedNorm : sample?.speedNorm) ?? 0.35
               af.tunnelSpeedFactor = sample?.tunnelSpeedFactor ?? 1.0
               af.cameraRoll = this.currentCameraRoll
               af.finalLightProgress = sample?.finalLightProgress ?? 0
@@ -3166,6 +3474,7 @@ export class PhoenixEngine {
         console.warn('[PhoenixEngine] Frame recovery:', err)
       }
 
+      if (this.isDisposed || this.isContextLost) return
       if (this.isSoftwareGl) {
         this.afterDraw(tick)
       } else {
@@ -3225,6 +3534,8 @@ export class PhoenixEngine {
     this.particleAssembly?.dispose()
     this.portalTunnel?.dispose()
     this.realms?.dispose()
+    this.universeWorld?.dispose()
+    this.universeWorld = null
     this.emberRelics?.dispose()
     this.goldenFeather?.dispose()
     this.anatomyHandle?.dispose()

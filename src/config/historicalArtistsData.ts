@@ -1,3 +1,12 @@
+export interface PortraitTreatment {
+  exposure: number
+  contrast: number
+  saturate: number
+  focusX: number
+  focusY: number
+  zoom: number
+}
+
 export interface HistoricalArtist {
   id: string
   name: string
@@ -8,6 +17,7 @@ export interface HistoricalArtist {
   hasLocalPhoto: boolean
   monogram: string
   note: string
+  portraitTreatment?: PortraitTreatment
   imageProvenance?: {
     source: string
     sourceUrl?: string
@@ -32,6 +42,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'VD',
     note: 'Historical guest appearance at Moksha 2012.',
+    portraitTreatment: { exposure: 0.9, contrast: 1.06, saturate: 0.96, focusX: 48, focusY: 14, zoom: 1.06 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -48,6 +59,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'MT',
     note: 'Historical guest appearance at Moksha 2016.',
+    portraitTreatment: { exposure: 0.72, contrast: 1.12, saturate: 0.9, focusX: 49, focusY: 10, zoom: 1.42 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -64,6 +76,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'SM',
     note: 'Historical guest appearance at Moksha 2017.',
+    portraitTreatment: { exposure: 0.94, contrast: 1.04, saturate: 0.98, focusX: 50, focusY: 18, zoom: 1.0 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -80,6 +93,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'JN',
     note: 'Historical guest appearance at Moksha 2018.',
+    portraitTreatment: { exposure: 0.84, contrast: 1.08, saturate: 0.92, focusX: 44, focusY: 12, zoom: 1.08 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -96,6 +110,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'NS',
     note: 'Historical guest appearance at Moksha 2018.',
+    portraitTreatment: { exposure: 0.92, contrast: 1.06, saturate: 0.96, focusX: 46, focusY: 12, zoom: 1.12 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -112,6 +127,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'ND',
     note: 'Historical guest appearance at Moksha 2019.',
+    portraitTreatment: { exposure: 0.88, contrast: 1.06, saturate: 0.96, focusX: 52, focusY: 20, zoom: 1.0 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -128,6 +144,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'MV',
     note: 'Historical guest appearance at Moksha 2025.',
+    portraitTreatment: { exposure: 0.96, contrast: 1.04, saturate: 0.98, focusX: 50, focusY: 18, zoom: 1.0 },
     imageProvenance: {
       source: 'Organiser / user-supplied press portrait',
       licenseStatus: 'Preview editorial asset — confirm permission before commercial launch',
@@ -155,6 +172,7 @@ export const HISTORICAL_ARTISTS: HistoricalArtist[] = [
     hasLocalPhoto: true,
     monogram: 'YR',
     note: 'Historical guest appearance at Moksha 2025.',
+    portraitTreatment: { exposure: 0.82, contrast: 0.96, saturate: 1.0, focusX: 58, focusY: 14, zoom: 1.08 },
     imageProvenance: {
       source: 'Represent Management official artist roster',
       sourceUrl: 'https://representmgmt.in/assets/yashraj.webp',

@@ -60,8 +60,12 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
       return
     }
 
+    const resolvedCustomFields: Record<string, string> = { ...customValues }
     for (const field of comp.customFields) {
-      if (field.required && field.type !== 'file' && !customValues[field.id]?.trim()) {
+      if (field.type === 'select' && field.options?.length && !resolvedCustomFields[field.id]) {
+        resolvedCustomFields[field.id] = field.options[0]
+      }
+      if (field.required && field.type !== 'file' && !resolvedCustomFields[field.id]?.trim()) {
         setFeedback({ type: 'error', text: `Please provide: ${field.label}.` })
         return
       }
@@ -77,7 +81,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
       city: city.trim(),
       participantType,
       consentAccepted,
-      customFields: customValues,
+      customFields: resolvedCustomFields,
       website: honeypot,
     })
     setSubmitting(false)
@@ -219,7 +223,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
         {/* 13. Category-Specific Registration Form */}
         <section
           id="competition-register-form"
-          className="editorial-surface rounded-sm p-6 sm:p-9 space-y-6"
+          className="editorial-surface rounded-sm p-6 sm:p-9 space-y-6 scroll-mt-20"
         >
           <div className="space-y-2">
             <p className="type-meta text-[#FFC15A]">COMPETITION REGISTRATION</p>
@@ -295,7 +299,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                   onChange={(e) =>
                     setParticipantType(e.target.value as 'nit-agartala' | 'external-student')
                   }
-                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 >
                   <option value="external-student">External College / Visitor</option>
                   <option value="nit-agartala">NIT Agartala Student</option>
@@ -342,7 +346,7 @@ export function CompetitionDetailPage({ slug }: { slug: CompetitionSlug }) {
                       required={field.required}
                       value={customValues[field.id] ?? field.options[0]}
                       onChange={(e) => handleFieldChange(field.id, e.target.value)}
-                      className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                      className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                     >
                       {field.options.map((opt) => (
                         <option key={opt} value={opt}>

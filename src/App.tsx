@@ -1,7 +1,6 @@
 import {
   Component,
   lazy,
-  startTransition,
   Suspense,
   type ReactNode,
   useCallback,
@@ -10,27 +9,22 @@ import {
   useState,
 } from 'react'
 import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import { Navbar } from './components/Navbar'
 import { RisesFromAshesIntro } from './components/RisesFromAshesIntro'
-import { CinematicPhoenixIntro } from './components/CinematicPhoenixIntro'
 import {
   isRisesFromAshesCapable,
   isTouchPrimaryDevice,
 } from './engine/risesFromAshes/checkEligibility'
-import { HeroSection } from './components/HeroSection'
-import { ScaleSection } from './components/ScaleSection'
-import { MerchandiseSection } from './components/MerchandiseSection'
-import { MainEventsSection } from './components/MainEventsSection'
-import { CompetitionsSection } from './components/CompetitionsSection'
-import { HistoricalArtistsSection } from './components/HistoricalArtistsSection'
-import { GallerySection } from './components/GallerySection'
 import {
-  PhoenixRebirthSection,
-  type PhoenixRebirthHandle,
-} from './components/PhoenixRebirthSection'
-import { FinalRegistrationCtaSection } from './components/FinalRegistrationCtaSection'
+  FlightUniverseStage,
+  type FlightUniverseStageHandle,
+} from './components/FlightUniverseStage'
+import { PostFlightLandingPage } from './components/PostFlightLandingPage'
+import {
+  UNIVERSE_STATIONS,
+  type UniverseStationId,
+} from './engine/FlightUniverseTimeline'
 import { FooterSection } from './components/FooterSection'
 import { RegistrationModal } from './components/RegistrationModal'
 import { MobileRegisterBar } from './components/MobileRegisterBar'
@@ -39,7 +33,6 @@ import { MokshaGuide } from './components/MokshaGuide'
 import { useMyPlan } from './config/myPlan'
 import { AudioControl } from './components/AudioControl'
 import { CinematicLoader } from './components/CinematicLoader'
-import { SectionDivider } from './components/ui/SectionPrimitives'
 import { MokshaButton } from './components/ui/MokshaButton'
 import { soundEngine } from './engine/SoundEngine'
 import { DEFAULT_PHOENIX_CONFIG, loadPhoenixAssetConfig } from './config/phoenixConfig'
@@ -50,26 +43,18 @@ import {
 } from './config/festivalData'
 import type { CompetitionSlug } from './config/competitionsData'
 import type { PhoenixEngine } from './engine/PhoenixEngine'
-import type { EngineLoadState, PhoenixAssetConfig, SceneId } from './engine/types'
+import type { EngineLoadState, PhoenixAssetConfig } from './engine/types'
 import {
-  computeRebirthScrollConfig,
-  createScrollTriggerSnapConfig,
   markProgrammaticScroll,
   resolveScrollDeviceTier,
 } from './config/scrollCalibration'
 import { setLenis } from './utils/smoothScroll'
 import { useRouter } from './router/RouterContext'
 
-gsap.registerPlugin(ScrollTrigger)
-ScrollTrigger.config({ ignoreMobileResize: true })
-
-// Three.js and the WebGL engine stay off the critical path: the editorial shell
-// paints first, then the cosmos stage streams in behind the CinematicLoader.
 const CosmosStage = lazy(() =>
   import('./components/CosmosStage').then((module) => ({ default: module.CosmosStage }))
 )
 
-// Lazy-loaded secondary pages keep the initial homepage bundle lean.
 const MerchandiseDirectoryPage = lazy(() =>
   import('./pages/MerchandisePage').then((m) => ({ default: m.MerchandiseDirectoryPage }))
 )
@@ -95,14 +80,40 @@ const RegisterSuccessPage = lazy(() =>
   import('./pages/RegisterPage').then((m) => ({ default: m.RegisterSuccessPage }))
 )
 
+const LEGACY_SECTION_TO_STATION: Record<string, UniverseStationId> = {
+  home: 'home',
+  hero: 'home',
+  about: 'about',
+  scale: 'about',
+  events: 'events',
+  merchandise: 'events',
+  competitions: 'events',
+  artists: 'artists',
+  legacy: 'legacy',
+  gallery: 'gallery',
+  visit: 'visit',
+  rebirth: 'closing',
+  'register-cta': 'closing',
+  footer: 'closing',
+  closing: 'closing',
+}
+
+function resolveStationId(id: string): UniverseStationId {
+  return LEGACY_SECTION_TO_STATION[id] ?? 'home'
+}
+
 class StageErrorBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; onFallback?: () => void },
   { hasError: boolean }
 > {
   state = { hasError: false }
 
   static getDerivedStateFromError() {
     return { hasError: true }
+  }
+
+  componentDidCatch() {
+    this.props.onFallback?.()
   }
 
   render() {
@@ -128,8 +139,8 @@ export function App() {
 
   const [assetConfig, setAssetConfig] = useState<PhoenixAssetConfig>(DEFAULT_PHOENIX_CONFIG)
   const [festival, setFestival] = useState<FestivalConfigData>(DEFAULT_FESTIVAL_DATA)
-  const [activeScene, setActiveScene] = useState<SceneId>('hero')
-  const [activeSection, setActiveSection] = useState<string>('hero')
+  const [activeStation, setActiveStation] = useState<UniverseStationId>('home')
+  const [pureIntro, setPureIntro] = useState(true)
   const [reloadNonce, setReloadNonce] = useState(0)
   const [fontsReady, setFontsReady] = useState(
     () => typeof document === 'undefined' || !document.fonts?.ready
@@ -147,15 +158,18 @@ export function App() {
     return null
   })
   const [simulatedLoadState, setSimulatedLoadState] = useState<EngineLoadState | null>(null)
-  // Skip blocking loader when landing directly on a nested route so deep links open immediately.
   const [loaderDismissed, setLoaderDismissed] = useState(
     () => autostartMode || (typeof window !== 'undefined' && window.location.pathname !== '/')
   )
   const [ashesIntroActive, setAshesIntroActive] = useState(false)
-  const [introZoneActive, setIntroZoneActive] = useState(false)
   const [portalRevealPhase, setPortalRevealPhase] = useState<'idle' | 'peak' | 'fading'>('idle')
   const [ashesCapable] = useState<boolean>(() => isRisesFromAshesCapable())
   const [touchIntroDevice] = useState<boolean>(() => isTouchPrimaryDevice())
+  const [useStaticFallback, setUseStaticFallback] = useState(false)
+  const [calmMode, setCalmMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  })
   const [engineLoadState, setEngineLoadState] = useState<EngineLoadState>({
     progress: 4,
     stage: 'Awakening the cosmos',
@@ -166,15 +180,16 @@ export function App() {
 
   const engineRef = useRef<PhoenixEngine | null>(null)
   const lenisRef = useRef<Lenis | null>(null)
-  const navChromeRef = useRef<HTMLDivElement | null>(null)
-  const rebirthRef = useRef<PhoenixRebirthHandle | null>(null)
+  const runwayRef = useRef<HTMLDivElement | null>(null)
+  const universeStageRef = useRef<FlightUniverseStageHandle | null>(null)
+  const [inLandingPage, setInLandingPage] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
-  const overlayStateRef = useRef({ nav: false, modal: false })
+  const overlayStateRef = useRef({ nav: false, modal: false, lightbox: false })
   const questReturnScrollRef = useRef(0)
   const questActiveRef = useRef(false)
   const questHistoryPushedRef = useRef(false)
-  const introZoneRef = useRef(false)
+  const sectionEnterTimerRef = useRef<number | null>(null)
   const myPlan = useMyPlan()
 
   useEffect(() => {
@@ -200,11 +215,26 @@ export function App() {
   }, [])
 
   useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    if (isHome && !ashesIntroActive) {
+      document.documentElement.classList.add('universe-flight-active')
+    } else {
+      document.documentElement.classList.remove('universe-flight-active')
+    }
+    return () => {
+      document.documentElement.classList.remove('universe-flight-active')
+    }
+  }, [isHome, ashesIntroActive])
+
+  useEffect(() => {
     if (ashesIntroActive) {
       lenisRef.current?.stop()
       document.body.style.overflow = 'hidden'
     } else {
-      const overlayLocked = overlayStateRef.current.nav || overlayStateRef.current.modal
+      const overlayLocked =
+        overlayStateRef.current.nav ||
+        overlayStateRef.current.modal ||
+        overlayStateRef.current.lightbox
       if (!overlayLocked) {
         document.body.style.overflow = ''
         lenisRef.current?.start()
@@ -231,11 +261,6 @@ export function App() {
 
   const handleDismissLoader = useCallback(() => {
     setLoaderDismissed(true)
-  }, [])
-
-  const handleReplayAssembly = useCallback(() => {
-    engineRef.current?.triggerParticleAssemblyReplay()
-    soundEngine.playIgnitionSurge(0.85, true)
   }, [])
 
   useEffect(() => {
@@ -325,17 +350,23 @@ export function App() {
     soundEngine.syncLoadingProgress(combinedLoadState.progress / 100, !combinedLoadState.ready)
   }, [combinedLoadState.progress, combinedLoadState.ready])
 
-  const syncScrollLock = useCallback((source: 'nav' | 'modal', open: boolean) => {
-    overlayStateRef.current[source] = open
-    const locked = overlayStateRef.current.nav || overlayStateRef.current.modal
-    if (locked) {
-      lenisRef.current?.stop()
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-      lenisRef.current?.start()
-    }
-  }, [])
+  const syncScrollLock = useCallback(
+    (source: 'nav' | 'modal' | 'lightbox', open: boolean) => {
+      overlayStateRef.current[source] = open
+      const locked =
+        overlayStateRef.current.nav ||
+        overlayStateRef.current.modal ||
+        overlayStateRef.current.lightbox
+      if (locked) {
+        lenisRef.current?.stop()
+        document.body.style.overflow = 'hidden'
+      } else {
+        document.body.style.overflow = ''
+        lenisRef.current?.start()
+      }
+    },
+    []
+  )
 
   const handleNavMenuChange = useCallback(
     (open: boolean) => syncScrollLock('nav', open),
@@ -344,6 +375,11 @@ export function App() {
 
   const handleModalChange = useCallback(
     (open: boolean) => syncScrollLock('modal', open),
+    [syncScrollLock]
+  )
+
+  const handleLightboxChange = useCallback(
+    (open: boolean) => syncScrollLock('lightbox', open),
     [syncScrollLock]
   )
 
@@ -360,56 +396,56 @@ export function App() {
     questActiveRef.current = ashesIntroActive
   }, [ashesIntroActive])
 
-  // Hero entrance choreography
-  useEffect(() => {
-    if (!isHome || ashesIntroActive || !combinedLoadState.ready) return undefined
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReducedMotion) return undefined
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.hero-stagger',
-        { y: 16, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.78,
-          stagger: 0.08,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        }
-      )
-    })
-    return () => ctx.revert()
-  }, [isHome, ashesIntroActive, combinedLoadState.ready])
-
-  // Lenis + ScrollTrigger setup for homepage
+  // Continuous Scroll-to-Flight Universe Driver on Home ('/')
   useEffect(() => {
     if (!isHome) {
+      engineRef.current?.setUniverseMode(false, calmMode)
       engineRef.current?.setScene('footer')
       return undefined
     }
 
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    engineRef.current?.setUniverseMode(true, calmMode)
+
+    const prefersReducedMotion =
+      calmMode || window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const deviceTier = resolveScrollDeviceTier(window.innerWidth)
 
     const lenis = new Lenis({
-      duration: prefersReducedMotion ? 0 : deviceTier === 'desktop' ? 1.04 : 0.86,
+      duration: prefersReducedMotion ? 0 : deviceTier === 'desktop' ? 1.08 : 0.9,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: !prefersReducedMotion && deviceTier !== 'mobile',
-      wheelMultiplier: deviceTier === 'desktop' ? 0.92 : 0.96,
+      wheelMultiplier: deviceTier === 'desktop' ? 0.9 : 0.96,
       syncTouch: false,
       touchMultiplier: 1.0,
     })
     lenisRef.current = lenis
     setLenis(lenis)
 
-    lenis.on('scroll', ScrollTrigger.update)
+    let cachedFlightSpan = runwayRef.current
+      ? Math.max(1, runwayRef.current.offsetHeight - window.innerHeight)
+      : Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+    let lastSyncedY = -1
 
-    const handleScrollTriggerRefresh = () => {
-      lenis.resize()
+    const updateFlightSpan = () => {
+      cachedFlightSpan = runwayRef.current
+        ? Math.max(1, runwayRef.current.offsetHeight - window.innerHeight)
+        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
     }
-    ScrollTrigger.addEventListener('refresh', handleScrollTriggerRefresh)
+
+    const syncUniverseFlight = () => {
+      if (questActiveRef.current) return
+      const y = window.scrollY
+      if (y === lastSyncedY) return
+      lastSyncedY = y
+      const p = Math.max(0, Math.min(1, y / cachedFlightSpan))
+      setPureIntro(p < 0.03)
+      setInLandingPage(y > cachedFlightSpan + window.innerHeight * 0.2)
+      engineRef.current?.setUniverseProgress(p)
+      universeStageRef.current?.syncProgress(p)
+    }
+
+    lenis.on('scroll', syncUniverseFlight)
+    window.addEventListener('scroll', syncUniverseFlight, { passive: true })
 
     const rafTick = (time: number) => {
       lenis.raf(time * 1000)
@@ -417,305 +453,116 @@ export function App() {
     gsap.ticker.add(rafTick)
     gsap.ticker.lagSmoothing(0)
 
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: document.body,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: true,
-        onUpdate: (self) => {
-          engineRef.current?.setScrollState({ globalProgress: self.progress })
-        },
-      })
-
-      // Bidirectional Phoenix -> Golden Feather particle transition across Hero exit & Bridge 0
-      ScrollTrigger.create({
-        id: 'hero-to-feather',
-        trigger: '#hero',
-        endTrigger: '#feather-bridge-0',
-        start: 'top top',
-        end: 'bottom 25%',
-        scrub: true,
-        invalidateOnRefresh: true,
-        onEnter: (self) => {
-          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
-        },
-        onLeave: () => {
-          engineRef.current?.setScrollState({ heroExitProgress: 1 })
-        },
-        onEnterBack: (self) => {
-          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
-        },
-        onLeaveBack: () => {
-          engineRef.current?.setScrollState({ heroExitProgress: 0 })
-        },
-        onUpdate: (self) => {
-          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
-        },
-        onRefresh: (self) => {
-          engineRef.current?.setScrollState({ heroExitProgress: self.progress })
-        },
-      })
-
-      const sections = gsap.utils.toArray<HTMLElement>('[data-scene]')
-      sections.forEach((el, idx) => {
-        const sceneName = el.dataset.scene as SceneId | undefined
-        if (!sceneName) return
-        const activate = () => {
-          engineRef.current?.setScene(sceneName)
-          startTransition(() => {
-            setActiveScene((prev) => (prev === sceneName ? prev : sceneName))
-            if (el.id) setActiveSection(el.id)
-          })
-        }
-        ScrollTrigger.create({
-          trigger: el,
-          start: 'top 56%',
-          end: 'bottom 44%',
-          onEnter: activate,
-          onEnterBack: activate,
-          onLeaveBack: () => {
-            if (idx > 0) {
-              const prevEl = sections[idx - 1]
-              const prevScene = prevEl?.dataset.scene as SceneId | undefined
-              if (prevScene) {
-                engineRef.current?.setScene(prevScene)
-                startTransition(() => {
-                  setActiveScene((prev) => (prev === prevScene ? prev : prevScene))
-                  if (prevEl.id) setActiveSection(prevEl.id)
-                })
-              }
-            }
-          },
-        })
-      })
-
-      // Climax Sequence: The Phoenix Returns (bidirectional Feather <-> Phoenix)
-      const rebirthInitialCfg = computeRebirthScrollConfig(window.innerWidth)
-      ScrollTrigger.create({
-        id: 'phoenix-rebirth-climax',
-        trigger: '#rebirth',
-        start: 'top 74%',
-        end: 'bottom 48%',
-        scrub: prefersReducedMotion ? true : rebirthInitialCfg.scrub,
-        invalidateOnRefresh: true,
-        snap: prefersReducedMotion
-          ? undefined
-          : createScrollTriggerSnapConfig(
-              () => computeRebirthScrollConfig(window.innerWidth).snapPoints,
-              rebirthInitialCfg.snap
-            ),
-        onEnter: () => {
-          engineRef.current?.setScrollState({ inRebirthZone: true })
-        },
-        onLeave: () => {
-          engineRef.current?.setScrollState({ rebirthProgress: 1, inRebirthZone: false })
-          rebirthRef.current?.setProgress(1)
-        },
-        onEnterBack: (self) => {
-          engineRef.current?.setScrollState({
-            rebirthProgress: self.progress,
-            inRebirthZone: true,
-          })
-          rebirthRef.current?.setProgress(self.progress)
-        },
-        onLeaveBack: () => {
-          engineRef.current?.setScrollState({ rebirthProgress: 0, inRebirthZone: false })
-          rebirthRef.current?.setProgress(0)
-        },
-        onUpdate: (self) => {
-          engineRef.current?.setScrollState({
-            rebirthProgress: self.progress,
-            inRebirthZone: self.isActive,
-          })
-          rebirthRef.current?.setProgress(self.progress)
-        },
-        onRefresh: (self) => {
-          engineRef.current?.setScrollState({
-            rebirthProgress: self.progress,
-            inRebirthZone: self.isActive,
-          })
-          rebirthRef.current?.setProgress(self.progress)
-        },
-      })
-
-      // Secondary Golden Feather chapter bridge (between Events and Competitions)
-      const featherBridges = gsap.utils.toArray<HTMLElement>('[data-feather-bridge]')
-      featherBridges.forEach((bridgeEl) => {
-        const bridgeIdx = Number(bridgeEl.dataset.featherBridge || '0')
-        if (bridgeIdx === 0) return
-        const syncBridge = (p: number) => {
-          bridgeEl.dataset.featherProgress = p.toFixed(3)
-          const phase =
-            p <= 0.005 || p >= 0.995
-              ? 'idle'
-              : p < 0.22
-                ? 'arrival'
-                : p < 0.46
-                  ? 'rotation'
-                  : p < 0.64
-                    ? 'passage'
-                    : p < 0.88
-                      ? 'disintegration'
-                      : 'reveal'
-          if (bridgeEl.dataset.featherPhase !== phase) {
-            bridgeEl.dataset.featherPhase = phase
-          }
-          engineRef.current?.setScrollState({
-            featherProgress: p,
-            featherBridgeIndex: bridgeIdx,
-          })
-        }
-        ScrollTrigger.create({
-          trigger: bridgeEl,
-          start: 'top 74%',
-          end: 'bottom 26%',
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => syncBridge(self.isActive ? self.progress : 0),
-          onLeave: () => syncBridge(0),
-          onLeaveBack: () => syncBridge(0),
-          onRefresh: (self) => syncBridge(self.isActive ? self.progress : 0),
-        })
-      })
-    })
+    syncUniverseFlight()
 
     let resizeTimer = 0
-    let lastWidth = window.innerWidth
-    const scheduleRefresh = () => {
-      const nextWidth = window.innerWidth
-      if (Math.abs(nextWidth - lastWidth) < 2) return
-      lastWidth = nextWidth
+    const onResize = () => {
       window.clearTimeout(resizeTimer)
       resizeTimer = window.setTimeout(() => {
-        ScrollTrigger.sort()
-        ScrollTrigger.refresh()
+        updateFlightSpan()
+        lastSyncedY = -1
         lenis.resize()
-      }, 180)
+        syncUniverseFlight()
+      }, 150)
     }
-    const scheduleOrientationRefresh = () => {
-      lastWidth = window.innerWidth
-      window.clearTimeout(resizeTimer)
-      resizeTimer = window.setTimeout(() => {
-        ScrollTrigger.sort()
-        ScrollTrigger.refresh()
-        lenis.resize()
-      }, 240)
-    }
-    window.addEventListener('resize', scheduleRefresh, { passive: true })
-    window.addEventListener('orientationchange', scheduleOrientationRefresh, { passive: true })
+    window.addEventListener('resize', onResize, { passive: true })
+    window.addEventListener('orientationchange', onResize, { passive: true })
 
     return () => {
       window.clearTimeout(resizeTimer)
-      window.removeEventListener('resize', scheduleRefresh)
-      window.removeEventListener('orientationchange', scheduleOrientationRefresh)
-      ScrollTrigger.removeEventListener('refresh', handleScrollTriggerRefresh)
-      ctx.revert()
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('orientationchange', onResize)
+      window.removeEventListener('scroll', syncUniverseFlight)
       gsap.ticker.remove(rafTick)
       lenis.destroy()
       lenisRef.current = null
       setLenis(null)
       document.body.style.overflow = ''
     }
-  }, [isHome])
+  }, [isHome, calmMode])
 
-  useEffect(() => {
-    if (!fontsReady || !isHome) return undefined
-    const id = window.requestAnimationFrame(() => {
-      ScrollTrigger.sort()
-      ScrollTrigger.refresh()
-      lenisRef.current?.resize()
-    })
-    return () => window.cancelAnimationFrame(id)
-  }, [fontsReady, isHome])
-
-  useEffect(() => {
-    if (!engineLoadState.ready || !isHome) return undefined
-    const id = window.requestAnimationFrame(() => {
-      const introTrigger = ScrollTrigger.getById('phoenix-cinematic-intro')
-      if (!introTrigger) return
-      const progress = introTrigger.progress
-      engineRef.current?.setScrollState({
-        introProgress: progress,
-        inIntroZone: progress < 0.995,
-      })
-    })
-    return () => window.cancelAnimationFrame(id)
-  }, [engineLoadState.ready, reloadNonce, isHome])
-
-  const scrollToSection = useCallback((id: string) => {
-    const el = document.getElementById(id)
-    if (!el) return
-    overlayStateRef.current.nav = false
-    overlayStateRef.current.modal = false
-    document.body.style.overflow = ''
-    lenisRef.current?.start()
-
-    markProgrammaticScroll(1400)
-    soundEngine.playUiCue('chapter')
-    setActiveSection(id)
-
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (lenisRef.current && !prefersReducedMotion) {
-      lenisRef.current.scrollTo(el, { offset: -76, duration: 1.15, force: true })
-    } else {
-      el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' })
-    }
-  }, [])
-
-  const handleIntroProgress = useCallback((progress: number, inZone: boolean) => {
-    engineRef.current?.setScrollState({ introProgress: progress, inIntroZone: inZone })
-  }, [])
-
-  // Hide chrome only while the pinned opening on '/' owns the viewport
-  useEffect(() => {
-    if (ashesIntroActive || !isHome) {
-      if (introZoneRef.current) {
-        introZoneRef.current = false
-        setIntroZoneActive(false)
+  const flyToStation = useCallback(
+    (
+      id: string,
+      opts?: {
+        openInteractive?: boolean
+        artistIndex?: number
+        legacyIndex?: number
+        festivalTab?: 'events' | 'competitions' | 'merch'
       }
-      return undefined
-    }
-    const sync = () => {
-      const hero = document.getElementById('hero')
-      const intro = document.getElementById('phoenix-intro')
-      if (!hero || !intro) {
-        if (introZoneRef.current) {
-          introZoneRef.current = false
-          setIntroZoneActive(false)
+    ) => {
+      if (sectionEnterTimerRef.current !== null) {
+        window.clearTimeout(sectionEnterTimerRef.current)
+        sectionEnterTimerRef.current = null
+      }
+      const stationId = resolveStationId(id)
+      const station = UNIVERSE_STATIONS.find((s) => s.id === stationId) ?? UNIVERSE_STATIONS[0]
+
+      overlayStateRef.current.nav = false
+      overlayStateRef.current.modal = false
+      document.body.style.overflow = ''
+      lenisRef.current?.start()
+
+      markProgrammaticScroll(1500)
+      soundEngine.playUiCue('chapter')
+      setActiveStation(stationId)
+
+      const flightSpan = runwayRef.current
+        ? Math.max(1, runwayRef.current.offsetHeight - window.innerHeight)
+        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const currentProgress = Math.max(0, Math.min(1, (window.scrollY || 0) / flightSpan))
+      const targetY = station.focusProgress * flightSpan
+      const instant =
+        calmMode || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+      if (lenisRef.current && !instant) {
+        lenisRef.current.scrollTo(targetY, { duration: 1.35, force: true })
+      } else {
+        window.scrollTo({ top: targetY, behavior: instant ? 'auto' : 'smooth' })
+        engineRef.current?.setUniverseProgress(station.focusProgress)
+        universeStageRef.current?.syncProgress(station.focusProgress)
+      }
+
+      if (opts?.openInteractive && station.id !== 'home') {
+        engineRef.current?.setFocusedUniverseStation(station.id)
+        const nearTarget = Math.abs(currentProgress - station.focusProgress) < 0.04
+        if (instant || nearTarget) {
+          universeStageRef.current?.enterSectionView(station.id, opts)
+        } else {
+          sectionEnterTimerRef.current = window.setTimeout(() => {
+            sectionEnterTimerRef.current = null
+            universeStageRef.current?.enterSectionView(station.id, opts)
+          }, 520)
         }
-        return
+      } else if (station.id === 'home') {
+        engineRef.current?.setFocusedUniverseStation(null)
+        universeStageRef.current?.enterSectionView('home')
       }
-      const hide = window.scrollY < hero.offsetTop - 8
-      if (introZoneRef.current !== hide) {
-        introZoneRef.current = hide
-        setIntroZoneActive(hide)
-      }
-    }
-    sync()
-    const timer = window.setTimeout(sync, 900)
-    window.addEventListener('scroll', sync, { passive: true })
-    window.addEventListener('resize', sync, { passive: true })
-    ScrollTrigger.addEventListener('refresh', sync)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('scroll', sync)
-      window.removeEventListener('resize', sync)
-      ScrollTrigger.removeEventListener('refresh', sync)
-    }
-  }, [ashesIntroActive, reloadNonce, fontsReady, isHome])
+    },
+    [calmMode]
+  )
 
-  const handleSkipIntro = useCallback(() => {
-    markProgrammaticScroll(1500)
-    soundEngine.playUiCue('chapter')
-    const hero = document.getElementById('hero')
-    if (!hero) return
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(hero, { duration: 1.05, force: true })
-    } else {
-      hero.scrollIntoView({ behavior: 'smooth' })
+  useEffect(() => {
+    const onFlyEvent = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail
+      if (isHome && typeof detail === 'string') {
+        flyToStation(detail)
+      }
     }
-  }, [])
+    window.addEventListener('moksha:fly-to-station', onFlyEvent)
+    return () => window.removeEventListener('moksha:fly-to-station', onFlyEvent)
+  }, [isHome, flyToStation])
+
+  const handleSecondaryNavigate = useCallback(
+    (id: string) => {
+      if (isHome) {
+        flyToStation(id)
+      } else {
+        navigate('/', { scrollToId: id })
+      }
+    },
+    [isHome, flyToStation, navigate]
+  )
 
   const handleQuestEnter = useCallback(() => {
     if (questActiveRef.current || !ashesCapable) return
@@ -731,44 +578,53 @@ export function App() {
     }
   }, [ashesCapable])
 
-  const handleQuestExit = useCallback((fromPortal = false) => {
-    if (fromPortal) {
-      setPortalRevealPhase('peak')
+  const handleQuestExit = useCallback(
+    (fromPortal = false) => {
+      if (fromPortal) {
+        setPortalRevealPhase('peak')
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            setPortalRevealPhase('fading')
+          })
+        })
+        window.setTimeout(() => {
+          setPortalRevealPhase('idle')
+        }, 1150)
+      }
+
+      engineRef.current?.stopRisesFromAshesIntro()
+      questActiveRef.current = false
+      setAshesIntroActive(false)
+      document.body.style.overflow = ''
+
+      const returnY = questReturnScrollRef.current
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          setPortalRevealPhase('fading')
+          lenisRef.current?.resize()
+          lenisRef.current?.start()
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(returnY, { immediate: true, force: true })
+          } else {
+            window.scrollTo(0, returnY)
+          }
+          if (isHome) {
+            const flightSpan = runwayRef.current
+              ? Math.max(1, runwayRef.current.offsetHeight - window.innerHeight)
+              : Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+            const p = Math.max(0, Math.min(1, returnY / flightSpan))
+            engineRef.current?.setUniverseProgress(p)
+            universeStageRef.current?.syncProgress(p)
+          }
         })
       })
-      window.setTimeout(() => {
-        setPortalRevealPhase('idle')
-      }, 1150)
-    }
 
-    engineRef.current?.stopRisesFromAshesIntro()
-    questActiveRef.current = false
-    setAshesIntroActive(false)
-    document.body.style.overflow = ''
-
-    const returnY = questReturnScrollRef.current
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        ScrollTrigger.sort()
-        ScrollTrigger.refresh()
-        lenisRef.current?.resize()
-        lenisRef.current?.start()
-        if (lenisRef.current) {
-          lenisRef.current.scrollTo(returnY, { immediate: true, force: true })
-        } else {
-          window.scrollTo(0, returnY)
-        }
-      })
-    })
-
-    if (questHistoryPushedRef.current) {
-      questHistoryPushedRef.current = false
-      window.history.back()
-    }
-  }, [])
+      if (questHistoryPushedRef.current) {
+        questHistoryPushedRef.current = false
+        window.history.back()
+      }
+    },
+    [isHome]
+  )
 
   useEffect(() => {
     const onPopState = () => {
@@ -822,7 +678,7 @@ export function App() {
         Skip to content
       </a>
 
-      {!autostartMode && isHome && (
+      {!autostartMode && (ashesIntroActive || loaderTestMode !== null) && (
         <CinematicLoader
           key={reloadNonce}
           loadState={combinedLoadState}
@@ -834,19 +690,22 @@ export function App() {
       )}
 
       {/* Persistent 3D Universe + Phoenix Stage */}
-      <StageErrorBoundary>
+      <StageErrorBoundary onFallback={() => setUseStaticFallback(true)}>
         <Suspense fallback={null}>
           <CosmosStage
             assetConfig={assetConfig}
-            activeScene={isHome ? activeScene : 'footer'}
+            activeScene={isHome ? 'hero' : 'footer'}
+            universeMode={isHome}
+            calmMode={calmMode}
             engineRef={engineRef}
             reloadNonce={reloadNonce}
             onLoadProgress={handleEngineLoadProgress}
+            onFallbackChange={setUseStaticFallback}
           />
         </Suspense>
       </StageErrorBoundary>
 
-      {/* FLY THE MOKSHA BIRD — Optional 3D interactive flight experience */}
+      {/* FLY THE MOKSHA BIRD — Separate 3D interactive flight experience */}
       {ashesIntroActive && (
         <RisesFromAshesIntro
           engineRef={engineRef}
@@ -867,25 +726,19 @@ export function App() {
         />
       )}
 
-      {!ashesIntroActive && (
-        <div
-          ref={navChromeRef}
-          className={`transition-opacity duration-500 ${
-            introZoneActive ? 'pointer-events-none opacity-0' : 'opacity-100'
-          }`}
-        >
-          <Navbar
-            festival={festival}
-            activeSection={activeSection}
-            planCount={myPlan.count}
-            onNavigate={scrollToSection}
-            onMenuOpenChange={handleNavMenuChange}
-            onRegisterClick={handleRegisterOpen}
-            onOpenPlan={() => setPlanOpen(true)}
-            onFlyBirdClick={handleQuestEnter}
-            flyBirdAvailable={ashesCapable}
-          />
-        </div>
+      {!ashesIntroActive && !(isHome && pureIntro) && (
+        <Navbar
+          festival={festival}
+          activeSection={activeStation}
+          planCount={myPlan.count}
+          onNavigate={handleSecondaryNavigate}
+          onMenuOpenChange={handleNavMenuChange}
+          onRegisterClick={handleRegisterOpen}
+          onOpenPlan={() => setPlanOpen(true)}
+          onOpenIndex={() => universeStageRef.current?.openIndexOverlay()}
+          onFlyBirdClick={handleQuestEnter}
+          flyBirdAvailable={ashesCapable}
+        />
       )}
 
       {ashesIntroActive && !touchIntroDevice && <AudioControl />}
@@ -896,65 +749,38 @@ export function App() {
         className={
           ashesIntroActive
             ? 'relative z-10 opacity-0 invisible pointer-events-none'
-            : 'relative z-10 opacity-100 visible transition-opacity duration-500'
+            : isHome
+              ? 'relative z-10 opacity-100 visible transition-opacity duration-500 pointer-events-none'
+              : 'relative z-10 opacity-100 visible transition-opacity duration-500'
         }
       >
         {isHome ? (
           <>
-            <CinematicPhoenixIntro
-              brandRoman={festival.edition.roman}
-              tagline={festival.edition.tagline}
-              onProgress={handleIntroProgress}
-              onSkip={handleSkipIntro}
-            />
-
-            <HeroSection
+            {/* Continuous Scroll-to-Flight Runway */}
+            <div ref={runwayRef} className="relative h-[860svh] sm:h-[960svh] pointer-events-none" aria-hidden="true" />
+            <FlightUniverseStage
+              ref={universeStageRef}
               festival={festival}
-              onExploreClick={() => scrollToSection('scale')}
+              calmMode={calmMode}
+              useStaticFallback={useStaticFallback}
+              onToggleCalmMode={() => setCalmMode((c) => !c)}
+              onFlyToStation={flyToStation}
+              onStationChange={setActiveStation}
+              onFocusStationChange={(id) => engineRef.current?.setFocusedUniverseStation(id)}
+              onPickBanner={(x, y) => engineRef.current?.pickUniverseBanner(x, y) ?? null}
               onRegisterClick={handleRegisterOpen}
               onFlyBirdClick={handleQuestEnter}
               flyBirdAvailable={ashesCapable}
+              isPlanSaved={myPlan.isSaved}
+              onTogglePlan={myPlan.toggleItem}
+              onLightboxOpenChange={handleLightboxChange}
+              inLandingPage={inLandingPage}
             />
-
-            {/* Golden Feather Bridge 0: Hero Phoenix -> Particle Fragmentation -> Golden Feather -> Scale */}
-            <div
-              id="feather-bridge-0"
-              data-feather-bridge="0"
-              data-feather-phase="idle"
-              data-feather-progress="0"
-              aria-hidden="true"
-              className="relative h-36 sm:h-48 pointer-events-none"
-            />
-
-            {/* Exact 8-section homepage architecture */}
-            <ScaleSection />
-            <MerchandiseSection />
-            <SectionDivider subtle />
-            <MainEventsSection />
-
-            {/* Golden Feather Bridge 1: Events -> Competitions */}
-            <div
-              id="feather-bridge-1"
-              data-feather-bridge="1"
-              data-feather-phase="idle"
-              data-feather-progress="0"
-              aria-hidden="true"
-              className="relative h-28 sm:h-36 pointer-events-none"
-            >
-              <SectionDivider subtle />
-            </div>
-
-            <CompetitionsSection />
-            <HistoricalArtistsSection />
-            <GallerySection />
-
-            <PhoenixRebirthSection ref={rebirthRef} onReplayAssembly={handleReplayAssembly} />
-
-            <FinalRegistrationCtaSection onRegisterClick={handleRegisterOpen} />
-            <FooterSection
+            <PostFlightLandingPage
               festival={festival}
-              onNavigateSection={scrollToSection}
               onRegisterClick={handleRegisterOpen}
+              onNavigateSection={handleSecondaryNavigate}
+              onReturnToFlight={() => flyToStation('home')}
             />
           </>
         ) : (
@@ -970,7 +796,7 @@ export function App() {
             </Suspense>
             <FooterSection
               festival={festival}
-              onNavigateSection={scrollToSection}
+              onNavigateSection={handleSecondaryNavigate}
               onRegisterClick={handleRegisterOpen}
             />
           </>
@@ -978,7 +804,7 @@ export function App() {
       </main>
 
       <MobileRegisterBar
-        visible={!ashesIntroActive && !introZoneActive}
+        visible={!isHome && !ashesIntroActive}
         onRegisterClick={handleRegisterOpen}
       />
 
@@ -995,11 +821,11 @@ export function App() {
         onClose={() => setPlanOpen(false)}
         onRemove={myPlan.removeItem}
         onClearAll={myPlan.clearAll}
-        onNavigate={scrollToSection}
+        onNavigate={handleSecondaryNavigate}
         onOpenChange={handleModalChange}
       />
 
-      <MokshaGuide suppressed={introZoneActive || ashesIntroActive} />
+      <MokshaGuide suppressed={ashesIntroActive || (isHome && pureIntro)} />
     </div>
   )
 }

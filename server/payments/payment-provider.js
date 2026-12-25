@@ -54,7 +54,7 @@ export function getPaymentGatewayStatus() {
 }
 
 export function verifyWebhookSignature(rawBody, signatureHeader) {
-  const { configured, webhookSecret } = getPaymentGatewayStatus()
+  const { configured } = getPaymentGatewayStatus()
   if (!configured || !signatureHeader || typeof rawBody !== 'string') {
     return false
   }

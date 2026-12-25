@@ -16,18 +16,36 @@ function ArtistPortraitFrame({
   featured?: boolean
 }) {
   const showImage = Boolean(artist.hasLocalPhoto && artist.imageUrl && !failed)
+  const tr = artist.portraitTreatment
 
   if (showImage) {
     return (
-      <img
-        src={artist.imageUrl ?? undefined}
-        alt={`${artist.name} — ${artist.editionLabel}`}
-        loading="lazy"
-        onError={onError}
-        className={`w-full h-full object-cover object-[50%_18%] transition-transform duration-700 ${
-          featured ? 'group-hover:scale-[1.02]' : 'group-hover:scale-[1.04]'
-        }`}
-      />
+      <div className="relative w-full h-full overflow-hidden">
+        <img
+          src={artist.imageUrl ?? undefined}
+          alt={`${artist.name} — ${artist.editionLabel}`}
+          loading="lazy"
+          onError={onError}
+          style={{
+            objectPosition: `${tr?.focusX ?? 50}% ${tr?.focusY ?? 18}%`,
+            filter: tr
+              ? `brightness(${tr.exposure}) contrast(${tr.contrast}) saturate(${tr.saturate})`
+              : undefined,
+            transform: tr && tr.zoom > 1 ? `scale(${tr.zoom})` : undefined,
+          }}
+          className={`w-full h-full object-cover transition-transform duration-700 ${
+            featured ? 'group-hover:scale-[1.02]' : 'group-hover:scale-[1.04]'
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 38%, transparent 45%, rgba(8, 6, 4, 0.42) 100%)',
+          }}
+        />
+      </div>
     )
   }
 

@@ -255,14 +255,14 @@ export function CinematicPhoenixIntro({
         ref={brandRef}
         className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center will-change-transform"
       >
-        <h1
+        <p
           className="type-hero text-[#FFF0D6] whitespace-nowrap"
           style={{
             textShadow: '0 6px 44px rgba(8, 6, 4, 0.92), 0 0 26px rgba(232, 201, 141, 0.14)',
           }}
         >
           MOKSHA <span className="text-gold">{brandRoman}</span>
-        </h1>
+        </p>
 
         <p className="mt-3 sm:mt-4 font-body text-[10px] sm:text-xs uppercase tracking-[0.34em] text-[#D8C5A5]/90">
           {tagline}
@@ -283,7 +283,7 @@ export function CinematicPhoenixIntro({
           soundEngine.playUiCue('chapter')
           onSkip()
         }}
-        className="moksha-btn-secondary pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-[60] h-8 px-3.5 text-[11px] tracking-[0.06em] whitespace-nowrap shrink-0 will-change-transform"
+        className="moksha-btn-secondary pointer-events-auto absolute top-4 right-4 sm:top-6 sm:right-10 z-[60] min-h-[44px] px-4 text-[11px] tracking-[0.06em] whitespace-nowrap shrink-0 will-change-transform"
         aria-label="Skip cinematic introduction and enter MOKSHA X"
       >
         <span>Skip Intro</span>

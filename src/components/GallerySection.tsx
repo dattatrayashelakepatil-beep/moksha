@@ -7,12 +7,14 @@ import {
   type GalleryPhotoItem,
 } from '../config/galleryData'
 import { SectionHeading } from './ui/SectionPrimitives'
+import { getLenis } from '../utils/smoothScroll'
 
 export function GallerySection() {
   const [selectedCategory, setSelectedCategory] = useState<GalleryCategory>('All')
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const closeBtnRef = useRef<HTMLButtonElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
   const touchStartX = useRef<number | null>(null)
 
   const filteredPhotos = useMemo(() => {
@@ -48,6 +50,7 @@ export function GallerySection() {
 
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    getLenis()?.stop()
     window.requestAnimationFrame(() => closeBtnRef.current?.focus())
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -60,12 +63,29 @@ export function GallerySection() {
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         stepLightbox(-1)
+      } else if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+          )
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = prevOverflow
+      getLenis()?.start()
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [lightboxIndex, closeLightbox, stepLightbox])
@@ -187,6 +207,7 @@ export function GallerySection() {
       {/* Full-Screen Accessible Lightbox */}
       {activePhoto && lightboxIndex !== null && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={activePhoto.title}

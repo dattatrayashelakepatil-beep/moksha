@@ -13,17 +13,18 @@ interface NavbarProps {
   onMenuOpenChange?: (open: boolean) => void
   onRegisterClick?: () => void
   onOpenPlan?: () => void
+  onOpenIndex?: () => void
   onFlyBirdClick?: () => void
   flyBirdAvailable?: boolean
 }
 
 const NAV_LINKS: { id: string; label: string; route?: string }[] = [
-  { id: 'scale', label: 'Scale' },
-  { id: 'merchandise', label: 'Merchandise', route: '/merchandise' },
+  { id: 'about', label: 'About' },
   { id: 'events', label: 'Events' },
-  { id: 'competitions', label: 'Competitions', route: '/competitions' },
   { id: 'artists', label: 'Artists' },
+  { id: 'legacy', label: 'Legacy' },
   { id: 'gallery', label: 'Gallery' },
+  { id: 'visit', label: 'Visit' },
 ]
 
 export function RollingBrandLogo({ roman = 'X' }: { roman?: string }) {
@@ -42,6 +43,7 @@ export function Navbar({
   onMenuOpenChange,
   onRegisterClick,
   onOpenPlan,
+  onOpenIndex,
   onFlyBirdClick,
   flyBirdAvailable = false,
 }: NavbarProps) {
@@ -119,6 +121,18 @@ export function Navbar({
 
           {/* Centre: Desktop Navigation */}
           <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-6">
+            {onOpenIndex && pathname === '/' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playUiCue('chapter')
+                  onOpenIndex()
+                }}
+                className="moksha-btn-nav text-xs uppercase tracking-[0.14em] text-[#FFC15A]"
+              >
+                Index
+              </button>
+            )}
             {NAV_LINKS.map((item) => {
               const isActive =
                 (pathname === '/' && activeSection === item.id) ||
@@ -194,7 +208,7 @@ export function Navbar({
               onClick={() => void soundEngine.toggle()}
               aria-label={soundEnabled ? 'Mute sound' : 'Enable sound'}
               aria-pressed={soundEnabled}
-              className="hidden sm:inline-flex moksha-btn-icon h-[38px] w-[38px] min-h-[38px] min-w-[38px]"
+              className="inline-flex moksha-btn-icon h-[38px] w-[38px] min-h-[38px] min-w-[38px]"
             >
               {soundEnabled ? (
                 <Volume2 className="w-4 h-4 text-[#E6A93C]" aria-hidden="true" />
@@ -219,7 +233,7 @@ export function Navbar({
       {/* Mobile Compact Navigation Drawer */}
       {menuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0A0705]/86 backdrop-blur-xl flex flex-col justify-between p-5 sm:p-8 overflow-y-auto"
+          className="fixed inset-0 z-[130] bg-[#0A0705]/86 backdrop-blur-xl flex flex-col justify-between p-5 sm:p-8 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
@@ -256,6 +270,22 @@ export function Navbar({
           </div>
 
           <nav className="my-auto py-6 divide-y divide-white/[0.09]">
+            {onOpenIndex && pathname === '/' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuState(false)
+                  soundEngine.playUiCue('chapter')
+                  onOpenIndex()
+                }}
+                className="w-full flex items-center justify-between py-4 text-left min-h-[52px] cursor-pointer"
+              >
+                <span className="font-display text-xl sm:text-2xl text-[#FFC15A]">
+                  MOKSHA X Index
+                </span>
+                <ArrowUpRight className="w-4 h-4 text-[#FFC15A]" aria-hidden="true" />
+              </button>
+            )}
             {NAV_LINKS.map((item) => {
               const isActive = pathname === '/' && activeSection === item.id
               return (

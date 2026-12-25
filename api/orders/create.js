@@ -17,6 +17,19 @@ function readBody(guard, req) {
   return guard.parseBody(text)
 }
 
+function setCorsHeaders(guard, req, res, preflight = false) {
+  const origin = req.headers.origin
+  if (!origin || !guard.isOriginAllowed({ origin, requestHost: req.headers.host })) return false
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Vary', 'Origin')
+  if (preflight) {
+    res.setHeader('Access-Control-Allow-Methods', 'POST')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    res.setHeader('Access-Control-Max-Age', '600')
+  }
+  return true
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   const guard = createChatGuard()
@@ -29,7 +42,13 @@ export default async function handler(req, res) {
       isVercel: true,
     })
     if (!checked.ok) return respond(res, checked.response)
-    if (checked.preflight) return respond(res, { status: 204 })
+    if (checked.preflight) {
+      if (!setCorsHeaders(guard, req, res, true)) {
+        return respond(res, { status: 403, body: { error: 'Origin not allowed.' } })
+      }
+      return respond(res, { status: 204 })
+    }
+    setCorsHeaders(guard, req, res)
 
     const parsed = readBody(guard, req)
     if (!parsed.ok) return respond(res, parsed.response)

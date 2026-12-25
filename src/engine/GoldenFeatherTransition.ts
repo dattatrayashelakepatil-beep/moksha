@@ -280,7 +280,7 @@ export function computeFeatherToPhoenixTimeline(
   // IMPORTANT: The feather never disappears via a premature opacity fade.
   // Opacity stays at 1.0 while the actual barb & rachis geometry erodes into particles from tip to shaft,
   // and only drops to 0 after rachisDissolveProgress reaches ~1.0 (u > 0.54).
-  const entryAlpha = smoothstep(0.0, 0.03, u) || (u >= 0 ? 1.0 : 0.0)
+  const entryAlpha = smoothstep(0.0, 0.03, u)
   const postGeometryErosionFade = 1.0 - smoothstep(0.53, 0.60, u)
   const featherMeshOpacity = clamp01(entryAlpha * postGeometryErosionFade)
   const featherActive = u < 0.61 && featherMeshOpacity > 0.004

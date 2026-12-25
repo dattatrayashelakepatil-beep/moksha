@@ -12,10 +12,13 @@ import type {
 interface CosmosStageProps {
   assetConfig: PhoenixAssetConfig
   activeScene: SceneId
+  universeMode?: boolean
+  calmMode?: boolean
   engineRef: React.MutableRefObject<PhoenixEngine | null>
   reloadNonce?: number
   onDiagnostics?: (diag: PhoenixEngineDiagnostics) => void
   onLoadProgress?: (state: EngineLoadState) => void
+  onFallbackChange?: (fallbackActive: boolean) => void
   onSpatialCardsUpdate?: (
     cards: readonly ProjectedSpatialCard[],
     journeyProgress: number,
@@ -26,15 +29,19 @@ interface CosmosStageProps {
 export const CosmosStage = memo(function CosmosStage({
   assetConfig,
   activeScene,
+  universeMode = false,
+  calmMode = false,
   engineRef,
   reloadNonce = 0,
   onDiagnostics,
   onLoadProgress,
+  onFallbackChange,
   onSpatialCardsUpdate,
 }: CosmosStageProps) {
   const canvasHostRef = useRef<HTMLDivElement | null>(null)
   const onDiagnosticsRef = useRef(onDiagnostics)
   const onLoadProgressRef = useRef(onLoadProgress)
+  const onFallbackChangeRef = useRef(onFallbackChange)
   const onSpatialCardsUpdateRef = useRef(onSpatialCardsUpdate)
   const [useStaticFallback, setUseStaticFallback] = useState(false)
 
@@ -47,8 +54,16 @@ export const CosmosStage = memo(function CosmosStage({
   }, [onLoadProgress])
 
   useEffect(() => {
+    onFallbackChangeRef.current = onFallbackChange
+  }, [onFallbackChange])
+
+  useEffect(() => {
     onSpatialCardsUpdateRef.current = onSpatialCardsUpdate
   }, [onSpatialCardsUpdate])
+
+  useEffect(() => {
+    onFallbackChangeRef.current?.(useStaticFallback)
+  }, [useStaticFallback])
 
   // Initialize PhoenixEngine once per stable asset key so runtime JSON hydration never double-loads the GLB
   const assetKey = `${assetConfig.mode}|${assetConfig.gltf.url}|${assetConfig.video.url}|${assetConfig.sequence.framePattern}`
@@ -59,7 +74,7 @@ export const CosmosStage = memo(function CosmosStage({
     if (!host) return
 
     const canvas = document.createElement('canvas')
-    canvas.className = 'block w-full h-full'
+    canvas.className = 'block w-full h-full pointer-events-auto'
     canvas.dataset.engine = 'three.js'
     host.replaceChildren(canvas)
 
@@ -76,6 +91,7 @@ export const CosmosStage = memo(function CosmosStage({
           onSpatialCardsUpdateRef.current?.(cards, progress, inJourney)
       )
       engineRef.current = engine
+      engine.setUniverseMode(universeMode, calmMode)
     } catch (err) {
       console.warn('[CosmosStage] Engine mount failed, showing static fallback:', err)
       setUseStaticFallback(true)
@@ -102,6 +118,10 @@ export const CosmosStage = memo(function CosmosStage({
     engineRef.current?.setScene(activeScene)
   }, [activeScene, engineRef])
 
+  useEffect(() => {
+    engineRef.current?.setUniverseMode(universeMode, calmMode)
+  }, [universeMode, calmMode, engineRef])
+
   const showFallbackPhoenix =
     useStaticFallback &&
     (activeScene === 'hero' || activeScene === 'rebirth' || activeScene === 'excited')
@@ -114,7 +134,7 @@ export const CosmosStage = memo(function CosmosStage({
       {/* Persistent WebGL Canvas Mount */}
       <div
         ref={canvasHostRef}
-        className={useStaticFallback ? 'hidden' : 'w-full h-full'}
+        className={useStaticFallback ? 'hidden' : 'w-full h-full pointer-events-auto'}
       />
 
       {/* Clean Static Fallback Universe (activates only if WebGL is unavailable) */}

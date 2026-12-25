@@ -204,7 +204,7 @@ export function MerchandiseOrderPage() {
                 <select
                   value={selectedId}
                   onChange={(e) => handleSelectProduct(e.target.value)}
-                  className="w-full bg-[#0C0806]/60 border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
+                  className="w-full bg-[#080604] border border-[#A98743]/35 rounded-sm px-3.5 py-2.5 text-sm text-[#FFF0D6]"
                 >
                   {MERCHANDISE_PRODUCTS.map((p) => (
                     <option key={p.id} value={p.id}>

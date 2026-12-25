@@ -207,7 +207,7 @@ export function buildQualityProfile(
       tier: 'balanced',
       dprCap: mobileLike ? 1.15 : 1.25,
       antialias: !mobileLike,
-      bloomEnabled: !mobileLike && !prefersReducedMotion,
+      bloomEnabled: false,
       bloomDiv: 3,
       bloomStrength: 0.24,
       nebulaQuality: 0.5,

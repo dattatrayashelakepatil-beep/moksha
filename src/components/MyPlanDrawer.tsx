@@ -37,6 +37,7 @@ export function MyPlanDrawer({
 
   useEffect(() => {
     if (!open) return undefined
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const timer = window.requestAnimationFrame(() => {
       panelRef.current?.querySelector<HTMLElement>('button')?.focus()
     })
@@ -44,12 +45,29 @@ export function MyPlanDrawer({
       if (e.key === 'Escape') {
         e.preventDefault()
         onClose()
+      } else if (e.key === 'Tab' && panelRef.current) {
+        const focusables = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+          )
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
       window.cancelAnimationFrame(timer)
       document.removeEventListener('keydown', onKeyDown)
+      prevFocus?.focus?.()
     }
   }, [open, onClose])
 

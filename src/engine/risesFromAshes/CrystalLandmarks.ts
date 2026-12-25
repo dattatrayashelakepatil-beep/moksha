@@ -86,6 +86,15 @@ export class CrystalLandmarks {
   public readonly group = new THREE.Group()
 
   private readonly instances = new Map<string, CrystalLandmarkInstance>()
+  private readonly pendingDiscovered = new Map<string, boolean>()
+  private loadedCrystalParts: {
+    outerGeo: THREE.BufferGeometry
+    innerGeo: THREE.BufferGeometry | null
+    innerInclusionMat: THREE.MeshStandardMaterial | null
+    sharedAlbedo: THREE.Texture | null
+    sharedNormal: THREE.Texture | null
+    sharedRoughness: THREE.Texture | null
+  } | null = null
   private readonly geometries: THREE.BufferGeometry[] = []
   private readonly materials: THREE.Material[] = []
   private readonly textures: THREE.Texture[] = []
@@ -376,7 +385,11 @@ export class CrystalLandmarks {
       const particleMat = this.buildCrystalParticles(def, i, root)
 
       this.group.add(root)
-      this.instances.set(def.id, {
+      const pendingInstant = this.pendingDiscovered.get(def.id)
+      if (pendingInstant !== undefined) {
+        this.pendingDiscovered.delete(def.id)
+      }
+      const inst: CrystalLandmarkInstance = {
         def,
         root,
         crystalPivot,
@@ -392,11 +405,15 @@ export class CrystalLandmarks {
         silhouetteGroup,
         comebackShards,
         particleMat,
-        discovered: false,
-        discoverAnim: 0,
+        discovered: pendingInstant !== undefined,
+        discoverAnim: pendingInstant ? 1 : 0,
         nearbyBlend: 0,
         baseY: def.position[1],
-      })
+      }
+      this.instances.set(def.id, inst)
+      if (this.loadedCrystalParts) {
+        this.upgradeInstanceWithLoadedCrystal(inst, this.loadedCrystalParts)
+      }
 
       if (i % 2 === 1 && i < CRYSTAL_LANDMARKS.length - 1 && typeof window !== 'undefined' && window.requestAnimationFrame) {
         await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
@@ -748,32 +765,18 @@ export class CrystalLandmarks {
           this.materials.push(innerInclusionMat)
         }
 
+        this.loadedCrystalParts = {
+          outerGeo,
+          innerGeo,
+          innerInclusionMat,
+          sharedAlbedo,
+          sharedNormal,
+          sharedRoughness,
+        }
         this.instances.forEach((inst) => {
-          const fallback = inst.shellGroup.getObjectByName('fallback-crystal')
-          if (fallback) inst.shellGroup.remove(fallback)
-          const fallbackRim = inst.shellGroup.getObjectByName('fallback-crystal-rim')
-          if (fallbackRim) inst.shellGroup.remove(fallbackRim)
-
-          if (sharedAlbedo) inst.crystalMaterial.map = sharedAlbedo
-          if (sharedNormal) {
-            inst.crystalMaterial.normalMap = sharedNormal
-            inst.crystalMaterial.normalScale.set(0.36, 0.36)
+          if (this.loadedCrystalParts) {
+            this.upgradeInstanceWithLoadedCrystal(inst, this.loadedCrystalParts)
           }
-          if (sharedRoughness) inst.crystalMaterial.roughnessMap = sharedRoughness
-          inst.crystalMaterial.needsUpdate = true
-
-          if (innerGeo && innerInclusionMat) {
-            const innerMesh = new THREE.Mesh(innerGeo, innerInclusionMat)
-            innerMesh.renderOrder = 5
-            inst.shellGroup.add(innerMesh)
-          }
-
-          const shellMesh = new THREE.Mesh(outerGeo as THREE.BufferGeometry, inst.crystalMaterial)
-          shellMesh.renderOrder = 6
-          const rimMesh = new THREE.Mesh(outerGeo as THREE.BufferGeometry, inst.fresnelMaterial)
-          rimMesh.scale.setScalar(1.008)
-          rimMesh.renderOrder = 8
-          inst.shellGroup.add(shellMesh, rimMesh)
         })
       })
       .catch(() => {
@@ -781,9 +784,43 @@ export class CrystalLandmarks {
       })
   }
 
+  private upgradeInstanceWithLoadedCrystal(
+    inst: CrystalLandmarkInstance,
+    parts: NonNullable<CrystalLandmarks['loadedCrystalParts']>
+  ): void {
+    const fallback = inst.shellGroup.getObjectByName('fallback-crystal')
+    if (fallback) inst.shellGroup.remove(fallback)
+    const fallbackRim = inst.shellGroup.getObjectByName('fallback-crystal-rim')
+    if (fallbackRim) inst.shellGroup.remove(fallbackRim)
+
+    if (parts.sharedAlbedo) inst.crystalMaterial.map = parts.sharedAlbedo
+    if (parts.sharedNormal) {
+      inst.crystalMaterial.normalMap = parts.sharedNormal
+      inst.crystalMaterial.normalScale.set(0.36, 0.36)
+    }
+    if (parts.sharedRoughness) inst.crystalMaterial.roughnessMap = parts.sharedRoughness
+    inst.crystalMaterial.needsUpdate = true
+
+    if (parts.innerGeo && parts.innerInclusionMat) {
+      const innerMesh = new THREE.Mesh(parts.innerGeo, parts.innerInclusionMat)
+      innerMesh.renderOrder = 5
+      inst.shellGroup.add(innerMesh)
+    }
+
+    const shellMesh = new THREE.Mesh(parts.outerGeo, inst.crystalMaterial)
+    shellMesh.renderOrder = 6
+    const rimMesh = new THREE.Mesh(parts.outerGeo, inst.fresnelMaterial)
+    rimMesh.scale.setScalar(1.008)
+    rimMesh.renderOrder = 8
+    inst.shellGroup.add(shellMesh, rimMesh)
+  }
+
   public discoverCrystal(id: string, instant = false): void {
     const inst = this.instances.get(id)
-    if (!inst) return
+    if (!inst) {
+      this.pendingDiscovered.set(id, instant)
+      return
+    }
     inst.discovered = true
     if (instant) {
       inst.discoverAnim = 1

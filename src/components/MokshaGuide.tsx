@@ -5,7 +5,10 @@ import { Send, X } from 'lucide-react'
 type ChatMessage = {
   role: 'user' | 'assistant'
   text: string
+  isError?: boolean
 }
+
+class GuideApiError extends Error {}
 
 // Same origin by default: production serves /api/chat from the Vercel function
 // and local development proxies /api to the Express server (`npm run chat`).
@@ -16,7 +19,7 @@ const CHAT_API_URL = (
   .trim()
   .replace(/\/+$/, '')
 
-const REQUEST_TIMEOUT_MS = 25_000
+const REQUEST_TIMEOUT_MS = 45_000
 const TIMEOUT_MESSAGE =
   'That took longer than expected. Please try again in a moment.'
 const CONNECTION_MESSAGE =
@@ -58,10 +61,8 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [loading, setLoading] = useState(false)
 
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const panelRef = useRef<HTMLElement>(null)
   const launcherRef = useRef<HTMLButtonElement>(null)
   const wasOpenRef = useRef(false)
   const messagesRef = useRef<ChatMessage[]>([])
@@ -76,6 +77,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
 
     setMessage('')
     const history = messagesRef.current
+      .filter((item) => !item.isError)
       .slice(-10)
       .map((item) => ({ role: item.role, content: item.text }))
 
@@ -108,13 +110,13 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
       } | null
 
       if (!response.ok) {
-        throw new Error(data?.error || 'Something went wrong.')
+        throw new GuideApiError(data?.error || 'Something went wrong.')
       }
 
       const reply = data?.reply
 
       if (typeof reply !== 'string' || !reply.trim()) {
-        throw new Error('The guide returned an empty reply.')
+        throw new GuideApiError('The guide returned an empty reply.')
       }
 
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
@@ -125,7 +127,12 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
         ...prev,
         {
           role: 'assistant',
-          text: controller.signal.aborted ? TIMEOUT_MESSAGE : CONNECTION_MESSAGE,
+          isError: true,
+          text: controller.signal.aborted
+            ? TIMEOUT_MESSAGE
+            : error instanceof GuideApiError
+              ? error.message
+              : CONNECTION_MESSAGE,
         },
       ])
     } finally {
@@ -178,13 +185,12 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-[120] flex flex-col items-end pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.75rem))] sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] font-body transition-opacity duration-300 ${
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-[120] flex flex-col items-end pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(5.25rem,calc(env(safe-area-inset-bottom)+5rem))] sm:pb-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] font-body transition-opacity duration-300 ${
         suppressed ? 'opacity-0' : 'opacity-100'
       }`}
     >
       {isOpen && (
         <section
-          ref={panelRef}
           role="dialog"
           aria-label="MOKSHA GUIDE festival guide"
           className="pointer-events-auto moksha-guide-panel moksha-glass-panel mb-3 flex h-[min(600px,calc(100dvh-10rem))] sm:h-[min(600px,calc(100dvh-8.5rem))] w-full max-w-[380px] flex-col overflow-hidden rounded-[12px]"
@@ -211,7 +217,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Close MOKSHA GUIDE"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#D8C5A5] transition-colors hover:bg-[#A98743]/12 hover:text-[#FFF0D6] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8C98D]/60"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#D8C5A5] transition-colors hover:bg-[#A98743]/12 hover:text-[#FFF0D6] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8C98D]/60"
             >
               <X size={16} />
             </button>
@@ -314,8 +320,6 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
                 </span>
               </div>
             )}
-
-            <div ref={messagesEndRef} />
           </div>
 
           <form
@@ -337,7 +341,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
               type="submit"
               disabled={!message.trim() || loading}
               aria-label="Send message"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#A98743] text-[#100B07] transition-all hover:bg-[#E8C98D] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#A98743] text-[#100B07] transition-all hover:bg-[#E8C98D] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Send size={15} />
             </button>
@@ -345,7 +349,7 @@ export function MokshaGuide({ suppressed = false }: { suppressed?: boolean }) {
         </section>
       )}
 
-      <div className="pointer-events-auto relative flex items-center">
+      <div className={`${suppressed ? 'pointer-events-none' : 'pointer-events-auto'} relative flex items-center`}>
         {/* Label reveals beside the emblem only while it is hovered or focused. */}
         <span
           aria-hidden="true"

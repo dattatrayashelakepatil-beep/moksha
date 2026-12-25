@@ -181,7 +181,7 @@ export const CANONICAL_COMPOSITIONS: Record<SceneId, SceneComposition> = {
     planetIntensity: 0.78,
     emberIntensity: 0.68,
     emberGather: 0.12,
-    minHalfWidth: 2.28,
+    minHalfWidth: 2.58,
   },
   universe: {
     phoenixPos: [1.45, 0.28, -0.45],
