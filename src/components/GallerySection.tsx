@@ -234,7 +234,7 @@ export function GallerySection() {
               type="button"
               onClick={closeLightbox}
               aria-label="Close gallery lightbox"
-              className="moksha-btn-icon w-11 h-11 min-w-[44px] min-h-[44px] rounded-sm"
+              className="moksha-btn-icon w-11 h-11 min-w-[44px] min-h-[44px]"
             >
               <X className="w-5 h-5 text-[#FFF0D6]" aria-hidden="true" />
             </button>
@@ -245,7 +245,7 @@ export function GallerySection() {
               type="button"
               onClick={() => stepLightbox(-1)}
               aria-label="Previous image"
-              className="hidden sm:inline-flex moksha-btn-icon w-12 h-12 rounded-sm shrink-0"
+              className="hidden sm:inline-flex moksha-btn-icon w-12 h-12 shrink-0"
             >
               <ChevronLeft className="w-5 h-5 text-[#E8C98D]" aria-hidden="true" />
             </button>
@@ -274,7 +274,7 @@ export function GallerySection() {
               type="button"
               onClick={() => stepLightbox(1)}
               aria-label="Next image"
-              className="hidden sm:inline-flex moksha-btn-icon w-12 h-12 rounded-sm shrink-0"
+              className="hidden sm:inline-flex moksha-btn-icon w-12 h-12 shrink-0"
             >
               <ChevronRight className="w-5 h-5 text-[#E8C98D]" aria-hidden="true" />
             </button>

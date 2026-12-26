@@ -165,7 +165,7 @@ export function MyPlanDrawer({
                     type="button"
                     onClick={() => onRemove(item.id)}
                     aria-label={`Remove ${item.title} from My Plan`}
-                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md text-[#D8C5A5]/75 hover:text-[#FFF0D6] hover:bg-white/[0.05] transition-colors cursor-pointer shrink-0"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] text-[#D8C5A5]/75 hover:text-[#FFF0D6] hover:bg-white/[0.05] transition-colors cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>

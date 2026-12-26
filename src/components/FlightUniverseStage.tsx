@@ -590,7 +590,7 @@ export const FlightUniverseStage = forwardRef<
                 type="button"
                 onClick={() => setDetailsExpanded(false)}
                 aria-label="Close panel"
-                className="inline-flex items-center justify-center w-7 h-7 rounded-sm border border-[#A98743]/30 text-[#D8C5A5] hover:text-[#FFF0D6]"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-[3px] border border-[#A98743]/30 text-[#D8C5A5] hover:text-[#FFF0D6] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -635,7 +635,7 @@ export const FlightUniverseStage = forwardRef<
                         soundEngine.playUiCue('chapter')
                         setFestivalTab(tab.id)
                       }}
-                      className={`px-2.5 py-1.5 min-h-[34px] rounded-sm font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors ${
+                      className={`px-2.5 py-1.5 min-h-[34px] rounded-[3px] font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors cursor-pointer ${
                         festivalTab === tab.id
                           ? 'bg-[#D95C18]/25 border-[#FFC15A]/70 text-[#FFF0D6]'
                           : 'bg-[#0C0806]/60 border-[#A98743]/25 text-[#D8C5A5]/80 hover:text-[#FFF0D6]'
@@ -677,7 +677,7 @@ export const FlightUniverseStage = forwardRef<
                                 soundEngine.playUiCue('chapter')
                                 navigate(`/events/${ev.slug}`)
                               }}
-                              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[#FFC15A] hover:text-[#FFF0D6] min-h-[34px]"
+                              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[#FFC15A] hover:text-[#FFF0D6] min-h-[34px] cursor-pointer"
                             >
                               <span>Inspect</span>
                               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -696,7 +696,7 @@ export const FlightUniverseStage = forwardRef<
                                 })
                               }
                               aria-label={saved ? `Remove ${ev.title} from My Plan` : `Save ${ev.title} to My Plan`}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[34px] rounded-sm font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[34px] rounded-[3px] font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors cursor-pointer ${
                                 saved
                                   ? 'bg-[#A98743]/25 border-[#FFC15A]/65 text-[#FFF0D6]'
                                   : 'border-[#A98743]/25 text-[#D8C5A5]/75 hover:text-[#FFF0D6]'
@@ -742,14 +742,14 @@ export const FlightUniverseStage = forwardRef<
                                 <button
                                   type="button"
                                   onClick={() => navigate(comp.route)}
-                                  className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#E8C98D] hover:text-[#FFF0D6] min-h-[34px]"
+                                  className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#E8C98D] hover:text-[#FFF0D6] min-h-[34px] cursor-pointer"
                                 >
                                   Details
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => navigate(`${comp.route}?register=1`)}
-                                  className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#FFC15A] hover:text-[#FFF0D6] min-h-[34px]"
+                                  className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#FFC15A] hover:text-[#FFF0D6] min-h-[34px] cursor-pointer"
                                 >
                                   Register
                                 </button>
@@ -766,7 +766,7 @@ export const FlightUniverseStage = forwardRef<
                                   })
                                 }
                                 aria-label={saved ? `Remove ${comp.title} from My Plan` : `Save ${comp.title} to My Plan`}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[34px] rounded-sm font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[34px] rounded-[3px] font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors cursor-pointer ${
                                   saved
                                     ? 'bg-[#A98743]/25 border-[#FFC15A]/65 text-[#FFF0D6]'
                                     : 'border-[#A98743]/25 text-[#D8C5A5]/75 hover:text-[#FFF0D6]'
@@ -785,7 +785,7 @@ export const FlightUniverseStage = forwardRef<
                         variant="secondary"
                         size="sm"
                         onClick={() => navigate('/competitions')}
-                        className="uppercase tracking-[0.12em]"
+                        className="uppercase tracking-[0.12em] !rounded-[3px]"
                       >
                         All Competitions
                         <ArrowUpRight className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
@@ -812,7 +812,7 @@ export const FlightUniverseStage = forwardRef<
                           <button
                             type="button"
                             onClick={() => navigate(`/merchandise/order?product=${item.id}`)}
-                            className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#FFC15A] hover:text-[#FFF0D6] text-left min-h-[34px]"
+                            className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#FFC15A] hover:text-[#FFF0D6] text-left min-h-[34px] cursor-pointer"
                           >
                             Order Details →
                           </button>
@@ -824,7 +824,7 @@ export const FlightUniverseStage = forwardRef<
                         variant="secondary"
                         size="sm"
                         onClick={() => navigate('/merchandise')}
-                        className="uppercase tracking-[0.12em]"
+                        className="uppercase tracking-[0.12em] !rounded-[3px]"
                       >
                         Merchandise Lookbook
                         <ArrowUpRight className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
@@ -936,7 +936,7 @@ export const FlightUniverseStage = forwardRef<
                       type="button"
                       onClick={() => setLegacyIndex(idx)}
                       aria-label={`Select ${ed.title}`}
-                      className={`min-w-[38px] min-h-[34px] px-2 rounded-sm font-display text-xs border transition-colors ${
+                      className={`min-w-[38px] min-h-[34px] px-2 rounded-[3px] font-display text-xs border transition-colors cursor-pointer ${
                         idx === legacyIndex
                           ? 'bg-[#D95C18]/28 border-[#FFC15A]/75 text-[#FFF0D6]'
                           : 'border-[#A98743]/25 text-[#D8C5A5]/75 hover:text-[#FFF0D6]'
@@ -957,7 +957,7 @@ export const FlightUniverseStage = forwardRef<
                       key={cat}
                       type="button"
                       onClick={() => setGalleryCategory(cat)}
-                      className={`px-2.5 py-1.5 min-h-[34px] rounded-sm font-mono text-[10px] uppercase tracking-[0.12em] whitespace-nowrap border transition-colors ${
+                      className={`px-2.5 py-1.5 min-h-[34px] rounded-[3px] font-mono text-[10px] uppercase tracking-[0.12em] whitespace-nowrap border transition-colors cursor-pointer ${
                         galleryCategory === cat
                           ? 'bg-[#D95C18]/25 border-[#FFC15A]/70 text-[#FFF0D6]'
                           : 'border-[#A98743]/25 text-[#D8C5A5]/75 hover:text-[#FFF0D6]'
@@ -1027,7 +1027,7 @@ export const FlightUniverseStage = forwardRef<
                     variant="primary"
                     size="sm"
                     onClick={() => navigate('/register/passes')}
-                    className="uppercase tracking-[0.12em]"
+                    className="uppercase tracking-[0.12em] !rounded-[3px]"
                   >
                     External Passes
                   </MokshaButton>
@@ -1035,7 +1035,7 @@ export const FlightUniverseStage = forwardRef<
                     variant="secondary"
                     size="sm"
                     onClick={() => navigate('/register')}
-                    className="uppercase tracking-[0.12em]"
+                    className="uppercase tracking-[0.12em] !rounded-[3px]"
                   >
                     All Registration
                   </MokshaButton>
@@ -1056,7 +1056,7 @@ export const FlightUniverseStage = forwardRef<
                       soundEngine.playUiCue('cta')
                       onRegisterClick()
                     }}
-                    className="uppercase tracking-[0.12em] px-5"
+                    className="uppercase tracking-[0.12em] px-5 !rounded-[3px]"
                   >
                     Register Now
                   </MokshaButton>
@@ -1068,7 +1068,7 @@ export const FlightUniverseStage = forwardRef<
                         soundEngine.playUiCue('chapter')
                         onFlyBirdClick()
                       }}
-                      className="uppercase tracking-[0.12em]"
+                      className="uppercase tracking-[0.12em] !rounded-[3px]"
                     >
                       <Feather className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                       Fly Moksha Bird
@@ -1078,7 +1078,7 @@ export const FlightUniverseStage = forwardRef<
                     variant="secondary"
                     size="sm"
                     onClick={() => onFlyToStation('home')}
-                    className="uppercase tracking-[0.12em]"
+                    className="uppercase tracking-[0.12em] !rounded-[3px]"
                   >
                     <Home className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                     Origin
@@ -1102,7 +1102,7 @@ export const FlightUniverseStage = forwardRef<
                 onClick={() => onFlyToStation('home')}
                 aria-label="Return to Home Origin"
                 title="Return to Home"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-sm border border-[#A98743]/30 bg-[#080604]/75 backdrop-blur-md text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#FFC15A]/60 transition-colors"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-[5px] border border-[#A98743]/30 bg-[#080604]/75 backdrop-blur-md text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#FFC15A]/60 transition-colors cursor-pointer"
               >
                 <Home className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1113,7 +1113,7 @@ export const FlightUniverseStage = forwardRef<
               onClick={onToggleCalmMode}
               aria-pressed={calmMode}
               title={calmMode ? 'Calm Camera enabled (minimal roll)' : 'Enable Calm Camera mode'}
-              className={`inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-sm border backdrop-blur-md font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-[5px] border backdrop-blur-md font-mono text-[10px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
                 calmMode
                   ? 'bg-[#A98743]/25 border-[#FFC15A]/70 text-[#FFF0D6]'
                   : 'bg-[#080604]/75 border-[#A98743]/30 text-[#D8C5A5]/85 hover:text-[#FFF0D6]'
@@ -1133,7 +1133,7 @@ export const FlightUniverseStage = forwardRef<
                 onClick={() => setQualityOpen((o) => !o)}
                 aria-expanded={qualityOpen}
                 aria-label="Graphics quality settings"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-sm border border-[#A98743]/30 bg-[#080604]/75 backdrop-blur-md text-[#D8C5A5] hover:text-[#FFF0D6] transition-colors"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-[5px] border border-[#A98743]/30 bg-[#080604]/75 backdrop-blur-md text-[#D8C5A5] hover:text-[#FFF0D6] transition-colors cursor-pointer"
               >
                 <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1157,7 +1157,7 @@ export const FlightUniverseStage = forwardRef<
                         devicePerformanceManager.setPreference(opt.id)
                         setQualityOpen(false)
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-sm font-mono text-[11px] uppercase tracking-[0.1em] transition-colors ${
+                      className={`w-full text-left px-2.5 py-1.5 rounded-[3px] font-mono text-[11px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
                         qualityPref === opt.id
                           ? 'bg-[#D95C18]/28 text-[#FFF0D6]'
                           : 'text-[#D8C5A5]/80 hover:bg-[#A98743]/15 hover:text-[#FFF0D6]'
@@ -1177,7 +1177,7 @@ export const FlightUniverseStage = forwardRef<
                 setIndexOverlayOpen(true)
               }}
               aria-label="Open MOKSHA X Index"
-              className="inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-sm border border-[#A98743]/30 bg-[#080604]/75 backdrop-blur-md font-mono text-[10px] uppercase tracking-[0.12em] text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#FFC15A]/60 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-[5px] border border-[#A98743]/30 bg-[#080604]/75 backdrop-blur-md font-mono text-[10px] uppercase tracking-[0.12em] text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#FFC15A]/60 transition-colors cursor-pointer"
             >
               <Compass className="w-3.5 h-3.5 text-[#FFC15A]" aria-hidden="true" />
               <span>Index</span>

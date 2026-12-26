@@ -176,7 +176,7 @@ export function PostFlightLandingPage({
                         key={stop.id}
                         type="button"
                         onClick={() => onNavigateSection(stop.id)}
-                        className="px-2.5 py-1 rounded-sm border border-[#A98743]/28 bg-[#120D09] hover:border-[#FFC15A]/60 hover:text-[#FFC15A] font-mono text-[10px] uppercase tracking-[0.12em] text-[#D8C5A5] transition-colors"
+                        className="px-2.5 py-1 rounded-[5px] border border-[#A98743]/28 bg-[#120D09] hover:border-[#FFC15A]/60 hover:text-[#FFC15A] font-mono text-[10px] uppercase tracking-[0.12em] text-[#D8C5A5] transition-colors cursor-pointer"
                       >
                         {stop.label}
                       </button>
@@ -302,7 +302,7 @@ export function PostFlightLandingPage({
               soundEngine.playUiCue('chapter')
               onReturnToFlight()
             }}
-            className="inline-flex items-center gap-1.5 uppercase tracking-[0.14em] text-[#E8C98D] hover:text-[#FFC15A] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-[5px] uppercase tracking-[0.14em] text-[#E8C98D] hover:text-[#FFC15A] transition-colors cursor-pointer"
           >
             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
             Return to Top

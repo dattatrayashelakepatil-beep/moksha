@@ -143,7 +143,7 @@ export function UniverseSectionView({
                 soundEngine.playUiCue('chapter')
                 onBackToJourney()
               }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-sm border border-[#FFC15A]/55 bg-[#140E0A]/90 text-[#FFF0D6] hover:border-[#FFC15A] hover:bg-[#1E140D] font-mono text-[11px] uppercase tracking-[0.14em] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-[5px] border border-[#FFC15A]/55 bg-[#140E0A]/90 text-[#FFF0D6] hover:border-[#FFC15A] hover:bg-[#1E140D] font-mono text-[11px] uppercase tracking-[0.14em] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-[#FFC15A]" aria-hidden="true" />
               <span>Back to Journey</span>
@@ -152,7 +152,7 @@ export function UniverseSectionView({
             <button
               type="button"
               onClick={onOpenIndex}
-              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-sm border border-[#A98743]/35 bg-[#0C0806]/80 text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#E8C98D]/65 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-[5px] border border-[#A98743]/35 bg-[#0C0806]/80 text-[#E8C98D] hover:text-[#FFF0D6] hover:border-[#E8C98D]/65 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors cursor-pointer"
             >
               <span>Index</span>
             </button>
@@ -163,7 +163,7 @@ export function UniverseSectionView({
               <button
                 type="button"
                 onClick={() => onSelectStation(prevStation.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-sm border border-[#A98743]/28 bg-[#0C0806]/75 text-[#D8C5A5] hover:text-[#FFF0D6] hover:border-[#FFC15A]/55 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-[5px] border border-[#A98743]/28 bg-[#0C0806]/75 text-[#D8C5A5] hover:text-[#FFF0D6] hover:border-[#FFC15A]/55 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{prevStation.navLabel}</span>
@@ -173,7 +173,7 @@ export function UniverseSectionView({
               <button
                 type="button"
                 onClick={() => onSelectStation(nextStation.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-sm border border-[#A98743]/28 bg-[#0C0806]/75 text-[#D8C5A5] hover:text-[#FFF0D6] hover:border-[#FFC15A]/55 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-[5px] border border-[#A98743]/28 bg-[#0C0806]/75 text-[#D8C5A5] hover:text-[#FFF0D6] hover:border-[#FFC15A]/55 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors cursor-pointer"
               >
                 <span className="hidden sm:inline">{nextStation.navLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -279,7 +279,7 @@ export function UniverseSectionView({
                       soundEngine.playUiCue('chapter')
                       setFestivalTab(tab.id)
                     }}
-                    className={`px-4 py-2 min-h-[40px] rounded-sm font-mono text-xs uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
+                    className={`px-4 py-2 min-h-[40px] rounded-[5px] font-mono text-xs uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
                       festivalTab === tab.id
                         ? 'bg-[#D95C18]/25 border-[#FFC15A]/75 text-[#FFF0D6]'
                         : 'border-[#A98743]/25 text-[#D8C5A5]/80 hover:text-[#FFF0D6]'
@@ -341,7 +341,7 @@ export function UniverseSectionView({
                         variant="primary"
                         size="md"
                         onClick={() => navigate(`/events/${activeEvent.slug}`)}
-                        className="uppercase tracking-[0.12em]"
+                        className="uppercase tracking-[0.12em] !rounded-[3px]"
                       >
                         Open Event Page
                         <ExternalLink className="w-4 h-4 ml-1.5" aria-hidden="true" />
@@ -359,7 +359,7 @@ export function UniverseSectionView({
                             sectionId: 'events',
                           })
                         }
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-sm font-mono text-xs uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-[3px] font-mono text-xs uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
                           isPlanSaved(`arena:${activeEvent.slug}`)
                             ? 'bg-[#A98743]/25 border-[#FFC15A]/70 text-[#FFF0D6]'
                             : 'border-[#A98743]/35 text-[#D8C5A5] hover:text-[#FFF0D6]'
@@ -426,7 +426,7 @@ export function UniverseSectionView({
                                   sectionId: 'events',
                                 })
                               }
-                              className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-sm font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-[5px] font-mono text-[10px] uppercase tracking-[0.1em] border transition-colors cursor-pointer ${
                                 saved
                                   ? 'bg-[#A98743]/25 border-[#FFC15A]/70 text-[#FFF0D6]'
                                   : 'border-[#A98743]/30 text-[#D8C5A5] hover:text-[#FFF0D6]'
@@ -563,7 +563,7 @@ export function UniverseSectionView({
                         sectionId: 'artists',
                       })
                     }
-                    className={`inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-sm font-mono text-[11px] uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-[3px] font-mono text-[11px] uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
                       isPlanSaved(`artist:${activeArtist.id}`)
                         ? 'bg-[#A98743]/25 border-[#FFC15A]/70 text-[#FFF0D6]'
                         : 'border-[#A98743]/35 text-[#D8C5A5] hover:text-[#FFF0D6]'
@@ -623,7 +623,7 @@ export function UniverseSectionView({
                     type="button"
                     onClick={() => setLegacyIndex(idx)}
                     aria-current={idx === legacyIndex ? 'true' : undefined}
-                    className={`min-w-[48px] min-h-[42px] px-3 rounded-sm font-display text-sm border transition-colors cursor-pointer ${
+                    className={`min-w-[48px] min-h-[42px] px-3 rounded-[5px] font-display text-sm border transition-colors cursor-pointer ${
                       idx === legacyIndex
                         ? 'bg-[#D95C18]/28 border-[#FFC15A] text-[#FFF0D6]'
                         : 'border-[#A98743]/25 text-[#D8C5A5]/80 hover:text-[#FFF0D6]'
@@ -669,7 +669,7 @@ export function UniverseSectionView({
                     key={cat}
                     type="button"
                     onClick={() => setGalleryCategory(cat)}
-                    className={`px-3.5 py-2 min-h-[38px] rounded-sm font-mono text-xs uppercase tracking-[0.12em] whitespace-nowrap border transition-colors cursor-pointer ${
+                    className={`px-3.5 py-2 min-h-[38px] rounded-[5px] font-mono text-xs uppercase tracking-[0.12em] whitespace-nowrap border transition-colors cursor-pointer ${
                       galleryCategory === cat
                         ? 'bg-[#D95C18]/25 border-[#FFC15A]/75 text-[#FFF0D6]'
                         : 'border-[#A98743]/25 text-[#D8C5A5]/80 hover:text-[#FFF0D6]'

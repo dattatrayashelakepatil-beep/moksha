@@ -249,7 +249,7 @@ export function Navbar({
                 onClick={() => void soundEngine.toggle()}
                 aria-label={soundEnabled ? 'Mute sound' : 'Enable sound'}
                 aria-pressed={soundEnabled}
-                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-[#D8C5A5] hover:text-[#FFF0D6]"
+                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-[5px] text-[#D8C5A5] hover:text-[#FFF0D6] cursor-pointer"
               >
                 {soundEnabled ? (
                   <Volume2 className="w-4 h-4 text-[#E6A93C]" aria-hidden="true" />

@@ -67,6 +67,8 @@
     --section-py: clamp(5.25rem, 9.5vw, 9.25rem);
     --container-px: clamp(1.25rem, 4vw, 3.5rem);
     --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+    --moksha-surface-radius: 6px;
+    --moksha-btn-radius: 5px;
     --shadow-royal-type: none;
   }
 
@@ -277,7 +279,7 @@
 .editorial-surface,
 .cosmic-card {
   position: relative;
-  border-radius: 6px;
+  border-radius: var(--moksha-surface-radius);
   background: linear-gradient(
     160deg,
     rgba(24, 16, 11, 0.66) 0%,
@@ -374,7 +376,7 @@
   min-height: 44px;
   max-width: 100%;
   border: 1px solid rgba(255, 240, 214, 0.36);
-  border-radius: 5px;
+  border-radius: var(--moksha-btn-radius);
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -459,7 +461,7 @@
   min-height: 44px;
   max-width: 100%;
   border: 1px solid rgba(169, 135, 67, 0.34);
-  border-radius: 5px;
+  border-radius: var(--moksha-btn-radius);
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -547,7 +549,7 @@
   min-height: 44px;
   max-width: 100%;
   border: 1px solid rgba(255, 193, 90, 0.52);
-  border-radius: 5px;
+  border-radius: var(--moksha-btn-radius);
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -616,7 +618,7 @@
   min-height: 40px;
   padding: 0.45rem 0.25rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--moksha-btn-radius);
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
@@ -671,7 +673,7 @@
   gap: 0.4rem;
   min-height: 40px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--moksha-btn-radius);
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
@@ -708,7 +710,7 @@
   min-width: 56px;
   min-height: 48px;
   padding: 0.55rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--moksha-btn-radius);
   border: 1px solid rgba(255, 240, 214, 0.28);
   background: linear-gradient(165deg, rgba(42, 28, 16, 0.84) 0%, rgba(23, 16, 10, 0.82) 58%, rgba(15, 10, 6, 0.86) 100%);
   backdrop-filter: blur(10px);
@@ -819,7 +821,7 @@
   gap: 0.6rem;
   min-height: 48px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--moksha-btn-radius);
   cursor: pointer;
   touch-action: manipulation;
   background-color: #1c1612;
